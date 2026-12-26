@@ -1,7 +1,7 @@
 /* Painel do horário */
 .deck-panel{margin:8px 0 6px;min-width:0;border:1px solid var(--line-2);background:var(--surface);border-radius:9px;container-type:inline-size}
-.deck-panel button,.deck-import>button,.deck-precheck button{font:600 12px/1.25 var(--f-ui);cursor:pointer;color:var(--text);border:0;border-radius:5px;background:transparent;padding:6px 10px}
-.deck-panel button:focus-visible,.deck-precheck button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.deck-panel button,.deck-import>button{font:600 12px/1.25 var(--f-ui);cursor:pointer;color:var(--text);border:0;border-radius:5px;background:transparent;padding:6px 10px}
+.deck-panel button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 .deck-bar,.deck-delta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .deck-bar{padding:5px 9px;background:var(--surface-2);border-radius:9px;gap:4px}
 .deck-bar button{display:inline-flex;align-items:center;gap:6px;min-height:30px}
@@ -18,12 +18,10 @@
 .deck-list{padding:10px 12px;max-height:265px;overflow:auto;font-size:12px;color:var(--text)}
 .deck-list>b{margin-right:10px}
 .deck-list>span{color:var(--text-2)}
-.deck-list summary,.deck-precheck>summary{cursor:pointer;font-weight:600;padding:8px 0}
+.deck-list summary{cursor:pointer;font-weight:600;padding:8px 0}
 .deck-list .deck-issue{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;text-align:left;background:var(--surface-2);border-left:3px solid var(--crew,var(--line-3));padding:9px 10px;margin:5px 0;font-weight:500}
 .deck-issue span{flex:1 1 150px;font-weight:400;color:var(--text-2)}
 .deck-issue strong{color:var(--crew)}
-.deck-precheck{font-size:13px;border-block:1px solid var(--line);margin:10px 0;color:var(--text)}
-.deck-precheck .deck-list{max-height:175px;padding:4px}
 .deck-import #automatic-view .af-bottom{bottom:0}
 .deck-import{width:min(1050px,95vw);height:min(850px,94vh);max-width:96vw;max-height:96vh;padding:0 18px 20px;background:var(--surface-2);color:var(--text);border:0;border-radius:14px;overflow:auto;overscroll-behavior:contain}
 .deck-import::backdrop{background:#102b416e}

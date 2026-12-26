@@ -153,7 +153,7 @@
     let lastEquipment='';
     for(let block=0;block<16;block++){
       for(let i=0;i<6;i++){
-        const n=19+9*block+i,values={},issues=[];
+        const n=19+9*block+i,values={},issues=[],bad=[];
         const primary=crane(c['H'+n]),second=crane(c['AJ'+n]);
         const valid=v=>v&&window.vosExcel.equipmentOptions.includes(v);
         if(primary)lastEquipment=valid(primary)?primary:'';
@@ -161,13 +161,13 @@
         const text=str(c['AO'+n]).replace(/\r\n?/g,'\n');
         for(const [index,col] of cols.entries()){
           const address=col+n,v=c[address];
-          if(errors.has(address))issues.push(address+' sem resultado válido');
+          if(errors.has(address)){issues.push(address+' sem resultado válido');bad.push({code:codes[index],text:'erro de fórmula'});}
           if(!str(v))continue;
           const converted=convert(codes[index],v);
-          if(converted===null)issues.push(address+' inválido ('+str(v).slice(0,30)+')');
+          if(converted===null){issues.push(address+' inválido ('+str(v).slice(0,30)+')');bad.push({code:codes[index],text:str(v).slice(0,30)});}
           else values[codes[index]]=converted;
         }
-        if(errors.has('AO'+n))issues.push('observação sem resultado válido');
+        if(errors.has('AO'+n)){issues.push('observação sem resultado válido');bad.push({code:'',text:'erro de fórmula'});}
         const invalid=issues.length>0;
         if(second){
           issues.push('troca dentro da hora para '+second+' — confira os totais e o equipamento seguinte');
@@ -204,14 +204,14 @@
           mph.error=true;
           issues.push('MPH indisponível · erro de fórmula no Excel');
         }
-        rows.push({gang,block,hour:i,n,values,text,equipment,mph,after:valid(second)?second:'',issues,invalid});
+        rows.push({gang,block,hour:i,n,values,text,equipment,mph,after:valid(second)?second:'',issues,invalid,bad});
       }
     }
     const start=[1,7,13,19].includes(shift)?shift:0;
     const first=timestamp(c.G7,epoch);
     return {gang,rows,notes,shift:start,date:firstDate(first??reference,start,first!=null?rows[0]?.block:0),fromGang:first!=null};
   }
-  async function read(file,cpd=false){
+  async function read(file,cpd=false,blank=false){
     const {xml,files}=await archive(file);
     const wb=await xml('xl/workbook.xml'),rels=await xml('xl/_rels/workbook.xml.rels');
     const epoch=Date.parse(/^(1|true)$/i.test(nodes(wb,'workbookPr')[0]?.getAttribute('date1904'))?'1904-01-01T00:00Z':'1899-12-30T00:00Z');
@@ -288,23 +288,6 @@
       if(Number.isSafeInteger(value)&&value>=0)predicted[code]=value;
     }
     if(Object.keys(predicted).length)ship.predicted=predicted;
-    // Report cached results separately from the live checks on selected rows.
-    const verification=[];
-    if(sheets.has('VERIFICAÇÃO')){
-      const {result:v,errors}=await load('VERIFICAÇÃO');
-      for(const n of [8,9,10,11,12,13,14,17,18,19,23,25,27,29,31,33,35,37,39,41]){
-        const hourly=n>=23,key=(hourly?'J':'C')+n;
-        const title=str(v['B'+n]),state=str(v['C'+n]);
-        if(!title)continue;
-        if(errors.has(key)||v[key]==null){
-          verification.push({title,detail:'Resultado indisponível. Recalcule e salve no Excel.',count:0});
-          continue;
-        }
-        const count=hourly?Number(v[key]):1;
-        if(hourly?!(count>0):!/[✖⚠]/u.test(state))continue;
-        verification.push({title,detail:str(v[hourly?'C'+(n+1):'D'+n]),count,error:state.includes('✖')});
-      }
-    }
     const groups=[],warnings=[];
     for(const [idx,name] of ['1ST','2ND','3RD','4TH','5TH','6TH'].entries()){
       if(!sheets.has(name+'GANG'))continue;
@@ -313,8 +296,8 @@
       warnings.push(...group.notes.map(s=>group.gang+'° terno · '+s));
       if(group.rows.length)groups.push(group);
     }
-    if(!groups.length)fail('Nenhum lançamento encontrado. Escolha a planilha preenchida e salva pela equipe.'+(warnings.length?' Confira as fórmulas no Excel.':''));
-    return {ship,groups,warnings,verification};
+    if(!groups.length&&!blank)fail('Nenhum lançamento encontrado. Escolha a planilha preenchida e salva pela equipe.'+(warnings.length?' Confira as fórmulas no Excel.':''));
+    return {ship,groups,warnings};
   }
   async function planning(files){
     const units=new Map(),visits=new Set();
@@ -348,7 +331,7 @@
       return names.has('1STGANG')&&names.has('OPERATIONALBREAKDOWN')?'vos':'sheet';
     }catch{return 'unknown';}
   }
-  window.vosWorkbook={read:f=>read(f),kind,planning,moves:f=>read(f,'moves'),archive,nodes,rich,cells,cols,codes,firstDate,timestamp};
+  window.vosWorkbook={read:(f,{blank=false}={})=>read(f,false,blank),kind,planning,moves:f=>read(f,'moves'),archive,nodes,rich,cells,cols,codes,firstDate,timestamp};
   const key=id=>'vos-cpd-v1:'+id;
   function saved(id){try{return JSON.parse(localStorage.getItem(key(id)));}catch{return null;}}
   function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}

@@ -35,7 +35,6 @@
 .book-period{display:grid;gap:8px;grid-template-columns:1fr auto 140px;align-items:center;padding:5px;border-bottom:1px solid var(--line)}
 .book-period.current{background:var(--blue-soft)}
 .book-period button,.book-dialog .book-issue{text-align:left;border:0;background:transparent;color:var(--blue-text)}
-.book-dialog .book-issue{display:block;line-height:1.6;border-bottom:1px solid var(--line);width:100%}
 .book-dialog :is(.book-issue,.book-period button):hover{background:var(--surface-2)}
 .book-dialog :is(input,select){min-width:0;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:12px var(--f-ui);padding:6px;border-radius:5px}
 .book-dialog select:has(option[value="1"]:checked){color:var(--green-text);background:var(--green-soft)}

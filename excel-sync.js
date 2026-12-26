@@ -8,6 +8,9 @@
     typeof a==='string'&&typeof b==='string'&&a.replace(/\r\n?/g,'\n')===b.replace(/\r\n?/g,'\n');
   const key=(tab,ref)=>tab.name+'!'+ref;
   const col=ref=>ref.replace(/\d+$/,'');
+  // "JB2", "02" e "JBS 2" são o mesmo berço.
+  const pier=v=>window.vosBerth.code(String(v??''));
+  const samePier=(ref,a,b)=>ref==='C8'&&!!a&&!!b&&pier(a)===pier(b);
   const block=ref=>Math.floor((parseInt(ref.match(/\d+$/)[0])-19)/9);
   const headings={H:'CRANE',I:'DRIVER',AO:'Observações',G:'REQ',AH:'Alteração',AI:'Hora da troca',AJ:'2º guindaste',AK:'Carga 2º',AL:'Descarga 2º'};
   W.cols.forEach((c,i)=>headings[c]=W.codes[i]);
@@ -23,12 +26,15 @@
   }
   function validate(ship,book,link){
     const {C4:name,C6:voyage}=book.main.values;
-    if(!ship?.name?.trim()||name&&norm(name)!==norm(ship.name))throw Error('Confira o navio. A planilha é de '+(name||'outra operação')+'.');
-    if(voyage&&ship.vos?.voyage&&norm(voyage)!==norm(ship.vos.voyage))throw Error('Viagem diferente no Excel ('+voyage+'). Confira o arquivo.');
+    // Nome ou viagem corrigidos no site: o arquivo é o mesmo se ele não mudou desde a última vez.
+    const known=(ref,v)=>link&&norm(link.prior[key(book.main,ref)])===norm(v);
+    if(!ship?.name?.trim()||name&&norm(name)!==norm(ship.name)&&!known('C4',name))throw Error('Confira o navio. A planilha é de '+(name||'outra operação')+'.');
+    if(voyage&&ship.vos?.voyage&&norm(voyage)!==norm(ship.vos.voyage)&&!known('C6',voyage))throw Error('Viagem diferente no Excel ('+voyage+'). Confira o arquivo.');
     if(link){
-      if(ship.id!==link.id||norm(ship.name)!==link.ship||link.epoch!==book.epoch||
-         (link.voyage&&[voyage,ship.vos?.voyage].some(v=>v&&norm(v)!==link.voyage)))
-        throw Error('O navio, a viagem ou o calendário mudou. Confira o vínculo antes de salvar.');
+      if(ship.id!==link.id||link.epoch!==book.epoch)throw Error('Esta planilha é de outra operação. Abra a planilha deste navio.');
+      // Cartão reaproveitado para outro navio: não grava por cima da planilha do anterior.
+      if(link.ship!==norm(A.noName)&&norm(ship.name)!==link.ship||link.voyage&&ship.vos?.voyage&&norm(ship.vos.voyage)!==link.voyage)
+        throw Object.assign(Error('O nome ou a viagem mudou: a planilha é de '+[link.ship,link.voyage].filter(Boolean).join(' · ')+'.'),{renamed:true});
       if(book.shift&&book.shift!==link.shift)throw Error('A escala inicial do Excel mudou. Confira a planilha e refaça o vínculo.');
       for(const c of ['C4','C6'])if(link.prior[key(book.main,c)]&&!book.main.values[c])throw Error('A identificação do arquivo mudou. Vincule a planilha novamente.');
     }
@@ -37,8 +43,11 @@
     validate(ship,book);
     if(!date||!Number.isFinite(A.stamp({date,shift}))||![1,7,13,19].includes(shift)||book.shift&&book.shift!==shift)
       throw Error('Confira a data e a escala do 1º período da planilha.');
-    return {id:ship.id,ship:norm(ship.name),voyage:norm(ship.vos?.voyage||book.main.values.C6),
+    const link={id:ship.id,ship:norm(ship.name),voyage:norm(ship.vos?.voyage||book.main.values.C6),
       date,shift,epoch:book.epoch,prior:index(book),owned:{},kept:{}};
+    // O que o site tinha ao vincular: mostra depois quem mudou cada campo.
+    link.site=snapshot(ship,link).values;
+    return link;
   }
   function snapshot(ship,link){
     const model=X.projection(ship,link.date,link.shift,link.epoch);
@@ -54,7 +63,7 @@
     return [...new Set([...Object.keys(model.values),...Object.keys(saved||{}),...(link.localKeys||[])])].filter(id=>{
       const want=model.values[id]??null,old=known[id]??null,ref=id.split('!')[1];
       if(want===null&&(ref==='D19'||col(ref)==='G'&&block(ref)>=0))return false;
-      return !same(old,want)&&!(typeof old==='string'&&typeof want==='string'&&
+      return !same(old,want)&&!samePier(ref,old,want)&&!(typeof old==='string'&&typeof want==='string'&&
         (same(old.trim(),want.trim())||(col(ref)==='H'||/^C[46]$/.test(ref))&&plain(old)===plain(want)));
     }).length;
   }
@@ -78,12 +87,12 @@
   }
   function merge(ship,book,link,model){
     validate(ship,book,link);
-    const {values,paused,rows,notes}=model;
-    const invalid=rows.find(r=>r.row.invalid.length);
-    if(invalid)throw Error(window.vosAssistant.name(invalid)+' · Corrija '+invalid.row.invalid.join(', ')+'.');
-    const issue=notes.find(n=>!n.includes('NOT REQUESTED')&&!n.includes('Confira guindaste e operador'));
-    if(issue)throw Error(issue);
-    const changes=new Map(),conflicts=[],kept={},owned={...link.owned},now=index(book);
+    const {values,paused,notes,held=new Set(),omitted=new Map()}=model;
+    // O que não dá para gravar fica de fora e é avisado. O resto vai para a planilha.
+    const now=index(book),there=(id,v)=>typeof v==='number'?Math.abs(now[id]-v)<1/1440:norm(now[id])===norm(v);
+    const left=notes.filter(n=>!n.includes('Confira guindaste e operador')&&!omitted.get(n)?.every(([id,v])=>there(id,v)));
+    const seen=link.signature?Object.fromEntries(JSON.parse(link.signature)[0]):link.site;
+    const changes=new Map(),conflicts=[],kept={},owned={...link.owned};
     const byName=new Map(tabs(book).map(tab=>[tab.name,tab]));
     const touched=new Set([...Object.keys(values),...Object.keys(owned),...(link.localKeys||[])]);
     const write=(tab,ref,value)=>{
@@ -97,13 +106,13 @@
       if(!tab?.cells.has(ref))throw Error('Campo ausente no Excel · '+id);
       const want=values[id]??null,old=now[id]??null,prior=link.prior[id]??null;
       if(want===null&&(ref==='D19'||col(ref)==='G'&&block(ref)>=0))continue;
-      if(want===null&&paused.has(name+'!'+block(ref)))continue;
+      if(want===null&&(held.has(id)||paused.has(name+'!'+block(ref))))continue;
       if(tab.formula.has(ref)){
-        if(!same(tab.values[ref],want))throw Error(id+' contém uma fórmula protegida. Confira o arquivo.');
+        if(!same(tab.values[ref],want))left.push(describe(link,tab,ref)+' tem uma fórmula no Excel. Não foi trocado.');
         delete owned[id];continue;
       }
       if(same(old,want)||col(ref)==='H'&&norm(old).replaceAll(' ','')===norm(want).replaceAll(' ',''))continue;
-      if(tab===book.main&&['C4','C6'].includes(ref)&&norm(old)===norm(want))continue;
+      if(tab===book.main&&(['C4','C6'].includes(ref)&&norm(old)===norm(want)||samePier(ref,old,want)))continue;
       // The importer trims text. Preserve Excel's original whitespace on a round trip.
       if(!Object.hasOwn(owned,id)&&typeof old==='string'&&typeof want==='string'&&same(old.trim(),want.trim()))continue;
       if(ref==='D19'&&tab.used)throw Error('Escala diferente em '+name+'. Confira o primeiro período.');
@@ -120,6 +129,9 @@
         reason:want===null?'Removido no site':!same(prior,old)?'Alterado no Excel':'Já preenchido no Excel'};
       // Never combine one crane's moves with a different crane or an inactive block.
       item.required=ref==='D19'||col(ref)==='H'&&want!==null||col(ref)==='G'&&want==='REQUESTED';
+      // Só um dos lados mudou desde a última gravação: vale o que mudou, sem perguntar.
+      const here=seen&&!same(seen[id]??null,want),excel=!same(prior,old);
+      item.choice=here&&!excel?'site':seen&&!here&&excel&&!item.required?'excel':undefined;
       item.resolve=choice=>{
         if(choice==='site')write(tab,ref,want);
         else if(choice==='excel'&&!item.required){kept[id]={excel:old,site:want};delete owned[id];}
@@ -127,7 +139,7 @@
       };
       conflicts.push(item);
     }
-    return {changes,conflicts,owned,kept,notes:notes.filter(n=>n.includes('NOT REQUESTED'))};
+    return {changes,conflicts,owned,kept,left};
   }
   // Verify the package and every edited cell before opening a writable stream.
   async function prepare(file,ship,link){
@@ -140,7 +152,7 @@
   }
   async function build(state,link,choices){
     const {input,book,diff,model}=state;
-    for(const c of diff.conflicts)c.resolve(choices[c.id]);
+    for(const c of diff.conflicts)c.resolve(choices[c.id]||c.choice);
     let output=input,check=book;
     if(diff.changes.size){
       output=new Uint8Array(await (await X.build(book,diff)).arrayBuffer());

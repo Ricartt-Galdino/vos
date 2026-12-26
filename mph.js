@@ -36,7 +36,7 @@
   const hourChip=el('span','','mph-hour'),legend=el('span','','mph-goal'),useful=el('span','','mph-minutes');
   const goals=btn('Metas do navio',showGoals);goals.classList.add('mph-goals');goals.title='Metas do navio · Ctrl+M';
   const note=el('span','','mph-verdict');
-  head.append(el('b','MPH por hora'),hourChip,status,legend,useful,note,goals); // 'Ajustar hora' removido do cabeçalho a pedido; o botão segue criado para o restante do código.
+  head.append(el('b','MPH por hora'),hourChip,status,legend,useful,note); // 'Metas do navio' fica em Mais (painel.js).  'Ajustar hora' removido do cabeçalho a pedido; o botão segue criado para o restante do código.
   panel.append(head,chart);
   const dialog=el('dialog','','mph-dialog'),form=el('form');
   dialog.append(form);document.body.append(dialog);
@@ -375,7 +375,7 @@
     if(Math.abs(from)>=1&&mark?.animate&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
       slide={from,move:mark.animate([{transform:'translateX('+from+'px)'},{transform:'none'}],{duration:190,easing:'cubic-bezier(.3,.75,.25,1)'})};
   }
-  window.vosMph={render,calculate,panel,gross,remaining,justification,edit,showGoals};
+  window.vosMph={render,calculate,panel,gross,remaining,justification,edit,showGoals,goals};
   // Ctrl+M abre (ou fecha) as metas do navio selecionado.
   document.addEventListener('keydown',e=>{
     if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.isComposing||e.key.toLowerCase()!=='m')return;

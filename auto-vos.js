@@ -166,31 +166,38 @@
     next.ships.splice(i,1);
     next.ships.push({id:crypto.randomUUID(),name:'',gangs:1,equipment:[],berth:''});
     next.count=Math.max(1,next.count-1);
-    if(!persistFleet(next))return;
+    if(!persistFleet(next))return false;
     expandedShips.delete(ship.id);confirmedNames.delete(ship.id);saveExpansion();
     window.dispatchEvent(new CustomEvent('vos-ship-removed',{detail:{id:ship.id}}));
     addShip.focus();
+    return true;
   }
+  // Tira o navio da operação: 'arquivar' guarda em Finalizados, onde dá para reabrir.
+  window.removeVosShip=(id,archive)=>{const i=state.ships.findIndex(s=>s.id===id);return i>=0&&removeShip(i,archive);};
+  // Volta de Finalizados para a operação, se houver vaga.
+  const freeCard=()=>state.count===1&&!state.ships[0].name.trim()&&!state.ships[0].vos&&!window.vosExport?.records(state.ships[0]).length;
+  function reopenShip(id){
+    const next=JSON.parse(JSON.stringify(state)),i=(next.archive||[]).findIndex(s=>s.id===id),free=freeCard();
+    if(i<0||!free&&next.count>=3)return -1;
+    const [saved]=next.archive.splice(i,1),pos=free?0:next.count++;
+    delete saved.finished;delete saved.review;
+    next.ships[pos]=saved;confirmedNames.add(saved.id);
+    return persistFleet(next)?pos:-1;
+  }
+  window.reopenVosShip=id=>reopenShip(id)>=0;
   function showArchive(){
     const list=state.archive||[];
     history.hidden=!list.length;
     const heading=document.createElement('summary');
     heading.textContent='Finalizados · '+list.length;
     history.replaceChildren(heading);
-    list.forEach((ship,i)=>{
+    list.forEach(ship=>{
       const row=document.createElement('div'),name=document.createElement('strong'),date=document.createElement('span'),reopen=document.createElement('button');
       name.textContent=[ship.name,ship.vos?.voyage].filter(Boolean).join(' · ');
       date.textContent=new Date(ship.finished).toLocaleDateString('pt-BR');
-      const free=state.count===1&&!state.ships[0].name.trim()&&!state.ships[0].vos&&!window.vosExport?.records(state.ships[0]).length;
-      reopen.textContent='Reabrir';reopen.disabled=!free&&state.count>=3;
+      reopen.textContent='Reabrir';reopen.disabled=!freeCard()&&state.count>=3;
       if(reopen.disabled)reopen.title='Finalize um navio para liberar uma vaga';
-      reopen.onclick=()=>{
-        const next=JSON.parse(JSON.stringify(state)),[saved]=next.archive.splice(i,1);
-        delete saved.finished;delete saved.review;
-        const pos=free?0:next.count++;
-        next.ships[pos]=saved;confirmedNames.add(saved.id);
-        if(persistFleet(next))$('ship-name-'+pos).focus();
-      };
+      reopen.onclick=()=>{const pos=reopenShip(ship.id);if(pos>=0)$('ship-name-'+pos).focus();};
       const detail=document.createElement('details'),label=document.createElement('summary');
       label.textContent='Consultar';
       detail.append(label);
@@ -285,7 +292,7 @@
         add('Último registro · '+A.dateLabel(last.time)+' · '+A.label(last.time),'port-last');
       }else add(records.length?'Há lançamentos em períodos não requisitados.':'Nenhum movimento registrado','port-empty');
       card.querySelector('.ship-enter').textContent=records.length?'Acessar operação →':'Iniciar operação →';
-      const summary=card.querySelector('.port-summary');summary.hidden=false;summary.textContent=ship.review?'Conferir VOS':'Resumo';
+      const summary=card.querySelector('.port-summary');summary.hidden=false;summary.textContent=ship.review?'Fechar VOS':'Resumo';
       card.querySelector('.port-review').textContent=ship.review?'Retomar operação':'Enviar para conferência';
       card.querySelector('.port-finish').hidden=!ship.review;
     }
@@ -359,7 +366,7 @@
       const pier=document.createElement('span');pier.className='port-pier';
       const status=document.createElement('span');status.className='port-status';
       const summary=document.createElement('button');summary.className='port-summary';summary.textContent='Resumo';
-      summary.onclick=()=>{enter.click();window.vosStatement.openMain();if(ship.review)window.vosStatement.status();};
+      summary.onclick=()=>{enter.click();if(ship.review)window.showVosView('analysis');else window.vosStatement.openMain();};
 
       const menu=document.createElement('div');menu.className='ship-actions';
       const trigger=document.createElement('button');trigger.type='button';trigger.className='ship-menu-trigger';trigger.textContent='⋯';trigger.setAttribute('aria-label','Mais ações do navio');trigger.setAttribute('aria-haspopup','menu');trigger.setAttribute('aria-expanded','false');
@@ -442,6 +449,7 @@
     if(fleetVersion!==JSON.stringify(state)||!state.ships.includes(ship)){
       Object.assign(ship,before);return false;
     }
+    if(patch.name){confirmedNames.add(id);}
     if(patch.name||patch.berth!==undefined)renderCards();
     return true;
   };

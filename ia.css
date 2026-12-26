@@ -37,8 +37,6 @@ html body:not(#_) .ia-dialog .ia-pergunta legend{float:left;width:100%;margin:0;
 .ia-espera i{width:18px;height:18px;border:2px solid var(--line-2);border-top-color:var(--blue);border-radius:50%;animation:ia-gira .8s linear infinite}
 @keyframes ia-gira{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.ia-espera i{animation-duration:3s}}
-html body:not(#_) #analysis-view button.ia-botao{color:var(--blue-text)}
-.ia-filtros{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media(max-width:640px){.ia-acoes{flex-wrap:wrap}}
 html body:not(#_) #analysis-view .av-hero button.ia-varrer:only-child,html body:not(#_) #analysis-view .av-hero button.ia-varrer{white-space:nowrap}
 @media(max-width:640px){html body:not(#_) #analysis-view .av-hero button.ia-varrer{grid-column:1/-1}}
@@ -49,4 +47,3 @@ html body:not(#_) .ia-dialog :is(.ia-nota,.ia-teste,.ia-local,.ia-motivo,.ia-ale
 html body:not(#_) .ia-dialog :is(.ia-nota,.ia-local,.ia-motivo,.ia-antes *,.ia-depois b){color:var(--text-2)}
 html body:not(#_) .ia-dialog .ia-depois span{color:var(--text);font-weight:600}
 html body:not(#_) .ia-dialog .ia-alerta{color:var(--amber-text)}
-@media(min-width:641px){html body:not(#_) #analysis-view .av-side .av-actions:has(.ia-botao){flex-wrap:wrap;justify-content:flex-end;max-width:310px}}

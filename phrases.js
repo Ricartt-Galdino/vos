@@ -274,9 +274,11 @@
 
 
 
-    window.dispatchEvent(new CustomEvent('vos-context',{detail:gangContext}));
+    // O texto entra antes do aviso: quem escuta lê a caixa como sendo do terno novo.
     const stored=hourlyTexts[contextKey()];$('phrase-result').value=typeof stored==='string'?(window.vosExcel.isImported(contextKey())?stored:groupSameCodes(stored)):'';
-    lastText=$('phrase-result').value;selected=[];history.length=0;renderTernoSelector();renderSchedule();updateText();updateBreadcrumb();
+    lastText=$('phrase-result').value;
+    window.dispatchEvent(new CustomEvent('vos-context',{detail:gangContext}));
+    selected=[];history.length=0;renderTernoSelector();renderSchedule();updateText();updateBreadcrumb();
   };
   if(typeof window.openGangPhrases!=='function')window.openGangPhrases=info=>{window.setGangPhraseContext(info);document.querySelector('main > .title')?.removeAttribute('hidden');section.removeAttribute('hidden');window.showVosView?.('phrases');};
   function hourName(i){return padHour((phraseShift+i)%24)+'×'+padHour((phraseShift+i+1)%24);}

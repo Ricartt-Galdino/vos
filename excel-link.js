@@ -65,13 +65,13 @@
   function status(ship,link){
     if(errors.has(ship.id))return errors.get(ship.id);
     if(!link)return 'Planilha VOS';
-    if(!link.signature)return link.handle?'Arquivo vinculado · ainda não salvo':'Guardada neste navegador · ainda não gerada';
+    if(!link.signature)return link.handle?'Arquivo vinculado · ainda não salvo':'Guardada neste navegador · ainda não baixada';
     const pending=S.snapshot(ship,link).signature!==link.signature;
     if(pending)return 'Alterações pendentes';
     const n=Object.keys(link.kept).length;
-    if(n)return n+' divergência(s) preservada(s)';
-    if(link.warnings)return 'Conferir horários ignorados';
-    return (link.handle?'Excel salvo às ':'Cópia gerada às ')+localTime(link.saved);
+    if(n)return n+(n===1?' campo com o valor do Excel':' campos com o valor do Excel');
+    if(link.left?.length)return link.left.length+(link.left.length===1?' ponto ficou de fora':' pontos ficaram de fora');
+    return (link.handle?'Excel salvo às ':'Baixada às ')+localTime(link.saved);
   }
   // Resumo do botão em Lançamentos: planilha em uso e se falta salvar.
   function brief(ship,link){
@@ -80,17 +80,17 @@
     if(n)return [n+(n===1?' alteração':' alterações')+' para salvar',true];
     if(!link.signature)return ['sem alterações',false];
     const kept=Object.keys(link.kept).length;
-    if(kept)return [kept+(kept===1?' diferença mantida':' diferenças mantidas'),true];
-    if(link.warnings)return ['conferir horários',true];
-    return [(link.handle?'salvo ':'cópia gerada ')+localTime(link.saved),false];
+    if(kept)return [kept+(kept===1?' campo com o valor do Excel':' campos com o valor do Excel'),false];
+    if(link.left?.length)return [link.left.length+(link.left.length===1?' ponto ficou de fora':' pontos ficaram de fora'),true];
+    return [(link.handle?'salvo ':'baixada ')+localTime(link.saved),false];
   }
   const manageButton=btn('Planilha VOS',()=>manage(current()),'xl-link');
   const saveButton=btn('Salvar no Excel',()=>save(current()),'xl-write');
   const turnoverButton=btn('Passar turno',()=>turnover(current()),'xl-turnover');
   const n4=$('.deck-update');
   // Na faixa do navio, que fica presa no topo: a planilha em uso está sempre à vista.
-  const slot=el('div','','xl-slot');slot.append(manageButton);$('.book-nav #terno-selector').after(slot);
-  n4.after(saveButton,turnoverButton);
+  const slot=el('div','','xl-slot');slot.append(manageButton);$('.book-nav .book-add').after(slot);
+  n4.after(saveButton);window.vosDeck.menu.append(turnoverButton);
   manageButton.setAttribute('aria-haspopup','dialog');
   saveButton.setAttribute('aria-keyshortcuts','Control+s');
   function paint(){
@@ -110,10 +110,10 @@
       }
     }catch{manageButton.textContent='Conferir dados locais';pending=!!link;}
     manageButton.classList.toggle('linked',!!link);
-    manageButton.title=link?link.name+' · '+manageButton.lastChild.textContent.replace(/^ · /,'')+' · Gerenciar planilha':'Usar a base ou continuar o VOS do colega';
+    manageButton.title=link?link.name+' · '+manageButton.lastChild.textContent.replace(/^ · /,'')+' · Trocar ou baixar':'Baixar o VOS ou abrir uma planilha';
     manageButton.classList.toggle('pending',pending);
-    saveButton.hidden=!link;saveButton.disabled=busy;
-    saveButton.textContent=link?.handle?'Salvar no Excel':'Baixar cópia';
+    saveButton.hidden=false;saveButton.disabled=busy;
+    saveButton.textContent=link?.handle?'Salvar no Excel':'Baixar VOS';
     saveButton.title='Ctrl+S';manageButton.disabled=turnoverButton.disabled=busy;
   }
   let timer;
@@ -144,61 +144,48 @@
   function warn(message){if(box.open)msg.textContent=message;else P.notify(message);}
   function problem(e){
     if(e.name==='QuotaExceededError')return 'Sem espaço para a cópia de segurança. Libere espaço antes de salvar.';
-    if(['NotAllowedError','SecurityError'].includes(e.name))return 'O navegador não liberou o acesso. Confira a permissão ou use Gerar VOS para baixar uma cópia.';
-    if(e.name==='NotFoundError')return 'Arquivo não encontrado. Vincule novamente a planilha deste navio.';
+    if(['NotAllowedError','SecurityError'].includes(e.name))return 'O navegador não liberou o acesso ao arquivo.';
+    if(e.name==='NotFoundError')return 'A planilha não está mais onde estava. Ela pode ter sido movida, renomeada ou apagada.';
     if(['NoModificationAllowedError','NotReadableError','InvalidStateError','AbortError'].includes(e.name))
-      return 'Não foi possível gravar. Feche a planilha no Excel e tente novamente. Seus lançamentos continuam no site.';
+      return 'A planilha está aberta no Excel. Feche e tente novamente.';
     return e.message||'Não foi possível salvar neste navegador.';
   }
-  function pickFile(accept){
-    return new Promise(resolve=>{
-      const f=el('input');f.type='file';f.accept=accept;
-      f.onchange=()=>resolve(f.files[0]);f.oncancel=()=>resolve(null);f.click();
-    });
+  function pickFile(){
+    return showOpenFilePicker({types:[{description:'Planilha VOS',accept:{[mime]:['.xlsm'],'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]});
   }
-  async function choose(allowXlsx=false,manual=false){
-    if(!manual&&window.showOpenFilePicker){
-      const [handle]=await showOpenFilePicker({types:allowXlsx?[...types,{description:'Importar dados',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]:types});
-      return {file:await handle.getFile(),handle};
-    }
-    return {file:await pickFile(allowXlsx?'.xlsx,.xlsm':'.xlsm')};
-  }
-  async function continueShip(){
+  // Abrir uma planilha: o navio abre na hora e ela passa a ser a planilha dele.
+  async function continueShip(targetId){
     try{
-      if(!window.showOpenFilePicker)return window.vosImport.pick();
-      const {file,handle}=await choose(true);
-      if(file)await window.vosImport.openFile(file,handle);
+      if(!window.showOpenFilePicker)return window.vosImport.pick(targetId);
+      const [handle]=await pickFile();
+      await window.vosImport.openFile(await handle.getFile(),handle,targetId);
     }catch(e){
-      if(e.name!=='AbortError'){
-        const again=btn('Importar sem vínculo direto',()=>{box.close();window.vosImport.pick();});
-        show({name:'VOS 4.0'},'Continuar pelo Excel');warn(problem(e));footer.append(again);
-      }
+      // Sem acesso direto ao arquivo, abre do mesmo jeito e grava por cópia.
+      if(e.name!=='AbortError')window.vosSafety.showToast(problem(e),{level:'error',actions:[['Abrir sem gravação direta',()=>window.vosImport.pick(targetId)]]});
     }
   }
-  const ready=link=>link.handle?'Ctrl+S salva em '+link.name:'Ctrl+S baixa uma cópia atualizada ('+link.name+')';
-  // Depois da importação a planilha fica guardada sozinha. Só pergunta quando o navio
-  // já usa outra. Devolve {text, undo} para o aviso da importação.
+  const ready=link=>link.handle?'Ctrl+S salva em '+link.name+'.':'Baixar VOS gera a versão atualizada.';
+  // Depois da abertura a planilha fica guardada sozinha. Devolve {text, undo, keep} para o
+  // aviso: "keep" volta para a planilha que o navio usava antes.
   async function offer(ship,file,handle,starts){
     if(!window.indexedDB)return null;
     if(starts.some(s=>s.date!==starts[0].date||s.shift!==starts[0].shift))
-      return {text:'Planilha não guardada: os ternos começam em escalas diferentes. Confira em Planilha VOS do navio.'};
-    if(busy)return {text:'Planilha não guardada: outra gravação está em andamento.'};
+      return {text:'Os ternos começam em escalas diferentes nesta planilha. Baixar VOS gera uma nova.'};
+    // Dois navios abertos em seguida: o segundo espera o primeiro terminar de guardar.
+    while(busy)await new Promise(done=>setTimeout(done,60));
     const start=starts[0];
     try{
       const previous=await read(ship.id);
-      if(previous){
-        const entry=await sameEntry(previous.handle,handle);
-        const copy=!handle&&!previous.handle&&previous.origin===file.name;
-        if(entry&&previous.date===start.date&&previous.shift===start.shift)return {text:ready(previous)};
-        if(!entry&&!copy&&!await replace(ship,previous,file))return {text:'Planilha mantida. '+ready(previous)};
-      }
-      const link=await keep(ship,file,handle,start,previous);
-      return {text:ready(link),undo:()=>undo(link,previous)};
+      const entry=previous&&await sameEntry(previous.handle,handle);
+      if(entry&&previous.date===start.date&&previous.shift===start.shift)return {text:ready(previous)};
+      const link=await keep(ship,file,handle,start,previous),back=()=>undo(link,previous);
+      const other=previous&&!entry&&previous.name!==link.name;
+      return {text:ready(link),undo:back,keep:other?{name:'Continuar em '+previous.name,run:back}:null};
     }catch(e){
-      return {text:'Planilha não guardada: '+(['NotReadableError','NotFoundError'].includes(e.name)?'o arquivo mudou durante a leitura. Importe a versão atual.':problem(e))};
+      return {text:'Planilha não guardada: '+(['NotReadableError','NotFoundError'].includes(e.name)?'o arquivo mudou durante a leitura. Abra a versão atual.':problem(e))};
     }
   }
-  // O navegador pode não responder à comparação. Sem resposta, vale perguntar ao usuário.
+  // O navegador pode não responder à comparação. Sem resposta, trata como outro arquivo.
   function sameEntry(a,b){
     if(!a||!b)return false;
     return Promise.race([a.isSameEntry(b),new Promise(done=>setTimeout(done,2000,false))]).catch(()=>false);
@@ -210,169 +197,91 @@
       const source=new File([await file.arrayBuffer()],file.name,{type:mime});
       const book=await X.inspect(source),vessel=byId(ship.id);
       if(!vessel)throw Error('O navio não está mais na operação.');
-      const link=S.begin(vessel,book,start.date,start.shift),model=S.snapshot(vessel,link);
-      if(model.notes.some(n=>n.includes('fora dos 16')))throw Error('Há horários fora dos 16 períodos. Confira a data inicial.');
-      link.localKeys=Object.keys(model.values);
-      if(handle&&!await matchesFile(handle,source))throw Error('O arquivo mudou durante a leitura. Importe a versão atual.');
+      if(book.fresh)throw Error('ela está em branco. Baixar VOS gera uma para este navio.');
+      const link=S.begin(vessel,book,start.date,start.shift);
+      link.localKeys=Object.keys(link.site);
+      if(handle&&!await matchesFile(handle,source))throw Error('O arquivo mudou durante a leitura. Abra a versão atual.');
       if((await read(ship.id))?.revision!==previous?.revision)throw Error('O vínculo mudou em outra aba.');
-      return await remember({...link,origin:file.name,name:handle?.name||clean('VOS - '+vessel.name+' - preenchido.xlsm'),handle:handle||null,source:handle?null:source});
+      return await remember({...link,origin:file.name,name:handle?.name||file.name,handle:handle||null,source:handle?null:source});
     }finally{busy=false;paint();}
   }
-  // Volta ao vínculo anterior, sem mexer nos horários importados.
+  // Volta ao vínculo anterior, sem mexer nos horários abertos.
   async function undo(link,previous){
     try{
-      if(busy||(await read(link.id))?.revision!==link.revision)return 'A planilha já foi salva ou trocada. Use o botão da planilha em Lançamentos.';
+      if(busy||(await read(link.id))?.revision!==link.revision)return 'A planilha já foi salva ou trocada.';
       if(previous)await remember(previous);
-      else{await store('links',s=>s.delete(link.id));links.delete(link.id);errors.delete(link.id);channel?.postMessage(link.id);paint();}
-      return previous?'Voltou para '+previous.name+'.':'Planilha não guardada. Os horários importados continuam no site.';
+      else await forget(link.id);
+      return previous?'Voltou para '+previous.name+'.':'Planilha não guardada.';
     }catch(e){return problem(e);}
   }
-  function replace(ship,previous,file){
-    show(ship,'Trocar a planilha deste navio?');
-    const day=l=>'1º período em '+l.date.split('-').reverse().join('/')+' às '+String(l.shift).padStart(2,'0')+'h';
-    for(const [label,name,note] of [['Em uso agora',previous.name,status(ship,previous)+' · '+day(previous)],['Importada agora',file.name,'Passa a receber o Ctrl+S']]){
-      const info=el('div','','xl-file');info.append(el('small',label),el('strong',name),el('small',note));body.append(info);
-    }
-    body.append(el('p','Os horários do site não mudam com a troca.'));
-    return new Promise(resolve=>{
-      const done=value=>{pendingChoice=null;box.close();resolve(value);};
-      footer.append(btn('Manter a atual',()=>done(false)),primary('Trocar',()=>done(true)));
-      pendingChoice=()=>resolve(false);
-    });
+  async function forget(id){
+    await store('links',s=>s.delete(id));links.delete(id);errors.delete(id);channel?.postMessage(id);paint();
   }
-  // Base VOS 4.0 embutida (vos-base.js), carregada só quando uma nova operação começa.
+  // Base VOS 4.0 embutida (vos-base.js), carregada só quando o navio ainda não tem planilha.
   let baseLoading;
-  function embeddedBase(){
-    if(window.vosBaseXlsm)return Promise.resolve(window.vosBaseXlsm);
-    return baseLoading||=new Promise((resolve,reject)=>{
+  async function embeddedBase(){
+    if(!window.vosBaseXlsm)await (baseLoading||=new Promise((resolve,reject)=>{
       const script=document.createElement('script');script.src='vos-base.js';
-      script.onload=()=>window.vosBaseXlsm?resolve(window.vosBaseXlsm):reject(Error('Base VOS indisponível.'));
+      script.onload=()=>window.vosBaseXlsm?resolve():reject(Error('Base VOS indisponível.'));
       script.onerror=()=>{baseLoading=null;script.remove();reject(Error('Não foi possível carregar a base VOS embutida.'));};
       document.head.append(script);
-    });
+    }));
+    const base=window.vosBaseXlsm;
+    return new File([Uint8Array.from(atob(base.data),c=>c.charCodeAt(0))],base.name,{type:mime});
   }
-  async function startNew(ship){
-    const token=show(ship,'Nova operação');
-    body.append(el('p','Preparando a planilha VOS 4.0 para '+ship.name+'…'));
-    try{
-      const base=await embeddedBase();
-      if(token!==page||!box.open)return;
-      const bytes=Uint8Array.from(atob(base.data),c=>c.charCodeAt(0));
-      await setup(ship,new File([bytes],base.name,{type:mime}),null,true);
-    }catch(e){
-      if(token!==page||!box.open)return;
-      warn(problem(e));footer.append(btn('Escolher a base no computador',()=>attach(ship,true)));
+  // 1º período da planilha nova: o primeiro trabalhado por algum terno. Se uma hora com data
+  // errada estica o navio além dos 16 períodos, vale o começo que cobre mais horas.
+  function firstShift(ship,rows){
+    const active=rows.filter(r=>window.vosStatement.requested(r,true,ship)),list=active.length?active:rows,span=96*3600000;
+    let best=null;
+    for(const t of new Set(list.map(r=>A.stamp({...r,hour:0})))){
+      const n=list.filter(r=>r.time>=t&&r.time<t+span).length;
+      if(!best||n>best.n)best={t,n};
     }
+    const {date,shift}=list.find(r=>A.stamp({...r,hour:0})===best.t);
+    return {date,shift};
   }
-  async function attach(ship,base,manual=false){
-    try{
-      const {file,handle}=await choose(false,manual||base);
-      if(file)await setup(ship,file,handle,base);
-    }catch(e){if(e.name!=='AbortError')warn(problem(e));}
-  }
-  async function setup(ship,file,handle,base){
-    const token=show(ship,base?'Nova operação':'Vincular planilha');
-    const previous=links.get(ship.id)?.revision;
-    body.append(el('p','Conferindo '+file.name+'…'));
-    // Materialize a snapshot. A File from getFile() stops being readable after a save.
+  const fileName=ship=>clean('VOS - '+ship.name+(ship.vos?.voyage?' - '+ship.vos.voyage:'')+'.xlsm');
+  // Planilha que veio com o nome da base sai com o nome do navio.
+  const named=(link,ship)=>/\bbase\b/i.test(link.name)&&ship.name!==A.noName?fileName(ship):link.name;
+  async function bytesOf(file){
     if(file.size>40*1024*1024)throw Error('O arquivo excede o limite de 40 MB.');
-    const source=new File([await file.arrayBuffer()],file.name,{type:mime});
-    const book=await X.inspect(source);
-    if(token!==page||!box.open)return;
-    body.replaceChildren(el('strong',file.name));
-    const used=book.gangs.some(g=>g?.busy.size);
-    if(!used&&!book.main.values.C4){
-      base=true;title.textContent='Nova operação';
-    }
-    S.validate(ship,book);
-    if(base&&used){
-      body.append(el('p','Esta planilha já contém lançamentos. Para continuar o trabalho do turno anterior, abra o arquivo em andamento.'));
-      footer.append(btn('Escolher VOS em andamento',()=>attach(ship,false)));return;
-    }
+    return new Uint8Array(await file.arrayBuffer());
+  }
+  // Navio sem planilha: preenche a base 4.0 e guarda. O navegador só pergunta onde salvar.
+  // Com "loose" sai uma cópia avulsa, sem virar a planilha do navio.
+  async function generate(ship,loose=false){
     const rows=X.records(ship);
-    if(used){
-      const read=btn('Importar horários do Excel',()=>{box.close();window.vosImport.openFile(source,handle,ship.id);});
-      body.append(el('p','Há lançamentos neste VOS. Importe os horários que faltam no site antes de continuar.'),read);
-      if(!rows.length)return;
+    if(!rows.length){P.notify('Ainda não há lançamentos para baixar.');return;}
+    // A janela de salvar vem primeiro: o navegador só abre logo depois do clique.
+    const dest=!loose&&window.showSaveFilePicker&&window.indexedDB?await showSaveFilePicker({suggestedName:fileName(ship),types}):null;
+    if(dest&&!/\.xlsm$/i.test(dest.name))throw Error('Salve com o final .xlsm.');
+    const base=await embeddedBase(),input=await bytesOf(base),book=await X.inspect(base),{date,shift}=firstShift(ship,rows);
+    const link=S.begin(ship,book,date,shift),model=S.snapshot(ship,link),diff=S.merge(ship,book,link,model);
+    const {output,next}=await S.build({input,book,diff,model},link,{});
+    const name=dest?.name||fileName(ship),file=new File([output],name,{type:mime});
+    if(dest)await S.write(dest,await bytesOf(await dest.getFile()),output,()=>{});else download(file,name);
+    if(!loose&&window.indexedDB){
+      await remember({...next,saved:Date.now(),left:diff.left,origin:base.name,name,handle:dest,source:dest?null:file});
+      // Mantém os 16 períodos do site iguais aos da planilha nova.
+      const begin=A.stamp({date,shift,hour:0}),fresh=byId(ship.id);
+      if(fresh&&fresh.vos?.start!==begin)window.updateVosShip(fresh.id,{vos:{...fresh.vos,start:begin}});
+      if(dest&&!diff.left.length)window.vosLaunch.written(model.rows);
     }
-    // Nova operação: o 1º período (FIRST SHIFT) é o primeiro período em que algum
-    // terno trabalhou. Ternos que começaram depois entram no período deles,
-    // alinhados com os outros (ex.: 3º terno das 07x13 fica no SECOND SHIFT).
-    const origin=ship.vos?.start;
-    const active=rows.filter(r=>window.vosStatement.requested(r,true,ship));
-    const initial=(base&&(active[0]||rows[0])?active[0]||rows[0]:Number.isFinite(origin)?P.period(ship.id,1,origin):rows[0]||window.getVosSchedule());
-    const date=el('input'),shift=el('select'),pair=el('div','','xl-fields');
-    date.type='date';date.value=book.date||initial.date;
-    for(const n of [7,13,19,1])shift.append(new Option([n,(n+6)%24].map(v=>String(v).padStart(2,'0')+':00').join(' – '),n));
-    shift.value=book.shift||initial.shift;shift.disabled=!!book.shift;
-    pair.append(P.label('Data do 1º período',date),P.label('Escala inicial',shift));
-    body.append(pair);
-    const fit=el('div','','xl-fit');fit.setAttribute('role','status');fit.hidden=true;body.append(fit);
-    const direct=base?!!window.showSaveFilePicker:!!handle;
-    body.append(el('p',direct?(base?'A planilha VOS 4.0 sai preenchida com este navio. Clique em Salvar planilha e escolha onde guardar.':'Ctrl+S atualiza este arquivo. Feche a planilha no Excel antes de salvar.'):
-      'Modo cópia. O VOS guarda o arquivo neste navegador e gera um novo download a cada atualização.'));
-    if(book.ambiguous)body.append(el('b','As datas dos ternos divergem. Confira o primeiro período.'));
-    if(links.has(ship.id))body.append(el('p','Este vínculo substituirá '+links.get(ship.id).name+'. Os lançamentos no site serão mantidos.'));
-    const linkButton=primary(base&&direct?'Salvar planilha…':base?'Gerar planilha':'Vincular planilha',()=>connect(direct));
-    // Confere antes de salvar se os 16 períodos (4 dias) cobrem as horas lançadas.
-    function checkFit(){
-      linkButton.disabled=false;fit.hidden=true;fit.replaceChildren();msg.textContent='';
-      const from=A.stamp({date:date.value,shift:+shift.value,hour:0}),span=16*6*3600000;
-      if(!active.length||!Number.isFinite(from))return;
-      const out=active.filter(r=>r.time<from||r.time>=from+span);
-      if(!out.length)return;
-      linkButton.disabled=true;fit.hidden=false;
-      const first=active[0],last=active.at(-1),begin=A.stamp({...first,hour:0});
-      const at=r=>r.gang+'º terno · '+A.dateLabel(r.time)+' · '+A.label(r.time);
-      if(last.time<begin+span){
-        const label=A.dateLabel(begin)+' · '+String(first.shift).padStart(2,'0')+'–'+String((first.shift+6)%24).padStart(2,'0');
-        fit.append(el('strong','Os lançamentos começam antes ou terminam depois dessa data.'),
-          el('span','Primeira hora: '+at(first)+'. Última hora: '+at(last)+'.'));
-        if(!shift.disabled||+shift.value===first.shift)fit.append(btn('Usar '+label,()=>{date.value=first.date;shift.value=first.shift;checkFit();}));
-      }else fit.append(el('strong','Os lançamentos não cabem em uma planilha só, que tem 16 períodos (4 dias).'),
-        el('span','Primeira hora: '+at(first)+'. Última hora: '+at(last)+'. Confira se alguma foi lançada na data errada e apague a que não for desta operação.'));
-    }
-    date.oninput=shift.onchange=checkFit;
-    footer.append(btn('Voltar',()=>manage(ship.id)));
-    if(direct)footer.append(btn('Só baixar cópias',()=>connect(false)));
-    footer.append(linkButton);checkFit();
-    async function connect(useHandle){
-      if(busy)return;
-      busy=true;paint();msg.textContent='';
-      try{
-        const vessel=byId(ship.id),link=S.begin(vessel,book,date.value,Number(shift.value));
-        if(current()!==vessel.id)throw Error('O navio selecionado mudou. Abra a planilha novamente.');
-        const model=S.snapshot(vessel,link);
-        if(model.notes.some(n=>n.includes('fora dos 16')))throw Error('Há horários fora desses 16 períodos. Confira a data inicial.');
-        let dest=useHandle?handle:null;
-        link.localKeys=Object.keys(model.values);
-        if(base&&useHandle){
-          const diff=S.merge(vessel,book,link,model);
-          if(diff.conflicts.length)throw Error('Há valores preenchidos na base. Selecione uma base vazia ou use o modo cópia para conferir.');
-          dest=await showSaveFilePicker({suggestedName:clean('VOS - '+vessel.name+(vessel.vos?.voyage?' - '+vessel.vos.voyage:'')+'.xlsm'),types});
-          if(!/\.xlsm$/i.test(dest.name)||(await dest.getFile()).size)throw Error('Escolha um novo arquivo .xlsm vazio. A base não deve ser substituída.');
-          const input=new Uint8Array(await source.arrayBuffer());
-          const {output,next}=await S.build({input,book,diff,model},link,{});
-          if(token!==page||!box.open)return;
-          await S.write(dest,new Uint8Array(),output,()=>{
-            if(token!==page||!box.open||current()!==link.id||S.snapshot(byId(link.id),link).signature!==model.signature)
-              throw Error('A operação mudou. Confira os lançamentos e tente novamente.');
-          });
-          Object.assign(link,next,{saved:Date.now(),warnings:diff.notes.length});
-        }
-        if(token!==page||!box.open)return;
-        const name=dest?.name||clean('VOS - '+vessel.name+' - preenchido.xlsm');
-        if(dest&&!base&&!await matchesFile(dest,source))throw Error('O arquivo mudou durante a leitura. Abra a versão atual.');
-        if((await read(ship.id))?.revision!==previous)throw Error('O vínculo mudou. Abra a planilha novamente.');
-        await remember({...link,origin:file.name,name,handle:dest,source:dest?null:source});
-        // Mantém os 16 períodos do site iguais aos da planilha nova.
-        const begin=A.stamp({date:link.date,shift:link.shift,hour:0}),fresh=byId(vessel.id);
-        if(base&&fresh&&Number.isFinite(begin)&&fresh.vos?.start!==begin)window.updateVosShip(fresh.id,{vos:{...fresh.vos,start:begin}});
-        if(link.saved&&!link.warnings)window.vosLaunch.written(model.rows);
-        box.close();P.notify(vessel.name+' · '+(dest?'Excel vinculado. Use Ctrl+S para salvar.':'Planilha vinculada em modo cópia.'));
-      }catch(e){if(e.name!=='AbortError')warn(problem(e));}
-      finally{busy=false;paint();}
-    }
+    tell(ship,dest?'Salvo em '+name:'VOS baixado · '+name,diff.left);
+    return true;
+  }
+  // Uma linha com o resultado. O que não coube na planilha é avisado, sem travar a gravação.
+  function tell(ship,text,left=[]){
+    if(!left.length)return P.notify(ship.name+' · '+text);
+    window.vosSafety.showToast(ship.name+' · '+text+'. '+(left.length===1?'1 ponto ficou':left.length+' pontos ficaram')+' de fora.',{actions:[['Ver o que ficou',()=>leftOut(ship,left)]]});
+  }
+  function leftOut(ship,left){
+    show(ship,'Ficou fora da planilha');
+    const list=el('div','','xl-lines');for(const text of left.slice(0,60))list.append(el('div',text));
+    if(left.length>60)list.append(el('div','E mais '+(left.length-60)+'.'));
+    body.append(el('p','O resto foi gravado. Corrija no site e salve de novo para incluir.'),list);
+    footer.append(primary('Entendi',()=>box.close()));
   }
   async function matchesFile(handle,file){
     const bytes=new Uint8Array(await file.arrayBuffer()),actual=new Uint8Array(await (await handle.getFile()).arrayBuffer());
@@ -380,58 +289,46 @@
   }
   function manage(id){
     const ship=byId(id);if(!ship||busy)return;
-    const token=show(ship,'Planilha VOS do navio');
-    const link=links.get(id);
+    const token=show(ship,'Planilha do navio'),link=links.get(id);
+    const choices=el('div','','xl-choices'),choice=(name,desc,run)=>{
+      const b=btn('',()=>{box.close();run();});b.append(el('strong',name),el('small',desc));choices.append(b);
+    };
+    choice('Abrir outra planilha','Continua um VOS já preenchido. Os horários que faltam no site entram sozinhos.',()=>continueShip(id));
+    choice('Gerar planilha nova','VOS 4.0 preenchido com tudo o que está no site.',()=>run(ship,()=>generate(ship)));
     if(link){
       const info=el('div','','xl-file');
       info.append(el('strong',link.name),el('small',status(ship,link)),
         el('small','1º período · '+link.date.split('-').reverse().join('/')+' às '+String(link.shift).padStart(2,'0')+'h'));
       body.append(info);
-      if(link.handle)body.append(el('p','Mantenha a planilha fechada ao salvar. A versão anterior fica neste navegador.'));
-      footer.append(primary(link.handle?'Salvar no Excel':'Baixar cópia',()=>{box.close();save(id);}));
-      const unlink=btn('Desvincular',()=>{
-        unlink.textContent='Confirmar desvínculo';
-        unlink.onclick=async()=>{
-          try{
-            await store('links',s=>s.delete(id));links.delete(id);errors.delete(id);channel?.postMessage(id);paint();manage(id);
-          }catch(e){warn(problem(e));}
-        };
-      });
-      footer.prepend(unlink);
-    }
-    const choices=el('div','','xl-choices');
-    for(const [name,desc,base] of [['Nova operação','Gera a planilha VOS 4.0 deste navio. Você só escolhe onde salvar.',true],['VOS em andamento','Continuar uma planilha já preenchida.',false]]){
-      const b=btn('',()=>base?startNew(ship):attach(ship,false));
-      b.append(el('strong',name),el('small',desc));choices.append(b);
-    }
-    const options=el('details');
-    options.append(el('summary','Trocar planilha'),choices);
-    body.append(link?options:choices);
-    if(window.showOpenFilePicker)choices.append(btn('Usar arquivo sem gravação direta',()=>attach(ship,false,true)));
-    if(!window.indexedDB)warn('O armazenamento local está desativado. Use Gerar VOS.');
-    else store('backups',s=>s.get(id)).then(b=>{
-      if(b&&page===token)body.append(btn('Baixar backup de '+new Date(b.time).toLocaleString('pt-BR'),()=>download(b.file,'Backup - '+b.name)));
+      if(link.left?.length)body.append(btn('Ver o que ficou fora da planilha · '+link.left.length,()=>leftOut(ship,link.left),'xl-alert'));
+      footer.append(btn('Desvincular',async()=>{
+        try{await forget(id);box.close();P.notify('Planilha desvinculada. O arquivo e os lançamentos continuam onde estão.');}
+        catch(e){warn(problem(e));}
+      }),primary(link.handle?'Salvar no Excel':'Baixar VOS',()=>{box.close();save(id);}));
+      const options=el('details');options.append(el('summary','Trocar planilha'),choices);body.append(options);
+    }else body.append(choices);
+    if(window.indexedDB)store('backups',s=>s.get(id)).then(b=>{
+      if(b&&page===token)body.append(btn('Baixar a versão anterior, de '+new Date(b.time).toLocaleString('pt-BR'),()=>download(b.file,'Backup - '+b.name)));
     }).catch(e=>warn(problem(e)));
   }
-
-
+  // O mesmo campo foi mudado dos dois lados. Já vem marcado o do site: um clique basta.
   function resolveConflicts(ship,list){
-    show(ship,'Conferir alterações');
-    body.append(el('p','Escolha o valor que ficará na planilha. Os registros do site não serão apagados. Para manter outro guindaste ou escala, corrija o lançamento antes de salvar.'));
-    const choices={},accept=primary('Confirmar e salvar',()=>finish(choices));
-    accept.disabled=true;
+    show(ship,list.length===1?'1 campo está diferente no Excel':list.length+' campos estão diferentes no Excel');
+    body.append(el('p','Fica o valor do site. Se em algum valer o do Excel, marque antes de salvar.'));
+    const choices={};
     for(const c of list){
+      choices[c.id]='site';
       const row=el('section','','xl-difference');
-      row.append(el('strong',c.field),el('small',c.reason+' · '+c.id));
-      for(const [name,label] of [['excel','Manter Excel'],['site','Usar site']]){
+      row.append(el('strong',c.field));
+      for(const [name,label] of [['site','Site'],['excel','Excel']]){
         const radio=el('input'),option=el('label'),text=el('div');
-        radio.type='radio';radio.name=c.id;radio.disabled=c.required&&name==='excel';
-        radio.onchange=()=>{choices[c.id]=name;accept.disabled=list.some(x=>!choices[x.id]);};
+        radio.type='radio';radio.name=c.id;radio.checked=name==='site';radio.disabled=c.required&&name==='excel';
+        radio.onchange=()=>{choices[c.id]=name;};
         text.append(el('b',label),el('span',c[name]));option.append(radio,text);row.append(option);
       }
       body.append(row);
     }
-    footer.append(btn('Cancelar',()=>finish(null)),accept);
+    footer.append(btn('Cancelar',()=>finish(null)),primary('Salvar',()=>finish(choices)));
     function finish(result){
       const done=pendingChoice;pendingChoice=null;box.close();done(result);
     }
@@ -440,12 +337,12 @@
   async function persist(ship,link){
     const id=ship.id,handle=link.handle;
     if(handle&&await handle.requestPermission({mode:'readwrite'})!=='granted')
-      throw Error('Autorize a gravação para atualizar o Excel ou use Gerar VOS.');
+      throw Error('O navegador não liberou a gravação neste arquivo. Autorize ou baixe uma cópia.');
     const run=async lock=>{
       if(!lock)throw Error('Outra aba está salvando. Aguarde e tente novamente.');
       const ensureLink=async()=>{
         if((await read(id))?.revision!==link.revision){
-          await restore(id);throw Error('O vínculo mudou em outra aba. Confira o arquivo antes de salvar.');
+          await restore(id);throw Error('A planilha deste navio mudou em outra aba. Tente novamente.');
         }
       };
       await ensureLink();
@@ -453,11 +350,11 @@
       const {input,model,diff}=state;
       const guard=()=>{
         const fresh=byId(id);
-        if(!fresh||current()!==id||model.signature!==S.snapshot(fresh,link).signature)
+        if(!fresh||model.signature!==S.snapshot(fresh,link).signature)
           throw Error('Os lançamentos mudaram. Salve novamente para incluir as alterações.');
       };
       guard();
-      const choices=diff.conflicts.length?await resolveConflicts(ship,diff.conflicts):{};
+      const ask=diff.conflicts.filter(c=>!c.choice),choices=ask.length?await resolveConflicts(ship,ask):{};
       if(!choices)return;
       guard();
       const {output,next}=await S.build(state,link,choices);
@@ -469,47 +366,73 @@
         if(handle)await S.write(handle,input,output,guard);
       }
       if(!handle){
-        next.source=new File([output],link.name,{type:mime});
-        download(next.source,link.name);
+        next.name=named(link,ship);next.source=new File([output],next.name,{type:mime});
+        download(next.source,next.name);
       }
-      next.saved=Date.now();
-      next.warnings=diff.notes.length;
+      next.saved=Date.now();next.left=diff.left;next.ship=norm(ship.name);
       try{await remember(next);}
       catch{throw Error('A planilha foi gerada, mas o histórico local falhou. Confira a cópia antes de continuar.');}
-      const differences=Object.keys(next.kept).length;
-      if(handle&&!differences&&!next.warnings)window.vosLaunch.written(model.rows);
-      const label=handle?(changed?'Excel salvo e verificado':'Excel conferido · sem alterações'):'Cópia gerada · confira o download';
-      P.notify(ship.name+' · '+label+(differences?' · '+differences+' diferenças preservadas':'')+(next.warnings?' · confira horários ignorados':''));
+      const kept=Object.keys(next.kept).length;
+      if(handle&&!kept&&!diff.left.length)window.vosLaunch.written(model.rows);
+      const label=handle?(changed?'Excel salvo':'Excel já estava em dia'):'VOS baixado';
+      tell(ship,label+(kept?' · '+kept+(kept===1?' campo ficou':' campos ficaram')+' com o valor do Excel':''),diff.left);
       return true;
     };
     return navigator.locks?navigator.locks.request('vos-xlsm-'+id,{ifAvailable:true},run):run(true);
   }
+  // Cópia avulsa, com o que há agora: não mexe no arquivo nem no vínculo.
+  async function copy(id){
+    const ship=byId(id);if(!ship||busy)return;
+    if(!links.has(id))await restore(id);
+    const link=links.get(id);
+    return run(ship,async()=>{
+      if(!link)return generate(ship,true);
+      await link.handle?.requestPermission({mode:'read'});
+      const state=await S.prepare(link.handle?await link.handle.getFile():link.source,ship,link);
+      const {output}=await S.build(state,link,Object.fromEntries(state.diff.conflicts.map(c=>[c.id,'site'])));
+      download(new Blob([output],{type:mime}),named(link,ship));tell(ship,'Cópia baixada',state.diff.left);
+      return true;
+    });
+  }
+  // Uma gravação por vez. Se falhar, diz o motivo e oferece a saída.
+  async function run(ship,action){
+    if(busy)return;
+    busy=true;paint();
+    try{return await action();}
+    catch(e){if(e.name!=='AbortError')failed(ship,e);}
+    finally{busy=false;paint();}
+  }
+  function failed(ship,e){
+    const id=ship.id,link=links.get(id);
+    if(link)errors.set(id,'Excel pendente · conferir');
+    show(ship,'O Excel não foi salvo');
+    if(link)body.append(el('strong',link.name));
+    body.append(el('p',problem(e)),el('p','Seus lançamentos continuam no site.'));
+    const again=()=>{box.close();save(id);};
+    if(e.renamed)footer.append(btn('Gerar planilha nova',()=>{box.close();run(ship,()=>generate(ship));}),
+      primary('É o mesmo navio, salvar',async()=>{
+        const now=byId(id);await remember({...link,ship:norm(now.name),voyage:norm(now.vos?.voyage||link.voyage)});again();
+      }));
+    else if(e.name==='NotFoundError')footer.append(btn('Procurar o arquivo',()=>{box.close();continueShip(id);}),primary('Gerar planilha nova',()=>{box.close();run(ship,()=>generate(ship));}));
+    else footer.append(btn('Baixar uma cópia',()=>{box.close();copy(id);}),primary('Tentar novamente',again));
+  }
+  // Ctrl+S e Baixar VOS. Sem planilha, gera uma. Pendência nunca impede de salvar.
   async function save(id,handoff=false){
     if(busy||!byId(id))return;
+    // FIRST/LAST CNTR em digitação grava ao sair do campo.
+    if(document.activeElement?.matches('.gang-hours input'))document.activeElement.blur();
+    if($('#hourly-save.save-failed'))return P.notify('O navegador não salvou o último lançamento. Resolva em Dados e backup antes de gravar.');
     if(!links.has(id))await restore(id);
-    if(!links.has(id))return manage(id);
-    if(busy)return;
-    if($('.gang-hours > button:not([hidden])')||$('#hourly-save.save-failed')){
-      return P.notify('Confira os horários ou dados ainda não salvos no site antes de gravar.');
-    }
-    const link=links.get(id),ship=byId(id);
-    busy=true;paint();
-    let saved;
-    try{saved=await persist(ship,link);}
-    catch(e){
-      errors.set(id,'Excel pendente · conferir');
-      show(ship,'Confira a gravação');
-      body.append(el('strong',link.name),el('p',problem(e)));
-      footer.append(btn('Gerenciar planilha',()=>manage(id)),btn('Exportar cópia',()=>{box.close();$('#nav-export').click();}),
-        primary('Tentar novamente',()=>{box.close();save(id,handoff);}));
-    }finally{busy=false;paint();}
+    const ship=byId(id),link=links.get(id);
+    const saved=await run(ship,()=>link?persist(ship,link):generate(ship));
     if(saved&&handoff)turnover(id);
     return saved;
   }
   document.addEventListener('keydown',event=>{
-    if(!event.ctrlKey||event.key.toLowerCase()!=='s'||event.altKey||event.shiftKey||document.body.dataset.view!=='phrases'||!current())return;
+    if(!event.ctrlKey||event.key.toLowerCase()!=='s'||event.altKey||event.shiftKey||!['phrases','analysis'].includes(document.body.dataset.view)||!current())return;
     event.preventDefault();
     if(event.repeat||busy||$('dialog[open]'))return;
+    if(document.body.dataset.view==='analysis')return $('.av-export')?.click();
     if($('.phrase-panel.book-open'))return P.notify('Volte ao terno para salvar a planilha.');
     if(document.activeElement?.matches('input,select,textarea'))document.activeElement.blur();
     save(current());
@@ -537,23 +460,8 @@
     }
     lines.push('Tampas abertas · '+(open.join(' · ')||'nenhuma registrada')+(hatch.unknown||hatch.shortages.length?' · conferir histórico':''));
     const gaps=P.movementGaps(model.records,ship.id);
-    const audit=window.vosDeck.audit(ship,links.has(ship.id)?A.stamp(links.get(ship.id)):undefined);
-    const issues=audit.issues.filter(([, ,item])=>item?.rule!=='open-end');
-    for(const item of audit.completion)if(item[1].includes('CNTR'))issues.push(item);
-    // Only flag empty hours between launches. The next planner's hours can be blank.
-    for(const gang of last.keys()){
-      const work=actual.filter(r=>r.gang===gang),hours=new Set(work.map(r=>r.time));
-      for(const [i,r] of work.entries()){
-        const before=work[i-1];
-        if(!before||r.date!==before.date||r.shift!==before.shift)continue;
-        for(let h=before.hour+1;h<r.hour;h++){
-          const slot={id:ship.id,date:r.date,shift:r.shift,gang,hour:h};
-          slot.time=A.stamp(slot);
-          if(!hours.has(slot.time)&&!issues.some(([s])=>s.gang===gang&&s.time===slot.time))
-            issues.push([slot,'Hora sem lançamento entre dois registros.']);
-        }
-      }
-    }
+    // A mesma lista de Fechar VOS.
+    const issues=A.groups(A.whole(ship).todo).map(([i,...more])=>[i.r,i.message+(more.length?' · '+(more.length+1)+' horas':''),i]);
     for(const g of gaps)issues.push([g.r,'Conferir intervalo N4 · '+clock(g.a)+' – '+clock(g.b)]);
     return {lines,issues};
   }
@@ -562,9 +470,9 @@
     if(!ship||busy)return;
     const link=links.get(id);
     show(ship,'Passagem de turno');
-    const state=link?status(ship,link):'Sem planilha vinculada';
+    const state=link?status(ship,link):'Ainda sem planilha';
     const bar=el('div','','xl-file');
-    bar.append(el('strong',state),el('small',link?.name||'Salve uma cópia para o próximo turno.'));
+    bar.append(el('strong',state),el('small',link?.name||'Baixar VOS gera a planilha deste navio.'));
     const {lines,issues}=handoff(ship),summary=el('div','','xl-lines');
     for(const line of lines)summary.append(el('div',line));
     body.append(bar,summary,el('strong',issues.length?'Conferir · '+issues.length:'Sem alertas nos lançamentos'));
@@ -578,7 +486,14 @@
       try{await navigator.clipboard.writeText(text.join('\n'));msg.textContent='Resumo copiado.';}
       catch{const input=el('textarea');input.value=text.join('\n');body.append(input);input.focus();input.select();msg.textContent='Use Ctrl+C para copiar o resumo.';}
     });
-    footer.append(copy,primary(link?(link.handle?'Salvar e conferir':'Baixar cópia'):'Escolher planilha',()=>{box.close();save(id,true);}));
+    footer.append(copy,primary(link?.handle?'Salvar e conferir':'Baixar VOS',()=>{box.close();save(id,true);}));
+  }
+  // O navio inteiro mudou de data: a planilha guarda as mesmas linhas, com o 1º período novo.
+  async function redate(id,start){
+    if(!window.indexedDB)return;
+    if(!links.has(id))await restore(id);
+    const link=links.get(id),t=new Date(start);
+    if(link)await remember({...link,date:t.toISOString().slice(0,10),shift:t.getUTCHours()});
   }
   async function describe(id){
     const ship=byId(id);if(!ship||!window.indexedDB)return null;
@@ -586,6 +501,8 @@
     const link=links.get(id);
     return link?{name:link.name,status:status(ship,link),direct:!!link.handle}:null;
   }
-  window.vosLink={manage,save,continueShip,offer,handoff,describe};
+  // Vínculo já carregado, sem esperar: a tela mostra na hora se há planilha.
+  const peek=id=>{const link=links.get(id),ship=byId(id);return link&&ship?{name:link.name,status:status(ship,link),direct:!!link.handle}:null;};
+  window.vosLink={peek,manage,save,copy,redate,continueShip,offer,handoff,describe};
   restore(current());paint();
 })();

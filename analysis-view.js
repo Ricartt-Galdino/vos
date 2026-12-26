@@ -62,7 +62,7 @@
     'duration':i=>[i.code+' acima de 60 minutos'],'zero':i=>[i.code+' com tempo zerado'],'manual':i=>[i.code+' ajustado manualmente'],
     'quantity':i=>['Quantidade divergente em '+i.field],'interval':i=>['Intervalos de '+i.code+' não fecham'],'detail':i=>[i.code+' sem detalhe do motivo'],
     'unfinished':i=>['Frase incompleta em '+i.code],'duplicate':i=>['Frase repetida em '+i.code],
-    'not-requested':['Lançamento em período não requisitado'],'driver':['Operador não informado','Falta informar o operador (DRIVER).'],
+    'not-requested':['Lançamento em período não requisitado'],'driver':['Quem operou?'],'cntr':['FIRST / LAST CNTR'],'outside-vos':['Fora da planilha'],'unread':['Campo ilegível na planilha'],'ship-name':['Qual é o navio?'],'start-guess':['Confira a data do 1º período'],'change':['Troca de guindaste incompleta'],'blank':['Hora em branco'],'ship-times':['Horários do navio fora de ordem'],
     'saved':['Cálculo salvo com outro equipamento'],'equipment':['Lançamento sem guindaste'],'sum':['Paralisações passam de 60 minutos'],
     'idle-crane':['Guindaste sem movimento'],'stopped':['Movimentos em hora parada'],'future':['Lançamento em horário futuro'],
     'outside':['Fora do período do terno'],'casaria':['Passagem de casaria com MHC'],'code':['Sigla não cadastrada'],
@@ -95,7 +95,7 @@
     const write=n=>all.slice(0,n).map((b,i)=>(!i?'':i<known.size?' → ':' · ')+b).join('');
     return {full:write(all.length),short:write(3)+(all.length>3?' +'+(all.length-3):'')};
   }
-  let selectedId='',final=false,filter='all',gangFilter=0,debounce,returning=null;
+  let selectedId='',debounce,returning=null;
   const shipById=id=>engine.fleet().find(s=>s.id===id);
   const dialog=tag('dialog','av-dialog');dialog.id='av-dialog';dialog.setAttribute('aria-labelledby','av-dialog-title');document.body.append(dialog);
   function openForm(title,context,submitText,build){
@@ -273,7 +273,7 @@
       };
     });
   }
-  const back=button('← Voltar à análise','av-quiet',()=>{
+  const back=button('← Voltar a Fechar VOS','av-quiet',()=>{
     if(returning&&engine.shiftKey(returning)!==engine.shiftKey(schedule()))
       records.switchHour(returning.date,returning.shift,returning.hour);
     window.showVosView('analysis');window.scrollTo({top:0});
@@ -283,6 +283,8 @@
   function openRow(ship,r,issue){
     returning=schedule();
     records.open(ship,r,issue?.field,issue?.code);
+    // FIRST e LAST CNTR ficam acima da grade, não na linha da hora.
+    if(issue?.rule==='cntr')window.gangHours.bar.querySelectorAll('input[type=datetime-local]')[/^(Falta o )?LAST/.test(issue.message)?1:0]?.focus();
   }
   function renderOverview(model,final){
     const {overview,options}=model;
@@ -330,188 +332,113 @@
     box.append(efficiency);return box;
   }
 
-  function render(ship,model,slots){
-    const {issues,pending,current,overview,options}=model;
-    const end=engine.stamp({...schedule(),hour:5});
+  // Fechar VOS: o que falta em cima, Baixar VOS, e o resto recolhido.
+  const opened=new Set();
+  document.addEventListener('click',e=>{const menu=page.querySelector('.av-mais[open]');if(menu&&!menu.contains(e.target))menu.open=false;});
+  function fold(key,cls,title,...items){
+    const box=tag('details','av-card av-fold '+cls);box.open=opened.has(key);
+    box.addEventListener('toggle',()=>{box.open?opened.add(key):opened.delete(key);});
+    box.append(tag('summary','',title),...items);return box;
+  }
+  // Grava na planilha do navio. Sem planilha, gera uma.
+  async function deliver(ship){
+    if(window.getGangPhraseContext()?.id!==ship.id){window.resumeVosShip(ship);picker.value=ship.id;window.showVosView('analysis');}
+    await window.vosLink.save(ship.id);
+    if(!page.hidden)refresh();
+  }
+  function render(ship,all){
+    const {todo,notes,checked,inherited,options}=all,missing=engine.groups(todo);
     page.replaceChildren();
-    const warnings=pending.filter(i=>i.level==='warn').length,errors=pending.length-warnings;
-    const hero=tag('div','av-hero'),title=tag('div','av-title');
-    title.append(tag('div','av-kicker','Auditoria operacional'),tag('h1','',ship.name),
-      tag('small','',[ship.berth?'Berço '+window.vosBerth.label(ship.berth):'',engine.dateLabel(end-5*3600000),'Escala '+hourLabels()[0][1].slice(0,2)+'–'+hourLabels()[5][1].slice(-2)].filter(Boolean).join(' · ')));
-    const actions=tag('div','av-actions');
-    actions.append(button('Critérios','av-quiet',()=>settings(ship)),button(final?'Voltar à escala':'Conferência final','av-primary',()=>{
-      final=!final;filter='all';gangFilter=0;refresh();
-    }));
-    const hasData=model.records.some(r=>r.data&&(r.current||final));
-    const same=p=>engine.shiftKey(p)===engine.shiftKey(schedule());
-    const span=p=>[p.shift,(p.shift+6)%24].map(h=>String(h).padStart(2,'0')).join('–');
-    const goTo=p=>{filter='all';records.switchHour(p.date,p.shift,0);refresh();};
-    const others=slots.filter(p=>!same(p)&&p.errors+p.warnings),target=others.find(p=>p.errors)||others[0];
-    // Saldos vindos de outro período já estão na lista desta escala: não contam de novo.
-    const more=Math.max(0,slots.reduce((n,p)=>n+p.errors+p.warnings,0)-pending.length),elsewhere=more&&!final?' · '+plural(more,'pendência em outro período','pendências em outros períodos'):'';
-    const state=tag('div','av-state');state.dataset.tone=errors?'error':warnings?'warn':hasData?'ok':'empty';
-    const where=final?'no histórico do navio':'nesta escala';
-    state.append(icon(errors?'error':warnings?'warn':hasData?'ok':'list'),tag('span','',
-      pending.length?[errors&&plural(errors,'inconsistência para corrigir','inconsistências para corrigir'),warnings&&plural(warnings,'atenção para conferir','atenções para conferir')].filter(Boolean).join(' e ')+' '+where+elsewhere:
-      (hasData?'Tudo conferido '+where:'Ainda sem lançamentos '+where)+elsewhere));
-    if(!pending.length&&target&&!final)state.append(button('Ver '+span(target)+' de '+engine.dateLabel(target.time).slice(0,5)+' →','av-next',()=>goTo(target)));
-    if(pending.length)state.append(button(errors?'Corrigir a primeira →':'Abrir a primeira →','av-next',()=>openRow(ship,pending[0].r,pending[0])));
-    // Uma varredura para o navio inteiro, em todos os períodos.
-    if(window.vosIa&&(pending.length||more))actions.prepend(window.vosIa.varredura(ship));
-    hero.append(icon('audit'),title,actions,state);
-    page.append(hero);
-    // Todos os períodos do navio, para achar a pendência sem procurar escala por escala.
-    if(slots.length>1){
-      const strip=tag('nav','av-periods');strip.setAttribute('aria-label','Períodos do navio');
-      for(const p of slots){
-        const n=p.errors+p.warnings,tab=button('','av-period av-'+(p.errors?'error':n?'warn':'ok'),()=>goTo(p));
-        tab.append(tag('strong','',span(p)),tag('small','',engine.dateLabel(p.time).slice(0,5)));
-        if(n)tab.append(tag('b','',String(n)));else tab.append(icon('ok'));
-        tab.title=span(p)+' · '+engine.dateLabel(p.time)+' · '+(n?plural(n,'pendência','pendências'):'Sem pendências');
-        tab.setAttribute('aria-label',tab.title);
-        if(same(p))tab.setAttribute('aria-current','true');
-        strip.append(tab);
-      }
-      page.append(strip);
-      const now=strip.querySelector('[aria-current]');
-      if(now)strip.scrollLeft=now.offsetLeft-strip.offsetLeft-(strip.clientWidth-now.offsetWidth)/2;
-    }
-    const message=tag('div','av-message');message.setAttribute('role','status');page.append(message);
+    const message=tag('div','av-message');message.setAttribute('role','status');
     const saveReview=next=>{
       if(!engine.save(ship.id,next)){message.textContent='Não foi possível salvar a conferência.';return;}
       refresh();
     };
-    if(final){
-      const bar=tag('div','av-final');
-      const check=window.vosLaunch.checklist(model.records);
-      const done=options.finished===model.finalId&&!check.blocked;
-      const finish=button(done?'Reabrir conferência':'Concluir conferência','av-quiet',()=>{
-        const latest=engine.analyze(ship,schedule(),true);
-        if(latest.finalId!==model.finalId||(!done&&window.vosLaunch.checklist(latest.records).blocked))return refresh();
-        saveReview({...options,finished:done?null:model.finalId});
-      });
-      const blocked=!model.records.some(r=>r.data)?'Ainda não há lançamentos para conferir.':model.later?'Existem registros posteriores. Selecione a última escala para concluir.':pending.length?'Resolva as pendências antes de concluir.':check.storageError?'Não foi possível consultar os lançamentos.':check.blocked?'Confirme os lançamentos no Excel antes de concluir.':'As alterações nos registros reabrem a conferência.';
-      finish.disabled=!done&&(check.blocked||!!pending.length||model.later||!model.records.some(r=>r.data));
-      bar.append(split(heading(done?'Conferência concluída':'Conferência final do navio',
-        'Inclui registros anteriores até '+engine.dateLabel(end)+' · '+engine.label(end)+'. '+blocked),finish));
-      const progress=tag('div','av-excel-progress');
-      for(const {title,part,total,pending:items} of check.groups){
-        const item=tag('div','av-excel-item');
-        item.append(tag('strong','',title),tag('small','',total?(total-items.length)+' de '+total+' no Excel':'Sem lançamentos'));
-        if(items.length){
-          const {r,label}=items[0];
-          const next=button(label+' · '+gang(r.gang)+' · '+engine.dateLabel(r.time)+' · '+engine.label(r.time)+' →','av-open',()=>{
-            openRow(ship,r);
-            const target=document.querySelector('.xl-tracking button[data-part="'+part+'"]')||
-              (part==='phrases'?$('phrase-copy'):document.querySelector('[data-copy-block="'+part+'"]'));
-            target?.scrollIntoView?.({block:'center'});target?.focus({preventScroll:true});
-          });
-          next.dataset.pending=part;
-          item.append(next);
-        }
-        progress.append(item);
+    const hero=tag('div','av-hero'),title=tag('div','av-title'),file=tag('small','av-file');
+    title.append(tag('div','av-kicker','Fechar VOS'),tag('h1','',ship.name),
+      tag('small','',[ship.berth?'Berço '+window.vosBerth.label(ship.berth):'',all.hours?plural(all.hours,'hora lançada','horas lançadas')+' até '+engine.dateLabel(all.until).slice(0,5)+' · '+engine.label(all.until):''].filter(Boolean).join(' · ')),file);
+    const get=button('Baixar VOS','av-primary av-export',()=>deliver(ship));get.title='Ctrl+S';get.disabled=!all.hours;
+    const show=link=>{
+      get.textContent=link?.direct?'Salvar no Excel':'Baixar VOS';
+      file.textContent=link?link.name+' · '+link.status:'';file.hidden=!link;
+    };
+    show(window.vosLink?.peek(ship.id));
+    window.vosLink?.describe(ship.id).then(link=>{if(get.isConnected)show(link);}).catch(()=>{});
+    const more=tag('details','pa-more av-mais'),menu=tag('div');
+    more.append(tag('summary','','Mais'),menu);
+    menu.append(button('Trocar planilha','',()=>window.vosLink.manage(ship.id)),
+      button('Baixar uma cópia','',()=>window.vosLink.copy(ship.id)),
+      button('Critérios','av-criteria',()=>settings(ship)));
+    menu.addEventListener('click',()=>{more.open=false;});
+    more.onkeydown=e=>{if(e.key==='Escape'&&more.open){more.open=false;more.firstChild.focus();e.stopPropagation();}};
+    const actions=tag('div','av-actions');
+    // Uma varredura para o navio inteiro, em todos os períodos.
+    if(todo.length&&window.vosIa)actions.append(window.vosIa.varredura(ship));
+    actions.append(get,more);
+    const tone=!all.hours?'empty':!missing.length?'ok':todo.some(i=>i.level==='error')?'error':'warn';
+    const state=tag('div','av-state');state.dataset.tone=tone;
+    state.append(icon(tone==='empty'?'list':tone),tag('span','',!all.hours?'Ainda sem lançamentos':
+      missing.length?(missing.length===1?'Falta 1 coisa':'Faltam '+missing.length+' coisas')+' para fechar':inherited.length?'Sua parte está certa. Pode baixar o VOS.':'Tudo certo. Pode baixar o VOS.'));
+    hero.append(icon('audit'),title,actions,state);
+    page.append(hero,message);
+
+    const lines=(list,where)=>{for(const items of engine.groups(list))where.append(card(items));return where;};
+    if(missing.length){
+      const panel=tag('section','av-card av-pending');
+      panel.append(heading('O que falta','Todos os ternos e períodos'),lines(todo,tag('div','av-list')));
+      // Navio importado antes de existir essa marca: dá para assumir agora.
+      if(ship.imported&&!all.handover){
+        const take=tag('div','av-foreign');
+        take.append(tag('span','','Isso foi lançado por outra equipe?'),button('Não cobrar o que veio antes','av-quiet av-take',()=>{
+          const last=window.vosExport.records(ship).at(-1);
+          if(last&&confirm('Tudo o que está lançado em '+ship.name+' até '+engine.dateLabel(last.time)+' · '+engine.label(last.time)+' sai da lista. Os lançamentos não mudam e você pode voltar atrás no fim desta tela.'))
+            saveReview({...options,handover:last.time+3600000});
+        }));
+        panel.append(take);
       }
-      bar.append(progress);page.append(bar);
+      page.append(panel);
     }
-    const stats=tag('div','av-stats'),matrix=tag('div','av-matrix');
-    let clear=0;
-    const column=tag('div','av-grid');
-    column.append(tag('span','av-column','Terno'));
-    for(const [,name] of hourLabels())column.append(tag('span','av-column',name));
-    matrix.append(column);
-    const tones=['','var(--terno-1)','var(--terno-2)','var(--terno-3)','var(--terno-4)','var(--terno-5)'];
-    const used=new Set(current.filter(r=>r.data||r.work||window.vosStatement.requested(r,!!r.equipment,ship)).map(r=>r.gang));
-    const eligible=current.filter(r=>used.has(r.gang));
-    for(const g of (used.size?used:new Set([window.getGangPhraseContext()?.id===ship.id?window.getGangPhraseContext().gang:1]))){
-      const line=tag('div','av-grid'),rows=current.filter(r=>r.gang===g);
-      const name=tag('div','av-crew');
-      name.style.setProperty('--crew',tones[g]);
-      const cranes=[...new Set(rows.map(r=>r.equipment).filter(Boolean))];
-      name.append(tag('strong','',gang(g)),tag('small','',cranes.map(eq).join(' / ')||'Sem equipamento'));line.append(name);
-      for(const r of rows){
-        const linked=pending.filter(i=>i.refs.includes(r)&&r.time===i.r.time);
-        const level=linked.some(i=>i.level==='error')?'error':linked.length?'warn':r.data?'ok':'empty';
-        if(level==='ok'&&used.has(g))clear++;
-        const status=({error:'Corrigir',warn:'Conferir',ok:'Sem alerta',empty:'Vazio'})[level];
-        const cell=button('','av-cell av-'+level,()=>openRow(ship,r,linked.find(i=>i.r===r)));
-        cell.dataset.row=r.key;
-        cell.dataset.gang=g;cell.dataset.hour=r.hour;
-        cell.append(tag('span','',status+(linked.length>1?' · '+linked.length:'')));
-        const bays=baysOf(r);
-        if(bays.full)cell.append(tag('small','','Bay '+bays.short));
-        cell.title=keyName(r)+' · '+eq(r.equipment)+(bays.full?' · Bay '+bays.full:'')+' · '+(linked.map(i=>i.message).join(' / ')||status);
-        cell.setAttribute('aria-label',cell.title);
-        line.append(cell);
-      }
-      matrix.append(line);
-    }
-    // Os três contadores de pendência também filtram a lista.
-    for(const [name,note,value,tone,to] of [['Inconsistências','Precisam de correção',errors,'error','error'],['Atenções','Pedem conferência',warnings,'warn','warn'],['Horas sem alerta','Na escala selecionada',clear+'/'+eligible.length,'ok',''],['Pendências','Total em aberto',pending.length,'plain','all']]){
-      const card=to?button('','av-stat av-'+tone,()=>{filter=to;gangFilter=0;selectGang.value='0';draw();panel.scrollIntoView?.({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}):tag('div','av-stat av-'+tone);
-      if(!value)card.classList.add('av-zero');
-      card.append(icon({error:'error',warn:'warn',ok:'ok',plain:'list'}[tone]),tag('strong','',String(value)),tag('span','',name),tag('small','',note));
-      stats.append(card);
-    }
-    const legend=tag('div','av-legend');
-    for(const [tone,name] of [['error','Corrigir'],['warn','Conferir'],['ok','Sem alerta'],['empty','Vazio']])legend.append(tag('span','av-'+tone,name));
-    const block=tag('section','av-card');
-    block.append(split(heading('Mapa da escala','Selecione um horário para revisar o lançamento. As bays vêm do N4 e das frases.'),legend),matrix);
-    page.append(stats,block);
-    const panel=tag('section','av-card av-pending'),tabs=tag('div','av-tabs'),list=tag('div','av-list');
-    const selectGang=select([['0','Todos os ternos'],...Array.from({length:5},(_,i)=>[i+1,gang(i+1)])],gangFilter);
-    selectGang.setAttribute('aria-label','Filtrar terno');selectGang.onchange=()=>{gangFilter=+selectGang.value;draw();};
-    const tools=tag('div','ia-filtros');tools.append(selectGang);
-    panel.append(split(heading('Central de pendências',final?'Histórico do navio até a escala selecionada':'Escala selecionada e saldos pendentes'),tools),tabs,list);page.append(panel);
     // Correções de guindaste feitas no N4: mostra a última e permite desfazer.
     const n4Fixes=window.vosN4Fix?.fixes(ship.id)||[];
     if(n4Fixes.length){
       const last=n4Fixes.at(-1),note=tag('div','av-n4fix');
       note.append(tag('span','','N4 corrigido · '+last.ids.length+(last.ids.length>1?' movimentos':' movimento')+(last.bay?' da bay '+last.bay:'')+' passaram para '+String(last.toEq).replace(/^([A-Z]+)(\d+)$/,'$1 $2')+(n4Fixes.length>1?' · '+n4Fixes.length+' correções neste navio':'')),
         button('Desfazer','av-dismiss',()=>{try{window.vosN4Fix.undo(ship.id);refresh();}catch(e){alert(e.message);}}));
-      tabs.before(note);
+      page.append(note);
     }
-    function draw(){
-      list.replaceChildren();tabs.replaceChildren();
-      const matches=issues.filter(i=>!gangFilter||i.refs.some(r=>r.id===ship.id&&r.gang===gangFilter&&r.time===i.r.time));
-      for(const [id,name] of [['all','Pendentes'],['error','Corrigir'],['warn','Atenções'],['checked','Conferidos']]){
-        const visible=matches.filter(i=>id==='checked'?i.checked:!i.checked&&(id==='all'||id===i.level));
-        const tab=button(name+' · '+visible.length,'',()=>{filter=id;draw();});
-        tab.setAttribute('aria-pressed',String(filter===id));tabs.append(tab);
-        if(filter!==id)continue;
-        if(!visible.length)list.append(tag('div','av-empty',filter==='all'&&!gangFilter?model.records.some(r=>r.data&&(r.current||final))?'Nenhuma pendência encontrada nos registros.':'Sem registros nesta escala.':'Nenhum item neste filtro.'));
-        // O mesmo aviso em várias horas (ex.: operador faltando) vira um cartão só,
-        // com as horas como atalhos e uma ação para conferir todas de uma vez.
-        const keyOf=issue=>[issue.checked,issue.level,issue.rule,issue.message].join('|');
-        const groups=new Map();
-        for(const issue of visible){const k=keyOf(issue);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(issue);}
-        const drawn=new Set();let last='';
-        for(const issue of visible){
-          const same=groups.get(keyOf(issue)),many=same.length>=3;
-          if(many){if(drawn.has(same))continue;drawn.add(same);}
-          const items=many?same:[issue],tone=issue.checked?'ok':issue.level;
-          if(id==='all'&&tone!==last){
-            last=tone;
-            list.append(tag('h4','av-group-title av-'+tone,tone==='error'?'Corrigir primeiro':'Conferir depois'));
-          }
-          list.append(card(issue,items,many,tone));
-        }
+    if(notes.length||all.vessel.length){
+      const list=lines(notes,tag('div','av-list'));
+      for(const text of all.vessel){
+        const line=tag('div','av-inherited-row av-vessel');
+        line.append(tag('small','','Navio'),tag('span','',text),button('Abrir resumo →','av-open',()=>openSummary(ship)));list.append(line);
       }
+      page.append(fold('notes','av-notes','Observações · '+(engine.groups(notes).length+all.vessel.length),tag('small','','Não deixam o VOS errado. Confira se quiser.'),list));
     }
-    // Passar por uma pendência destaca no mapa as horas de onde ela vem.
-    const point=(rows,on)=>{
-      const keys=new Set(rows.map(r=>r.key));
-      for(const cell of matrix.querySelectorAll('.av-cell'))cell.classList.toggle('av-source',on&&keys.has(cell.dataset.row));
-    };
-    function card(issue,items,many,tone){
-      const r=issue.r,{title,text}=guide(issue);
+    // O que a equipe anterior deixou: recolhido, para consulta.
+    if(all.handover&&(inherited.length||options.fullCheck)){
+      const since=engine.dateLabel(all.handover).slice(0,5)+' às '+engine.label(all.handover).slice(0,2)+'h',rows=tag('div');
+      for(const i of inherited.slice(0,40)){
+        const line=tag('div','av-inherited-row');
+        line.append(tag('small','',i.r.gang+'° · '+engine.dateLabel(i.r.time).slice(0,5)+' · '+engine.label(i.r.time)),tag('span','',i.message),button('Abrir →','av-open',()=>openRow(ship,i.r,i)));
+        rows.append(line);
+      }
+      page.append(fold('before','av-inherited',options.fullCheck?'Conferindo o navio desde o início':'Antes de você assumir · '+inherited.length,
+        tag('small','',options.fullCheck?'Inclui o que outras equipes lançaram antes de '+since+'.':'Lançado por outra equipe antes de '+since+'. Não conta como falta sua.'),rows,
+        button(options.fullCheck?'Cobrar só a partir de '+since:'Conferir desde o início','av-quiet av-full',()=>saveReview({...options,fullCheck:!options.fullCheck}))));
+    }
+    if(checked.length)page.append(fold('checked','av-checked','Já conferidos · '+engine.groups(checked).length,lines(checked,tag('div','av-list'))));
+    page.append(fold('detail','av-detail','Mapa, saldos e produtividade',...detail(ship,all,saveReview)));
+
+    function card(items){
+      const issue=items[0],many=items.length>1,r=issue.r,{title,text}=guide(issue),tone=issue.checked?'ok':issue.level;
       const line=tag('article','av-item av-'+tone+(many?' av-group':''));line.dataset.rule=issue.rule;
-      const rows=items.flatMap(i=>i.refs);
-      line.onmouseenter=()=>point(rows,true);line.onmouseleave=()=>point(rows,false);
-      line.addEventListener('focusin',()=>point(rows,true));line.addEventListener('focusout',()=>point(rows,false));
-      const copy=tag('div','av-copy'),info=tag('div','av-location');
-      info.append(icon(tone),tag('b','',issue.checked?'Conferido':issue.level==='error'?'Corrigir':'Conferir'),
-        tag('span','',many?plural(items.length,'hora','horas'):gang(r.gang)+' · '+eq(r.equipment)+' · '+engine.dateLabel(r.time)));
-      copy.append(info,tag('h5','',title));
+      const copy=tag('div','av-copy'),info=tag('div','av-location'),crews=new Set(items.map(i=>i.r.gang));
+      const place=many?(crews.size===1?gang(r.gang)+' · ':'')+plural(items.length,'hora','horas'):
+        gang(r.gang)+' · '+engine.dateLabel(r.time).slice(0,5)+' · '+engine.label(r.time)+(r.equipment?' · '+eq(r.equipment):'');
+      info.append(icon(tone),tag('span','',place));copy.append(info,tag('h5','',title));
+      const ask={'ship-name':askName,'start-guess':askStart}[issue.rule];
+      if(ask){copy.append(tag('p','',text),ask());line.append(copy);return line;}
+      if(issue.rule==='driver'&&!issue.checked){copy.append(askDriver(items));line.append(copy);return line;}
       if(text)copy.append(tag('p','',text));
       if(many){
         const hours=tag('div','av-hours');
@@ -522,8 +449,8 @@
         copy.append(hours);
       }else if(issue.clues?.length||issue.hint){
         // Onde procurar a abertura que falta: cada pista abre a hora indicada.
-        const trace=tag('details','av-trace'),summary=tag('summary');trace.open=!issue.checked;
-        summary.append(icon('trace'),tag('span','','Rastrear origem da divergência'));trace.append(summary);
+        const trace=tag('details','av-trace'),summary=tag('summary');
+        summary.append(icon('trace'),tag('span','','Onde procurar'));trace.append(summary);
         const steps=tag('ol','av-clues');
         for(const clue of issue.clues||[]){
           const step=tag('li'),chip=button('','av-clue',()=>openRow(ship,clue.r,issue));
@@ -538,21 +465,133 @@
         }
         copy.append(trace);
       }
-      const side=tag('div','av-side'),buttons=tag('div','av-actions');
-      if(!many)side.append(tag('time','',engine.label(r.time)));
-      if(issue.level==='warn')buttons.append(button(many?(issue.checked?'Reabrir todas':'Marcar todas como conferidas'):issue.checked?'Reabrir':'Marcar como conferido','av-dismiss',()=>{
-        const checked={...options.checked};
-        for(const item of items){if(issue.checked)delete checked[item.id];else checked[item.id]=true;}
-        saveReview({...options,checked});
+      const buttons=tag('div','av-actions');
+      if(issue.level==='warn')buttons.append(button(issue.checked?'Voltar para a lista':'Está certo assim','av-dismiss',()=>{
+        const marks={...options.checked};
+        for(const item of items){if(issue.checked)delete marks[item.id];else marks[item.id]=true;}
+        saveReview({...options,checked:marks});
       }));
       if(!many&&issue.fix&&window.vosN4Fix)buttons.append(button('Passar para '+issue.fix.label,'av-fix',()=>{
         try{window.vosN4Fix.move(issue.fix);refresh();}catch(e){alert(e.message);}
       }));
-      const ai=window.vosIa?.acao(ship,items);if(ai)buttons.append(ai);
-      buttons.append(button(issue.level==='error'?(many?'Corrigir a primeira →':'Corrigir lançamento →'):many?'Abrir a primeira →':'Abrir lançamento →','av-open',()=>openRow(ship,r,issue)));
-      side.append(buttons);line.append(copy,side);return line;
+      buttons.append(button(issue.rule==='ship-times'?'Abrir resumo →':'Abrir →','av-open',()=>issue.rule==='ship-times'?openSummary(ship):openRow(ship,r,issue)));
+      const side=tag('div','av-side');side.append(buttons);line.append(copy,side);return line;
     }
-    draw();page.append(renderOverview(model,final));
+    // Planilha que veio sem nome ou sem data: responde aqui mesmo.
+    function askName(){
+      const form=tag('form','av-ask'),name=input('','Nome do navio'),save=tag('button','av-primary','Salvar');
+      name.required=true;name.maxLength=100;name.setAttribute('list','ship-suggestions');name.setAttribute('aria-label','Nome do navio');save.type='submit';
+      form.append(name,save);
+      form.onsubmit=e=>{e.preventDefault();if(name.value.trim()&&window.updateVosShip(ship.id,{name:name.value.trim().toUpperCase()}))refresh();};
+      return form;
+    }
+    function askStart(){
+      const {guess,start}=ship.vos,form=tag('form','av-ask'),date=input(new Date(start).toISOString().slice(0,10),'','date'),save=tag('button','av-primary','Mudar data');
+      const shift=select([[7,'07–13'],[13,'13–19'],[19,'19–01'],[1,'01–07']],String(new Date(start).getUTCHours()));
+      date.required=true;date.setAttribute('aria-label','Data do 1º período');shift.setAttribute('aria-label','Escala do 1º período');shift.hidden=guess.shift;save.type='submit';
+      form.append(date,shift,save,button('Está certa','av-dismiss',()=>{window.updateVosShip(ship.id,{vos:{...ship.vos,guess:undefined}});refresh();}));
+      form.onsubmit=e=>{
+        e.preventDefault();
+        const to=engine.stamp({date:date.value,shift:+shift.value,hour:0});
+        if(to===start)return window.updateVosShip(ship.id,{vos:{...ship.vos,guess:undefined}})&&refresh();
+        try{window.vosPeriodMove.shift(ship.id,to);window.vosLink?.redate(ship.id,to);refresh();}catch(error){message.textContent=error.message;}
+      };
+      return form;
+    }
+    // Operador: uma pergunta por terno e escala, respondida aqui mesmo.
+    function askDriver(items){
+      const form=tag('form','av-ask'),name=input('','Nome do operador'),save=tag('button','av-primary','Preencher');
+      const hours=items.map(i=>engine.label(i.r.time));
+      name.required=true;name.maxLength=64;name.setAttribute('list','sheet-driver-list');save.type='submit';
+      name.setAttribute('aria-label','Operador do '+gang(items[0].r.gang)+' · '+hours.join(', '));
+      form.append(tag('small','',engine.dateLabel(items[0].r.time).slice(0,5)+' · '+hours.join(', ')),name,save);
+      form.append(button(items.length>1?'Foi mais de um →':'Abrir →','av-open',()=>openRow(ship,items[0].r,items[0])));
+      form.onsubmit=e=>{
+        e.preventDefault();if(!name.value.trim())return;
+        window.vosUndo?.flush();
+        for(const {r} of items)window.gangHours.setDriver({id:r.id,gang:r.gang,date:r.date,shift:r.shift,hour:r.hour},name.value);
+        refresh();
+      };
+      return form;
+    }
+  }
+  function openSummary(ship){returning=schedule();window.resumeVosShip(ship);window.vosStatement.openMain();}
+  // Consulta por escala: mapa das horas, saldos, produtividade e colagem manual no Excel.
+  function detail(ship,all,saveReview){
+    const {options}=all,model=engine.analyze(ship,schedule()),{current}=model,slots=engine.periods(ship,schedule()),parts=[];
+    const same=p=>engine.shiftKey(p)===engine.shiftKey(schedule());
+    const span=p=>[p.shift,(p.shift+6)%24].map(h=>String(h).padStart(2,'0')).join('–');
+    if(slots.length>1){
+      const strip=tag('nav','av-periods');strip.setAttribute('aria-label','Períodos do navio');
+      for(const p of slots){
+        const n=p.errors+p.warnings,tab=button('','av-period av-'+(p.errors?'error':n?'warn':'ok'),()=>{records.switchHour(p.date,p.shift,0);refresh();});
+        tab.append(tag('strong','',span(p)),tag('small','',engine.dateLabel(p.time).slice(0,5)));
+        if(n)tab.append(tag('b','',String(n)));
+        tab.title=span(p)+' · '+engine.dateLabel(p.time)+' · '+(n?plural(n,'pendência','pendências'):'Sem pendências');
+        tab.setAttribute('aria-label',tab.title);
+        if(same(p))tab.setAttribute('aria-current','true');
+        strip.append(tab);
+      }
+      parts.push(strip);
+    }
+    const matrix=tag('div','av-matrix'),column=tag('div','av-grid');
+    column.append(tag('span','av-column','Terno'));
+    for(const [,name] of hourLabels())column.append(tag('span','av-column',name));
+    matrix.append(column);
+    const used=new Set(current.filter(r=>r.data||r.work||window.vosStatement.requested(r,!!r.equipment,ship)).map(r=>r.gang));
+    for(const g of (used.size?used:new Set([window.getGangPhraseContext()?.id===ship.id?window.getGangPhraseContext().gang:1]))){
+      const line=tag('div','av-grid'),rows=current.filter(r=>r.gang===g),name=tag('div','av-crew');
+      name.style.setProperty('--crew','var(--terno-'+g+')');
+      const cranes=[...new Set(rows.map(r=>r.equipment).filter(Boolean))];
+      name.append(tag('strong','',gang(g)),tag('small','',cranes.map(eq).join(' / ')||'Sem equipamento'));line.append(name);
+      for(const r of rows){
+        const linked=all.todo.filter(i=>i.r.time===r.time&&i.refs.some(x=>x.key===r.key));
+        const level=linked.some(i=>i.level==='error')?'error':linked.length?'warn':r.data?'ok':'empty';
+        const status=({error:'Corrigir',warn:'Conferir',ok:'Sem alerta',empty:'Vazio'})[level];
+        const cell=button('','av-cell av-'+level,()=>openRow(ship,r,linked.find(i=>i.r.key===r.key)));
+        cell.dataset.row=r.key;cell.dataset.gang=g;cell.dataset.hour=r.hour;
+        cell.append(tag('span','',status+(linked.length>1?' · '+linked.length:'')));
+        const bays=baysOf(r);
+        if(bays.full)cell.append(tag('small','','Bay '+bays.short));
+        cell.title=keyName(r)+' · '+eq(r.equipment)+(bays.full?' · Bay '+bays.full:'')+' · '+(linked.map(i=>i.message).join(' / ')||status);
+        cell.setAttribute('aria-label',cell.title);line.append(cell);
+      }
+      matrix.append(line);
+    }
+    parts.push(heading('Mapa da escala '+span(schedule())+' · '+engine.dateLabel(engine.stamp({...schedule(),hour:0})).slice(0,5),'As bays vêm do N4 e das frases.'),matrix,renderOverview(model,false));
+    // Com a planilha vinculada quem grava é o Baixar VOS: colar bloco a bloco não se aplica.
+    if(all.last&&!window.vosLink?.peek(ship.id))parts.push(manual(ship,all,saveReview));
+    return parts;
+  }
+  function manual(ship,all,saveReview){
+    const {options}=all,mine=rows=>rows.filter(r=>options.fullCheck||!all.handover||r.time>=all.handover);
+    const read=()=>engine.analyze(ship,{date:all.last.date,shift:all.last.shift,hour:0},true),model=read();
+    const check=window.vosLaunch.checklist(mine(model.records)),done=options.finished===model.finalId&&!check.blocked;
+    const bar=tag('div','av-final'),finish=button(done?'Reabrir conferência':'Concluir conferência','av-quiet',()=>{
+      const latest=read();
+      if(latest.finalId!==model.finalId||(!done&&window.vosLaunch.checklist(mine(latest.records)).blocked))return refresh();
+      saveReview({...options,finished:done?null:model.finalId});
+    });
+    const blocked=all.todo.length?'Resolva o que falta antes de concluir.':check.storageError?'Não foi possível consultar os lançamentos.':check.blocked?'Confirme os lançamentos no Excel antes de concluir.':'As alterações nos registros reabrem a conferência.';
+    finish.disabled=!done&&(check.blocked||!!all.todo.length);
+    bar.append(split(heading(done?'Conferência concluída':'Colagem manual no Excel',blocked),finish));
+    const progress=tag('div','av-excel-progress');
+    for(const {title,part,total,pending:items} of check.groups){
+      const item=tag('div','av-excel-item');
+      item.append(tag('strong','',title),tag('small','',total?(total-items.length)+' de '+total+' no Excel':'Sem lançamentos'));
+      if(items.length){
+        const {r,label}=items[0];
+        const next=button(label+' · '+gang(r.gang)+' · '+engine.dateLabel(r.time)+' · '+engine.label(r.time)+' →','av-open',()=>{
+          openRow(ship,r);
+          const target=document.querySelector('.xl-tracking button[data-part="'+part+'"]')||
+            (part==='phrases'?$('phrase-copy'):document.querySelector('[data-copy-block="'+part+'"]'));
+          target?.scrollIntoView?.({block:'center'});target?.focus({preventScroll:true});
+        });
+        next.dataset.pending=part;item.append(next);
+      }
+      progress.append(item);
+    }
+    bar.append(progress);return bar;
   }
   function refresh(){
     clearTimeout(debounce);
@@ -560,21 +599,20 @@
     const ship=shipById(page.hidden?ctx?.id:selectedId)||shipById(picker.value)||ships[0];
     if(!ship){
       badge.hidden=true;
-      if(!page.hidden)page.replaceChildren(heading('Conferência','Cadastre um navio para conferir a operação.'),button('Ir para Navios','av-primary',()=>$('nav-ships').click()));
+      if(!page.hidden)page.replaceChildren(heading('Fechar VOS','Cadastre um navio para conferir a operação.'),button('Ir para Navios','av-primary',()=>$('nav-ships').click()));
       return;
     }
-    const model=engine.analyze(ship,schedule(),final&&!page.hidden);
-    // O contador do menu soma todos os períodos: não some ao trocar de escala.
-    const slots=engine.periods(ship,schedule()),total=slots.reduce((n,p)=>n+p.errors+p.warnings,0);
+    // O número do menu é o mesmo da tela: o que falta no navio inteiro.
+    const all=engine.whole(ship),total=engine.groups(all.todo).length;
     badge.textContent=total;badge.hidden=!total;
-    badge.title=ship.name+' · '+plural(total,'pendência','pendências')+' em todos os períodos';
+    badge.title=ship.name+' · '+plural(total,'coisa','coisas')+' para resolver';
     if(!page.hidden){
       picker.value=selectedId=ship.id;
       window.dispatchEvent(new CustomEvent('vos-analysis-ship',{detail:ship.id}));
-      render(ship,model,slots);
+      render(ship,all);
     }
   }
-  window.addEventListener('vos-launch-updated',()=>{if(final&&!page.hidden)refresh();});
+  window.addEventListener('vos-launch-updated',()=>{if(!page.hidden)refresh();});
   const queue=()=>{clearTimeout(debounce);debounce=setTimeout(refresh,180);};
   for(const name of ['vos-progress-updated','vos-equipment-updated','vos-fleet-updated','vos-records-synced'])window.addEventListener(name,queue);
   window.addEventListener('vos-context',()=>{if(!page.hidden)refresh();});
@@ -583,7 +621,6 @@
     back.hidden=view!=='phrases'||!returning;
     if(view==='analysis'){
       selectedId=picker.value||window.getGangPhraseContext()?.id;
-      if(!returning){filter='all';gangFilter=0;final=false;}
       returning=null;
       refresh();
     }else{
@@ -594,7 +631,7 @@
   });
   picker.addEventListener('change',()=>{
     if(page.hidden)return;
-    selectedId=picker.value;filter='all';gangFilter=0;final=false;refresh();
+    selectedId=picker.value;refresh();
   });
   $('phrase-date').addEventListener('change',()=>{if(!page.hidden)refresh();});
   $('phrase-shifts').addEventListener('click',()=>{if(!page.hidden)refresh();});

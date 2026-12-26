@@ -261,10 +261,12 @@
     form.oninput=check;form.onchange=check;check();
   }
   function pending(model,gang){
-    const rows=model.current.filter(r=>r.gang===gang);
-    const items=model.pending.filter(i=>i.r.current&&i.r.gang===gang)
-      .map(i=>({r:i.r,label:i.message,field:i.field,code:i.code}));
-    for(const group of window.vosLaunch.checklist(rows).groups)
+    const from=model.options.fullCheck?0:model.handover||0;
+    const rows=model.current.filter(r=>r.gang===gang&&r.time>=from);
+    const items=A.groups(model.pending.filter(i=>i.r.current&&i.r.gang===gang))
+      .map(([i,...more])=>({r:i.r,label:i.message+(more.length?' · '+(more.length+1)+' horas':''),field:i.field,code:i.code}));
+    // Colar bloco a bloco no Excel só é cobrado de quem não tem a planilha vinculada.
+    if(!window.vosLink?.peek(rows[0]?.id))for(const group of window.vosLaunch.checklist(rows).groups)
       for(const {r,label} of group.pending)items.push({r,label:group.title+' · '+label,part:group.part});
     return items.sort((a,b)=>a.r.time-b.r.time||a.r.gang-b.r.gang);
   }
@@ -366,7 +368,8 @@
     const current=location?.record?' · Bay '+pos:o.uncertain.has(r.equipment)?' · Conferir bay':initial&&!pos?' · Bay atual desconhecida':'';
     const start=btn(initial?'Bay inicial · '+initial:'Definir bay inicial',()=>A.openInitialBays(s,r.equipment),'pa-start');
     start.title='Editar as posições iniciais dos equipamentos de '+s.name;
-    context.replaceChildren(el('strong',crane+current),start);
+    startSlot.replaceChildren(start);
+    context.replaceChildren(el('strong',crane+current));
     if(plan)context.append(el('span','Previsto · Carga '+plan.LOAD+' · Descarga '+plan.DISCH));
     const work=window.vosWorkList?.byCrane(s.id,r.equipment);
     if(work)context.append(el('span','Lista '+work.label+' · Sequência prevista '+work.route.join(' → ')));
@@ -408,10 +411,6 @@
     if(total){
       const detail=el('details');detail.append(el('summary','Detalhar'),el('span',Object.entries(r.row.minutes).map(([c,n])=>c+' '+n+' min').join(' · ')));balance.append(detail);
     }
-    const other=items.find(i=>i.r.time>r.time)||items.find(i=>i.r.time<r.time);
-    if(other)balance.append(btn('Próxima pendência · '+A.label(other.r.time)+' →',()=>{
-      if(key()===r.key)follow(s,other);
-    },'pa-forward'));
   }
   let timer;
   // Digitação espera 140 ms; troca de hora atualiza logo após a tela pintar.
@@ -580,7 +579,8 @@
   const extras=el('details','','pa-more'),menu=el('div');
   const oldImport=btn('Outros formatos N4',()=>window.vosMoves.open());
   oldImport.id='n4-select-columns';
-  menu.append(btn('Frases do histórico',()=>stopDialog('CBR',true)),oldImport,$('open-summary'),$('phrase-edit'));
+  const startSlot=el('span','','pa-start-slot');
+  menu.append(startSlot,btn('Frases do histórico',()=>stopDialog('CBR',true)),oldImport,$('open-summary'),$('phrase-edit'));
   extras.append(el('summary','Mais'),menu);
   menu.addEventListener('click',()=>{extras.open=false;});
   document.addEventListener('click',e=>{if(!extras.contains(e.target))extras.open=false;});

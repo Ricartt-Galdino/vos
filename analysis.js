@@ -17,6 +17,9 @@
     window.dispatchEvent(new Event('vos-records-synced'));
   });
   const prefs=id=>settings[id]||{};
+  // Palpites: ajudam a revisar, mas não deixam o VOS errado. Vão para Observações, em
+  // Fechar VOS, e não contam como pendência em lugar nenhum.
+  const soft=new Set(['drop','repeat','productivity','bay-share','weather','shared-line','yard-load','hsc-no-move','manual','bay-map','n4-hold','detail','outside','before-first']);
   const shiftKey=({date,shift})=>date+'@'+shift;
   const save=(id,next)=>{
     const latest=read(settingsKey);
@@ -127,7 +130,7 @@
     const operational=bayFor(ship.id),allowed=new Set(options.allowed?.map(operational));
     const all=batch.all.filter(r=>r.time<=through),later=batch.later;
     const records=all.filter(r=>r.id===ship.id),current=records.filter(r=>r.current);
-    const now=stamp(api.brasiliaSchedule()),issues=[],seen=new Set();
+    const now=stamp(api.brasiliaSchedule()),issues=[],inherited=[],seen=new Set();
     const known=new Set([...api.codes(),...Object.keys(excel.descriptions)]);
     const overview={places:{},yards:new Map(),gear:{},changes:[],productivity:[],shared:[],missingBoxes:0};
     const prior=records.filter(r=>!r.current&&r.data);
@@ -135,14 +138,17 @@
     const criteria=[options.initial,options.positions,options.historyComplete,options.max,options.allowed,options.requireHsc,options.discount,options.details,options.commonWeather,options.gear];
     if(options.bayGroups?.separate||Object.keys(options.bayGroups?.overrides||{}).length)criteria.push(options.bayGroups);
     const settingsSignature=signature(criteria);
+    // Navio assumido de outra equipe: o que veio antes serve de contexto (saldos, bays),
+    // mas não é cobrado de quem assumiu.
+    const taken=Math.max(Number(ship.vos?.handover)||0,Number(options.handover)||0)||null,handover=options.fullCheck?null:taken;
     function flag(r,level,rule,message,code='',field='',links=[],carry=false,line=''){
       if(!r||(!final&&!r.current&&!carry))return;
       const refs=[...new Set([r,...links])];
       const id=signature([r.key,rule,code,field,message,signatureOf(refs),settingsSignature]);
       if(seen.has(id))return;
       seen.add(id);
-      const issue={id,r,level,rule,message,code,field,refs,line,checked:Boolean(options.checked?.[id])};
-      issues.push(issue);return issue;
+      const issue={id,r,level,rule,message,code,field,refs,line,soft:level==='warn'&&soft.has(rule),checked:Boolean(options.checked?.[id]),inherited:handover!==null&&r.time<handover};
+      (issue.inherited?inherited:issues).push(issue);return issue;
     }
     function inspect(r){
       const {row,total,lines,equipment,moves}=r;
@@ -154,6 +160,9 @@
       if(r.data&&window.vosStatement&&!window.vosStatement.requested(r,true,ship))warn('not-requested','Lançamento em período NOT REQUESTED. Confira o REQ.');
       if(r.data&&equipment&&window.gangHours&&!window.gangHours.driverAt(r))warn('driver','Falta informar o operador (DRIVER).');
       for(const code of row.invalid)problem('invalid',code+' com valor inválido.',code,code);
+      // Célula da planilha que a abertura não conseguiu ler. Some quando o campo é preenchido.
+      for(const {code,text} of ship.vos?.unread?.[r.key]||[])
+        if(!code||values[code]==null&&minutes[code]==null)warn('unread',(code||'Observação')+' não entrou · no Excel está '+(text==='erro de fórmula'?'com erro de fórmula':'"'+text+'"')+'.',code,code);
       for(const code of row.missingTimes)problem('missing-time',code+' sem tempo preenchido.',code,code);
       // A single missing description may explain both the time and its count.
       for(const code of row.missingPhrases){
@@ -335,6 +344,8 @@
         if(!opened&&!options.initial?.[bay])issue.hint='Nenhuma abertura da bay '+bay+' antes. Se a tampa já estava aberta ao assumir o navio, informe o saldo inicial em Critérios.';
       }
     }
+    // Baixas que o conferente pode ter dado no guindaste errado: não servem de prova da bay.
+    const suspects=new Set();
     // N4 · movimentos baixados no guindaste errado: poucos movimentos numa bay longe de
     // onde o terno trabalhava, numa bay que outro guindaste do navio trabalhava na mesma hora.
     {
@@ -366,6 +377,7 @@
           const s=other.s,times=list.map(e=>e.t).sort((a,b)=>a-b);
           const span=times.length>1?clockOf(times[0])+'–'+clockOf(times.at(-1)):clockOf(times[0]);
           const issue=flag(r,'warn','n4-wrong-crane','N4 · '+list.length+(list.length>1?' movimentos':' movimento')+' do '+eqName(r.equipment)+' na bay '+bay+' ('+span+') '+(list.length>1?'parecem':'parece')+' do '+eqName(s.equipment)+' ('+s.gang+'º terno), que trabalhava essa bay. Confira a baixa no equipamento.','','equipment',[s]);
+          if(issue&&!issue.checked)for(const e of list)suspects.add(e.id);
           if(issue)issue.fix={ship:r.id,from:r.key,to:s.key,ids:list.map(e=>e.id),toEq:s.equipment,toGang:s.gang,bay,label:eqName(s.equipment)};
         }
       }
@@ -399,7 +411,29 @@
     // Process positions by crane, not gang. A bay used during a shift may be
     // either endpoint of a recorded move. Phrase grouping is not a clock.
     const positions=new Map(Object.entries(options.positions||{}).map(([eq,bay])=>[eq,{bay:operational(bay)}]));
-    const lastKnown=new Map(positions),uncertain=new Set(),started=new Set();
+    // Caminho real do guindaste na hora, pelo Move Event. Um movimento isolado no meio
+    // de outra bay não conta como translado.
+    const n4Path=(r,eq)=>{
+      if(!r.n4?.length||r.n4.some(e=>e.eq!==eq))return [];
+      const runs=[];
+      const add=(bay,t,n)=>{const p=runs.at(-1);if(p?.bay===bay){p.end=t;p.n+=n;}else runs.push({bay,start:t,end:t,n});};
+      const trusted=r.n4.filter(e=>e.bay&&!suspects.has(e.id)).sort((a,b)=>a.t-b.t);
+      for(const e of trusted)add(operational(e.bay),e.t,1);
+      // Foi e voltou em poucos minutos: o guindaste não anda tão rápido.
+      const quick=(p,i)=>{
+        const a=runs[i-1],b=runs[i+1];
+        return a&&b&&a.bay===b.bay&&p.n<=3&&(p.n===1||p.start-a.end<5*60000&&b.start-p.end<5*60000);
+      };
+      const kept=runs.filter((p,i)=>!quick(p,i));
+      for(const p of runs)if(!kept.includes(p)&&Math.abs(Number(p.bay)-Number(kept[0]?.bay))>4){
+        const near=runs[runs.indexOf(p)-1].bay;
+        flag(r,'warn','n4-wrong-crane','N4 · '+p.n+(p.n>1?' movimentos':' movimento')+' do '+eq+' na bay '+p.bay+' às '+new Date(p.start).toISOString().slice(11,16)+', no meio da bay '+near+'. Não daria tempo de ir e voltar. A baixa foi no equipamento certo?','','equipment');
+      }
+      runs.length=0;
+      for(const p of kept){const q=runs.at(-1);if(q?.bay===p.bay){q.end=p.end;q.n+=p.n;}else runs.push({...p});}
+      return runs;
+    };
+    const lastKnown=new Map(positions),uncertain=new Set(),started=new Set(),lastRow=new Map();
     overview.uncertain=uncertain;
     for(const [time,rows] of groupBy(all.filter(r=>r.data),r=>r.time)){
       const ours=rows.filter(r=>r.id===ship.id);
@@ -412,11 +446,39 @@
         }
         started.add(eq);
         if(list.length>1){
-          flag(local[0],'warn','crane-share',eq+' aparece em '+list.map(r=>(r.id===ship.id?'':r.owner+' · ')+r.gang+'° terno').join(' e ')+' na mesma hora. Confira a troca.','','equipment',list);
+          // Saiu de um terno e entrou no outro, com os dois horários lançados: está certo.
+          const moved=list.length===2&&['SAIU','ENTROU'].every(c=>list.some(r=>r.mph?.change===c));
+          if(!moved)flag(local[0],'warn','crane-share',eq+' aparece em '+list.map(r=>(r.id===ship.id?'':r.owner+' · ')+r.gang+'° terno').join(' e ')+' na mesma hora. Confira a troca.','','equipment',list);
           positions.delete(eq);lastKnown.delete(eq);uncertain.add(eq);continue;
         }
-        const r=local[0],last=positions.get(eq),links=last?.record?[last.record]:[];
-        const used=new Set(r.places);
+        // O equipamento pode trocar de terno ou parar no meio da operação. Nos dois casos
+        // a bay anterior não prova onde ele recomeça: a sequência parte do zero.
+        const r=local[0],before=lastRow.get(eq);
+        lastRow.set(eq,r);
+        if(before&&(before.gang!==r.gang||time-before.time>hourMs)){positions.delete(eq);lastKnown.delete(eq);uncertain.delete(eq);}
+        const last=positions.get(eq),links=last?.record?[last.record]:[];
+        const used=new Set(r.places),path=n4Path(r,eq);
+        if(path.length){
+          // Com N4 não há dedução: só falta conferir se cada mudança de bay foi lançada,
+          // nesta hora ou na anterior.
+          const roads=[...r.routes,...(last?.record?.routes||[])],missing=[];
+          const linked=(from,to)=>{
+            const seenBays=new Set([from]);
+            for(const bay of seenBays)for(const m of roads)if(m.from===bay)seenBays.add(m.to);
+            return seenBays.has(to);
+          };
+          const walk=[...(last?[{bay:last.bay}]:[]),...path];
+          walk.slice(1).forEach((p,i)=>{
+            if(p.bay!==walk[i].bay&&!linked(walk[i].bay,p.bay))missing.push(walk[i].bay+' → '+p.bay+' às '+new Date(p.start).toISOString().slice(11,16));
+          });
+          if(missing.length)flag(r,'warn','missing-move',eq+' · o N4 mostra bay '+missing.join(', ')+'. Faltou lançar o translado?','CMO','',links);
+          const known=new Set([...walk.map(p=>p.bay),...r.n4.filter(e=>e.bay).map(e=>operational(e.bay)),...roads.flatMap(m=>[m.from,m.to])]),outside=[...used].filter(b=>!known.has(b));
+          if(outside.length&&!missing.length)flag(r,'warn','missing-move',eq+' · bay '+path.map(p=>p.bay).join(' / ')+' → '+outside.join(' / ')+'. Possível translado sem CMO.','CMO','',links);
+          const end=path.at(-1).bay,leaving=r.routes.find(m=>m.from===end&&!path.some(p=>p.bay===m.to));
+          const place={bay:leaving?.to||end,record:r};
+          positions.set(eq,place);lastKnown.set(eq,place);uncertain.delete(eq);
+          continue;
+        }
         const reachable=new Set(last?[last.bay]:[]);
         let at=last?.bay;
         if(r.routes.length){
@@ -436,7 +498,15 @@
           const visited=new Set([origin]);
           for(const bay of visited)for(const next of adjacent.get(bay)||[])visited.add(next);
           const chain=starts.length===1&&starts[0][1]===1&&starts[0][0]===origin;
-          if(visited.size!==reachable.size||(!chain&&ends.length)){
+          const joined=new Set([starts[0]?.[0]]);
+          for(const bay of joined)for(const next of adjacent.get(bay)||[])joined.add(next);
+          // Os translados da hora fecham entre si; só falta a ligação com a bay anterior.
+          if(last?.record&&starts.length===1&&starts[0][1]===1&&starts[0][0]!==at&&joined.size===adjacent.size){
+            const start=starts[0][0];
+            flag(r,'warn','continuity',eq+' · estava na bay '+at+' às '+label(last.record.time)+' e o translado sai da bay '+start+'. Faltou lançar '+at+' → '+start+'?','CMO','',links);
+            reachable.delete(at);
+            at=ends[0]?.[0];
+          }else if(visited.size!==reachable.size||(!chain&&ends.length)){
             flag(r,'warn','continuity',eq+' · '+(at?'última posição na bay '+at+'. ':'')+'Confira os translados '+r.routes.map(m=>m.from+' → '+m.to).join(', ')+'. Não formam uma sequência contínua.','CMO','',links);
             at=undefined;
           }else at=ends[0]?.[0]||at;
@@ -472,6 +542,11 @@
       for(const [line,list] of groupBy(ours.flatMap(r=>r.lines.filter(l=>['WCH','CMO','HLT','GBM'].includes(l.code)).map(l=>({...l,r}))),l=>normalized(l.line))){
         if(new Set(list.map(l=>l.r.gang)).size>1)flag(list[0].r,'warn','shared-line','Mesma ocorrência de '+list[0].code+' em mais de um terno. Confira se houve duplicação.',list[0].code,'',list.map(l=>l.r));
       }
+    }
+    // Na hora aberta, o equipamento pode já estar em outro terno.
+    for(const r of records)if(r.id===ship.id&&r.equipment&&r.time===stamp(schedule)){
+      const from=lastKnown.get(r.equipment)?.record||lastRow.get(r.equipment);
+      if(from&&from.gang!==r.gang){positions.delete(r.equipment);lastKnown.delete(r.equipment);uncertain.delete(r.equipment);}
     }
     for(const [eq,pos] of positions)overview.places[eq]=pos;
     const hasContainers=r=>r.moves>0||r.mph.load2>0||r.mph.disch2>0;
@@ -539,9 +614,9 @@
         gross:moves/count,net:options.discount?.length&&minutes>0&&list.every(r=>r.discount<=60)?moves*60/minutes:null});
     }
     issues.sort((a,b)=>Number(a.checked)-Number(b.checked)||Number(a.level==='warn')-Number(b.level==='warn')||a.r.time-b.r.time||a.r.gang-b.r.gang);
-    const pending=issues.filter(i=>!i.checked);
+    const pending=issues.filter(i=>!i.checked&&!i.soft);
     const finalId=signature([signatureOf(activeRecords),settingsSignature,issues.map(i=>[i.id,i.checked]),shiftKey(schedule),ship.gangs,options.windows,later]);
-    return {current,overview,issues,pending,prior,finalId,options,records,later};
+    return {current,overview,issues,pending,inherited:inherited.filter(i=>!i.checked),handover:taken,prior,finalId,options,records,later};
   }
   // Cache da análise: trocar de linha ou de hora reaproveita o resultado enquanto
   // nenhum dado mudar. Qualquer gravação de dados do VOS, digitação ou evento de
@@ -570,30 +645,69 @@
     cache.set(key,result);
     return result;
   }
-  // Pendências de todos os períodos do navio, cada uma no período em que ocorreu.
-  // Um saldo pendente reaparece nas escalas seguintes; aqui conta uma vez só.
-  function periods(ship,schedule){
-    const slots=new Map(),seen=new Set();
-    const add=r=>{const k=shiftKey(r);if(!slots.has(k))slots.set(k,{date:r.date,shift:r.shift,time:stamp({...r,hour:0}),errors:0,warnings:0});return slots.get(k);};
-    const texts=api.texts(),manual=read('vos-valores-excel-v1');
+  // Períodos do navio com algum lançamento, do mais antigo ao mais novo.
+  function slotsOf(ship){
+    const slots=new Map(),texts=api.texts(),manual=read('vos-valores-excel-v1');
     for(const key of new Set([...Object.keys(texts),...Object.keys(manual)])){
       const r=(texts[key]?.trim()||Object.keys(manual[key]||{}).length)&&decode(key);
-      if(r&&r.id===ship.id)add(r);
+      if(r&&r.id===ship.id&&!slots.has(shiftKey(r)))slots.set(shiftKey(r),{date:r.date,shift:r.shift,time:stamp({...r,hour:0})});
     }
-    add(schedule);
-    const count=issue=>{
-      if(seen.has(issue.id))return;
-      seen.add(issue.id);add(issue.r)[issue.level==='error'?'errors':'warnings']++;
-    };
-    // Uma passada pelo histórico cobre os períodos encerrados; os que ainda correm têm
-    // regras que esperam o fim da escala. Saldos de encerramento são da Conferência final.
-    const now=stamp(api.brasiliaSchedule()),list=[...slots.values()],closed=list.filter(s=>s.time+5*hourMs<now);
-    const lastClosed=closed.reduce((a,b)=>!a||b.time>a.time?b:a,null);
-    if(lastClosed)for(const issue of analyze(ship,{date:lastClosed.date,shift:lastClosed.shift,hour:0},true).pending)
-      if(!['open-end','gear-end'].includes(issue.rule))count(issue);
-    for(const s of list)if(!closed.includes(s))for(const issue of analyze(ship,{date:s.date,shift:s.shift,hour:0}).pending)count(issue);
+    return [...slots.values()].sort((a,b)=>a.time-b.time);
+  }
+  // A conta única do navio inteiro. Fechar VOS, o número do menu, a passagem de turno e a
+  // IA leem daqui: o que falta (todo), os palpites (notes), o que já foi conferido e o que
+  // veio de outra equipe. Não depende da escala aberta na tela.
+  function whole(ship){
+    const now=stamp(api.brasiliaSchedule()),cacheKey='navio'+JSON.stringify([dataVersion,now,ship]);
+    if(cache.has(cacheKey))return cache.get(cacheKey);
+    const slots=slotsOf(ship),last=slots.at(-1),options=prefs(ship.id);
+    // Navio encerrado: com Last Move ou desatracação informados, ou enviado para conferência.
+    const over=Boolean(ship.vos?.C15||ship.vos?.C17||ship.review);
+    const result={todo:[],notes:[],checked:[],inherited:[],vessel:[],handover:null,options,over,last,hours:0,until:null};
+    if(last){
+      const model=analyze(ship,{date:last.date,shift:last.shift,hour:0},true),running=last.time+6*hourMs>now;
+      // Tampa e gearbox em aberto só são falta quando o navio acaba; e o que depende do
+      // fim da escala espera a escala terminar.
+      const early=i=>!over&&['open-end','gear-end'].includes(i.rule)||running&&i.r.time>=last.time&&['hsc-no-move','yard-load'].includes(i.rule);
+      const issues=model.issues.filter(i=>!early(i)),filled=model.records.filter(r=>r.data);
+      const handover=options.fullCheck?null:model.handover;
+      result.inherited=model.inherited.filter(i=>!early(i)&&!i.soft);
+      result.handover=model.handover;result.hours=filled.length;result.until=filled.at(-1)?.time??null;
+      const review=window.vosStatement?.review?.(ship);
+      result.vessel=review?.vessel||[];
+      for(const [p,rule,level,message] of review?.own||[]){
+        const r={...p,id:ship.id,equipment:p.equipment||p.row?.equipment||''};r.key=keyOf(r);
+        const id=signature([r.key,rule,message]),issue={id,r,level,rule,message,code:'',field:'',refs:[r],line:'',soft:rule==='blank',checked:Boolean(options.checked?.[id])};
+        if(rule==='blank'&&(r.time>=now||issues.some(i=>i.rule==='gap'&&i.r.key===r.key)))continue;
+        // Nome e data do navio valem para tudo, mesmo que outra equipe tenha lançado.
+        if(handover!==null&&r.time<handover&&!['ship-name','start-guess'].includes(rule)){if(!issue.soft&&!issue.checked)result.inherited.push(issue);}
+        else issues.push(issue);
+      }
+      issues.sort((a,b)=>Number(a.level==='warn')-Number(b.level==='warn')||a.r.time-b.r.time||a.r.gang-b.r.gang);
+      for(const i of issues)result[i.checked?'checked':i.soft?'notes':'todo'].push(i);
+    }
+    cache.set(cacheKey,result);
+    return result;
+  }
+  // Uma coisa a resolver pode aparecer em várias horas. Operador é uma pergunta por terno e
+  // escala; os outros avisos iguais viram um grupo a partir de três horas.
+  function groups(list){
+    const map=new Map();
+    for(const i of list){
+      const k=i.rule==='driver'?'driver|'+i.checked+shiftKey(i.r)+'|'+i.r.gang:[i.checked,i.level,i.rule,i.message].join('|');
+      if(!map.has(k))map.set(k,[]);map.get(k).push(i);
+    }
+    return [...map.values()].flatMap(g=>g.length>2||['driver','outside-vos'].includes(g[0].rule)?[g]:g.map(i=>[i]))
+      .sort((a,b)=>list.indexOf(a[0])-list.indexOf(b[0]));
+  }
+  // Pendências por período, para a faixa de escalas: cada uma no período em que ocorreu.
+  function periods(ship,schedule){
+    const slots=new Map(slotsOf(ship).map(s=>[shiftKey(s),{...s,errors:0,warnings:0}]));
+    const add=r=>{const k=shiftKey(r);if(!slots.has(k))slots.set(k,{date:r.date,shift:r.shift,time:stamp({...r,hour:0}),errors:0,warnings:0});return slots.get(k);};
+    if(schedule)add(schedule);
+    for(const issue of whole(ship).todo)add(issue.r)[issue.level==='error'?'errors':'warnings']++;
     return [...slots.values()].sort((a,b)=>a.time-b.time);
   }
   const throughHour=(ship,schedule)=>analyze(ship,schedule,false,null,stamp(schedule));
-  window.vosAnalysis={analyze,periods,throughHour,stamp,label,dateLabel,shiftKey,keyOf,decodeKey:decode,fleet,prefs,save,bayFor,reloadSettings:()=>{settings=read(settingsKey);bump();},invalidate:bump,initialHatches:id=>prefs(id).initial||{}};
+  window.vosAnalysis={noName:'NAVIO SEM NOME',analyze,whole,groups,periods,throughHour,stamp,label,dateLabel,shiftKey,keyOf,decodeKey:decode,fleet,prefs,save,bayFor,reloadSettings:()=>{settings=read(settingsKey);bump();},invalidate:bump,initialHatches:id=>prefs(id).initial||{}};
 })();

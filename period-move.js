@@ -45,11 +45,50 @@
     const stop=problem(ship,gangs,from,to);if(stop)throw Error(stop);
     window.vosUndo?.flush();
     window.vosSafety?.checkpoint('Antes de mudar a data de um período');
+    const back=sides(id,to,from);
+    transfer(id,gangs,from,to);
+    window.vosUndo?.pair(back,sides(id,from,to));
+  }
+  // Muda a data do navio inteiro: todos os períodos andam juntos.
+  function shift(id,to){
+    const ship=find(id),from=ship?.vos?.start,delta=to-from;
+    if(!Number.isFinite(delta)||!delta)throw Error('Escolha uma data diferente da atual.');
+    const slots=new Set([from]);
+    for(const map of [R.texts(),read(names.values),read(names.bases)])for(const k of Object.keys(map)){const s=A.decodeKey(k);if(s?.id===id)slots.add(stamp(s));}
+    for(const k of Object.keys(ship.vos.requests||{})){const [,date,shift]=k.split('/');slots.add(stamp({date,shift:+shift}));}
+    // Do lado para onde vai primeiro: o lugar já está livre quando chega a vez do seguinte.
+    const order=[...slots].sort((a,b)=>delta>0?b-a:a-b),gangs=t=>[1,2,3,4,5].filter(g=>{const c=content(find(id),g,t);return c.data||c.n4;});
+    for(const t of order)if(gangs(t).some(g=>content(ship,g,t).n4))throw Error('Há movimentos do N4 neste navio. A data deles vem do terminal, então mude os períodos um a um.');
+    window.vosUndo?.flush();
+    window.vosSafety?.checkpoint('Antes de mudar a data do navio');
+    const back=sides(id,to,from);
+    for(const t of order){const list=gangs(t);if(list.length)transfer(id,list,t,t+delta);}
+    const vos={...find(id).vos,start:to};
+    if(Number.isFinite(vos.handover))vos.handover+=delta;
+    delete vos.guess;window.updateVosShip(id,{vos});
+    window.vosUndo?.pair(back,sides(id,from,to));
+    const s=window.getVosSchedule();
+    if(window.getGangPhraseContext()?.id===id)R.switchHour(...Object.values(period(stamp(s)+delta)),s.hour);
+  }
+  // O desfazer guarda os lançamentos; REQ, 1º período e lista de períodos vão junto.
+  function sides(id,here,there){
+    const vos=find(id).vos,raw=()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k===names.tracking||k.startsWith('vos-periods-v1:')).map(k=>[k,localStorage.getItem(k)])),kept=raw();
+    return ()=>{
+      window.updateVosShip(id,{vos});
+      for(const k of new Set([...Object.keys(kept),...Object.keys(raw())]))kept[k]==null?localStorage.removeItem(k):localStorage.setItem(k,kept[k]);
+      window.dispatchEvent(new StorageEvent('storage',{key:names.tracking}));
+      // Quem está vendo este período acompanha a volta dele.
+      const s=window.getVosSchedule();
+      return window.getGangPhraseContext()?.id===id&&stamp(s)===here?{...period(there),hour:s.hour}:null;
+    };
+  }
+  function transfer(id,gangs,from,to){
+    const ship=find(id);
     const stores=new Map(),get=k=>{const raw=localStorage.getItem(k),value=JSON.parse(raw||'{}')||{};stores.set(k,{raw,value,original:JSON.stringify(value)});return value;};
     const texts=get(names.texts),values=get(names.values),bases=get(names.bases),tracking=get(names.tracking);
     const times=get(names.times),analysis=get(names.analysis)[id]||{};
     const delta=to-from,inside=t=>Number.isFinite(t)&&t>=from&&t<=from+SPAN;
-    const vos={...ship.vos,requests:{...ship.vos?.requests}},oldVos=ship.vos;
+    const vos={...ship.vos,requests:{...ship.vos?.requests},...(ship.vos?.unread&&{unread:{...ship.vos.unread}})};
     const a=period(from),b=period(to),oldWindow=a.date+'@'+a.shift,newWindow=b.date+'@'+b.shift;
     for(const gang of gangs){
       const group=groupOf(id,gang),hours=get('vos-gang-hours-v1:'+group),slots=get('vos-periods-v1:'+group);
@@ -59,7 +98,7 @@
       const after=timeline&&[from,to].map(t=>[t+SPAN,E.equipmentFor(context,keyAt(id,gang,t+SPAN,0))]);
       for(let hour=0;hour<6;hour++){
         const k=keyAt(id,gang,from,hour),n=keyAt(id,gang,to,hour);
-        for(const map of [texts,values,bases,tracking,hours.cells,hours.drivers,analysis.extra]){
+        for(const map of [texts,values,bases,tracking,hours.cells,hours.drivers,analysis.extra,vos.unread]){
           if(!map)continue;
           delete map[n];
           if(Object.hasOwn(map,k)){map[n]=map[k];delete map[k];}
@@ -104,19 +143,8 @@
       for(const k of written.reverse()){const raw=stores.get(k).raw;raw==null?localStorage.removeItem(k):localStorage.setItem(k,raw);}
       throw Error('Não foi possível mudar a data. Nada foi alterado. Confira o armazenamento e tente novamente.');
     }
-    const next=new Map(written.map(k=>[k,localStorage.getItem(k)]));
     E.applyImport(values,bases,times);R.applyImport(texts);A.reloadSettings();
-    // O desfazer guarda os lançamentos; REQ, 1º período e lista de períodos vão junto.
-    const side=(fleet,pick,here,there)=>()=>{
-      window.updateVosShip(id,{vos:fleet});
-      for(const k of written)if(k===names.tracking||k.startsWith('vos-periods-v1:')){const raw=pick(k);raw==null?localStorage.removeItem(k):localStorage.setItem(k,raw);}
-      window.dispatchEvent(new StorageEvent('storage',{key:names.tracking}));
-      // Quem está vendo este período acompanha a volta dele.
-      const s=window.getVosSchedule();
-      return window.getGangPhraseContext()?.id===id&&stamp(s)===here?{...period(there),hour:s.hour}:null;
-    };
-    window.vosUndo?.pair(side(oldVos,k=>stores.get(k).raw,to,from),side(vos,k=>next.get(k),from,to));
     window.dispatchEvent(new StorageEvent('storage',{key:names.tracking}));
   }
-  window.vosPeriodMove={content,gangsAt,problem,move};
+  window.vosPeriodMove={content,gangsAt,problem,move,shift};
 })();

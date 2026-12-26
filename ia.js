@@ -37,7 +37,9 @@
     const s=window.getVosSchedule(),p=A.periods(ship,s).reduce((a,b)=>!a||b.time>a.time?b:a,null);
     return p&&p.time>A.stamp({...s,hour:0})?{date:p.date,shift:p.shift,hour:0}:s;
   }
-  const analisar=ship=>A.analyze(ship,ultima(ship),true);
+  // Os registros vêm da análise do histórico; as pendências, da conta única do navio.
+  const analisar=ship=>({...A.analyze(ship,ultima(ship),true),pending:A.whole(ship).todo});
+  const quantas=lista=>A.groups(lista).length;
   // Envia as horas com registro do navio. Se passar do limite, ficam as ligadas às
   // pendências e as mais próximas delas. Nome do navio e do operador não vão.
   function montar(ship,issues,extra={}){
@@ -305,14 +307,15 @@
     window.vosUndo?.flush();
     window.dispatchEvent(new Event('vos-records-synced'));
     const antes=new Set(s.todas.map(marca)),resto=analisar(ship).pending,novas=resto.filter(i=>!antes.has(marca(i)));
-    resultado(ship,s.todas.length,resto,novas.length);
+    resultado(ship,quantas(s.todas),resto,quantas(novas));
   }
   function resultado(ship,eram,resto,novas){
-    const {corpo,acoes}=tela(resto.length?(resto.length===1?'Resta ':'Restam ')+plural(resto.length,'pendência','pendências'):'Tudo certo',
+    const sobram=quantas(resto);
+    const {corpo,acoes}=tela(sobram?(sobram===1?'Resta ':'Restam ')+plural(sobram,'pendência','pendências'):'Tudo certo',
       'Eram '+eram+'.'+(novas?' '+plural(novas,'apareceu','apareceram')+' depois das correções.':''));
     sessao=null;
     if(!resto.length)corpo.append(el('p','O VOS conferiu o navio inteiro de novo e não encontrou pendências.'));
-    for(const i of resto.slice(0,30)){
+    for(const [i] of A.groups(resto).slice(0,30)){
       const linha=el('div','','ia-resto'),dados=el('div');
       dados.append(el('small',quando(i.r),'ia-local'),el('p',i.message));
       linha.append(dados,btn('Abrir →',()=>{dialog.close();R.open(ship,i.r,i.field,i.code);},'av-open'));corpo.append(linha);
@@ -322,19 +325,14 @@
     acoes.append(btn('Concluir',()=>dialog.close(),'av-primary'));
   }
 
-  // Botões usados pela Conferência (analysis-view.js).
-  function acao(ship,items){
-    const lista=items.filter(pode);
-    if(!lista.length)return null;
-    const b=btn('Resolver com IA',()=>iniciar(ship,lista),'av-dismiss ia-botao');b.dataset.ia='item';return b;
-  }
+  // Botão único de Fechar VOS (analysis-view.js).
   function varredura(ship){
     const b=btn('Arrumar tudo com IA',()=>{
       const pendentes=analisar(ship).pending;
       if(pendentes.some(i=>pode(i)||i.rule==='driver'))iniciar(ship,pendentes);
       else P.notify('Nenhuma pendência que a IA possa resolver');
-    },'av-primary ia-varrer');
+    },'av-quiet ia-varrer');
     b.dataset.ia='tudo';return b;
   }
-  window.vosIa={acao,varredura,analisar,montar,validar,aplicar};
+  window.vosIa={varredura,analisar,montar,validar,aplicar};
 })();

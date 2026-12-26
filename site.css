@@ -725,7 +725,7 @@ body:has(.phrase-panel:not([hidden])) main>.title{display:none}
 .imp-group input[type=date],.imp-group select{width:100%;min-width:0;background:var(--surface);padding:7px;border-radius:6px;border:1px solid var(--line-2);font-size:13px;color:var(--text)}
 #import-dialog .imp-group button{font-size:11px;padding:7px 9px}
 .imp-lines{font-size:12px;margin:5px 0 13px;color:var(--blue-text)}
-.imp-lines summary,.imp-warnings summary{cursor:pointer;font-weight:600}
+.imp-lines summary{cursor:pointer;font-weight:600}
 .imp-lines label{display:flex;gap:10px;align-items:flex-start;padding:10px;border-bottom:1px solid var(--line)}
 .imp-lines label:has(input:not(:checked)){opacity:.65}
 .imp-lines input{flex:none;margin:3px 0}
@@ -736,9 +736,6 @@ body:has(.phrase-panel:not([hidden])) main>.title{display:none}
 .imp-table{grid-template-columns:.55fr 1fr 1.8fr .4fr;font-size:13px;gap:0}
 .imp-table>*{padding:8px 5px;border-bottom:1px solid var(--line)}
 .imp-table small{background:var(--surface-2)}
-.imp-balances,.imp-warnings{display:grid;gap:4px;font-size:13px;padding:13px 16px;background:var(--surface-2);border-radius:8px}
-.imp-warnings{background:var(--amber-soft);color:var(--amber-text);font-size:12px}
-.imp-warnings>div{padding-top:8px}
 #import-dialog .imp-note{color:var(--amber-text)}
 .imp-toast{position:fixed;z-index:1000;bottom:22px;left:50%;transform:translateX(-50%);padding:12px 20px;background:var(--strong);color:var(--on-strong);font-size:14px;border-radius:9px;box-shadow:0 4px 24px #13395529}
 @media(max-width:690px){
@@ -795,7 +792,6 @@ body:has(.phrase-panel:not([hidden])) main>.title{display:none}
 .av-cell span,.av-location b{display:inline-flex;align-items:center;gap:6px}
 #analysis-view .av-cell small{font-size:11px;line-height:1.4}
 #analysis-view button.av-cell:hover{border-color:var(--dot);box-shadow:0 1px 4px #143c5514}
-.av-tabs{margin:17px 0 0;gap:3px;padding-bottom:11px;border-bottom:1px solid var(--line)}
 #analysis-view .av-tabs button,#analysis-view button.av-dismiss{border:0;background:none;color:var(--text-2);padding:7px 10px}
 #analysis-view .av-tabs button[aria-pressed=true],#analysis-view .av-tabs button:hover,#analysis-view button.av-dismiss:hover{background:var(--surface-3);color:var(--blue-text)}
 .av-item{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line)}
@@ -1163,3 +1159,10 @@ body:has(.phrase-panel:not([hidden])) main>.title{display:none}
 .phrase-complete[hidden]{display:none}
 .phrase-complete kbd{font:600 10px/1 var(--f-ui);padding:2px 5px;margin-right:8px;border:1px solid var(--line-3);border-bottom-width:2px;border-radius:3px;background:var(--surface);color:var(--blue-text)}
 .phrase-complete small{color:var(--text-2)}
+
+/* Assumir navio: resumo primeiro, formulário recolhido */
+.av-inherited{display:grid;gap:10px}
+.av-inherited>summary{cursor:pointer;font-weight:600}
+.av-inherited-row{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.av-inherited>button{justify-self:start}
+@media(max-width:640px){.av-inherited-row{grid-template-columns:minmax(0,1fr) auto}.av-inherited-row small{grid-column:1/-1}}

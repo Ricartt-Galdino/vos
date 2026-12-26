@@ -16,7 +16,9 @@
         const model=A.analyze(ship,{date:schedule.date,shift:schedule.shift});
         for(let gang=1;gang<=5;gang++){
           const rows=model.current.filter(r=>r.id===ship.id&&r.gang===gang),row=rows.find(r=>r.hour===hour);
-          const active=gang<=(Number(ship.gangs)||1)||rows.some(r=>r.data);
+          // Navio assumido: terno sem registro nas últimas horas já encerrou, não é cobrado.
+          const recent=model.records.some(r=>r.gang===gang&&r.data&&row&&r.time<row.time&&row.time-r.time<=3*3600000);
+          const active=(model.handover?recent:gang<=(Number(ship.gangs)||1))||rows.some(r=>r.data&&r.time>=(model.handover||0));
           const flagged=model.pending.some(i=>i.r.id===ship.id&&i.r.time===row?.time&&i.refs.includes(row));
           if(row&&active&&!row.data&&!flagged)late.push({ship,row});
         }

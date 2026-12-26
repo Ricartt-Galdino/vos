@@ -179,9 +179,9 @@ body:not(#_) #phrase-buttons button.phrase-used{background:var(--casco-2);color:
 body:not(#_) #phrase-buttons .phrase-code{font-family:var(--f-din);letter-spacing:0}
 
 /* ---------- Botões: ação principal = azul ponte ---------- */
-body:not(#_) :is(.pa-primary,.af-primary,.av-primary,#ship-add,.fleet-auto,.ship-enter,.xl-primary,.vx-primary,.sv-primary,.primary,#phrase-copy.primary){
+body:not(#_) :is(.pa-primary,.af-primary,.av-primary,#ship-add,.fleet-auto,.ship-enter,.xl-primary,.sv-primary,.primary,#phrase-copy.primary){
   background:var(--ponte);border-color:var(--ponte);color:var(--on-strong);border-radius:var(--r-2);font-weight:600}
-body:not(#_) :is(.pa-primary,.af-primary,.av-primary,#ship-add,.fleet-auto,.ship-enter,.xl-primary,.vx-primary,.sv-primary,.primary):hover{background:var(--ponte-2);border-color:var(--ponte-2)}
+body:not(#_) :is(.pa-primary,.af-primary,.av-primary,#ship-add,.fleet-auto,.ship-enter,.xl-primary,.sv-primary,.primary):hover{background:var(--ponte-2);border-color:var(--ponte-2)}
 body:not(#_) :is(main,dialog) button:active:not(:disabled,.mph-point,.sheet-value *){transform:scale(.98)}
 body:not(#_) button:disabled{opacity:.5}
 
@@ -252,9 +252,9 @@ body:not(#_) #sidebar-context .port-link strong{font-family:var(--f-titulo);font
 body:not(#_) #sidebar-context .port-link.selected{box-shadow:inset 3px 0 0 var(--accent,var(--blue))}
 
 /* ---------- Botões secundários (padrão) ---------- */
-body:not(#_) :is(#import-open,.port-summary,.jbs-list button,.period-tools button,.av-quiet,.sheet-copy-bar button,.summary-dismiss,.phrase-schedule>.av-quiet,#phrase-undo,#phrase-clear,.pa-secondary,.af-secondary,.xl-secondary,.vx-secondary){
+body:not(#_) :is(#import-open,.port-summary,.jbs-list button,.period-tools button,.av-quiet,.sheet-copy-bar button,.summary-dismiss,.phrase-schedule>.av-quiet,#phrase-undo,#phrase-clear,.pa-secondary,.af-secondary,.xl-secondary){
   background:var(--papel);border:1px solid var(--linha-2);color:var(--tinta-2);border-radius:var(--r-2);box-shadow:none}
-body:not(#_) :is(#import-open,.port-summary,.jbs-list button,.period-tools button,.av-quiet,.sheet-copy-bar button,.summary-dismiss,#phrase-undo,#phrase-clear,.pa-secondary,.af-secondary,.xl-secondary,.vx-secondary):hover:not(:disabled){background:var(--surface);border-color:var(--linha-3);color:var(--tinta)}
+body:not(#_) :is(#import-open,.port-summary,.jbs-list button,.period-tools button,.av-quiet,.sheet-copy-bar button,.summary-dismiss,#phrase-undo,#phrase-clear,.pa-secondary,.af-secondary,.xl-secondary):hover:not(:disabled){background:var(--surface);border-color:var(--linha-3);color:var(--tinta)}
 
 /* ---------- Navios ---------- */
 body:not(#_) #ships-view h1{font-family:var(--f-titulo);font-weight:650;letter-spacing:-.02em}
@@ -294,9 +294,7 @@ body:not(#_) .av-crew small,body:not(#_) .av-crew span{font-family:var(--f-din);
 body:not(#_) #analysis-view button.av-cell{border-radius:var(--r-2)}
 body:not(#_) #analysis-view .av-cell small{font-family:var(--f-din);letter-spacing:0;color:var(--tinta-3)}
 body:not(#_) .av-matrix .av-column,body:not(#_) .av-matrix>span,body:not(#_) .av-matrix>small{font-family:var(--f-din);letter-spacing:0;color:var(--tinta-3)}
-body:not(#_) .av-tabs{border-bottom:1px solid var(--linha)}
 body:not(#_) #analysis-view .av-tabs button,body:not(#_) #analysis-view button.av-dismiss{color:var(--tinta-3);border-radius:var(--r-2)}
-body:not(#_) #analysis-view .av-tabs button[aria-pressed=true]{background:var(--casco);color:var(--on-strong)}
 body:not(#_) #analysis-view .av-tabs button:hover:not([aria-pressed=true]),body:not(#_) #analysis-view button.av-dismiss:hover{background:var(--papel-2);color:var(--tinta)}
 body:not(#_) .av-item{border-bottom:1px solid var(--linha)}
 body:not(#_) .av-location{color:var(--tinta-3);font-family:var(--f-din);letter-spacing:0}
@@ -334,22 +332,19 @@ body:not(#_) #automatic-view .af-error{color:var(--bombordo-texto)}
 body:not(#_) #automatic-view .af-prompt{color:var(--tinta-3)}
 
 /* ---------- Janelas (dialogs) ---------- */
-body:not(#_) dialog:is(.vx-dialog,.rates-dialog,.pa-dialog,.safety-dialog,.av-dialog,.book-dialog,.mph-dialog,.cwl-dialog,#import-dialog,#operation-dialog,#hct-dialog,#gang-dialog,.deck-import){
+body:not(#_) dialog:is(.rates-dialog,.pa-dialog,.safety-dialog,.av-dialog,.book-dialog,.mph-dialog,.cwl-dialog,#import-dialog,#operation-dialog,#hct-dialog,#gang-dialog,.deck-import){
   background:var(--papel);color:var(--tinta);border:0;border-radius:var(--r-4);box-shadow:var(--flutuante)}
 body:not(#_) dialog::backdrop{background:rgba(9,17,27,.48)}
 body:not(#_) dialog :is(h2,h3){font-family:var(--f-titulo);letter-spacing:-.015em;color:var(--tinta)}
 body:not(#_) dialog p{color:var(--tinta-2)}
-body:not(#_) :is(.vx-close,.rates-close,.av-close,.cw-close,.safety-toast-close){background:transparent;border:1px solid transparent;color:var(--tinta-3);border-radius:var(--r-2)}
-body:not(#_) :is(.vx-close,.rates-close,.av-close,.cw-close,.safety-toast-close):hover{background:var(--papel-2);color:var(--tinta);border-color:var(--linha)}
+body:not(#_) :is(.rates-close,.av-close,.cw-close,.safety-toast-close){background:transparent;border:1px solid transparent;color:var(--tinta-3);border-radius:var(--r-2)}
+body:not(#_) :is(.rates-close,.av-close,.cw-close,.safety-toast-close):hover{background:var(--papel-2);color:var(--tinta);border-color:var(--linha)}
 body:not(#_) dialog .deck-issue{background:var(--papel-2);color:var(--tinta-2);border-radius:var(--r-2)}
 body:not(#_) dialog .deck-issue:hover{background:var(--papel-3)}
 body:not(#_) dialog .deck-issue b,body:not(#_) dialog .deck-issue strong{font-family:var(--f-din);letter-spacing:0}
 body:not(#_) dialog details>summary{color:var(--tinta-2)}
-body:not(#_) .vx-dialog .vx-linked{background:var(--papel-2);border:0;border-radius:var(--r-3);box-shadow:none}
-body:not(#_) .vx-dialog .vx-linked strong{color:var(--tinta)}
-body:not(#_) .vx-dialog .vx-linked small{color:var(--tinta-3)}
 body:not(#_) dialog :is(button,a.button):not([class*=primary]):not([class*=close]):not(.deck-issue):not(.av-clue):not([aria-pressed=true]):not(.av-cell):not(.mph-point){border-color:var(--linha-2)}
-body:not(#_) dialog footer,body:not(#_) dialog .vx-actions,body:not(#_) dialog .pa-actions{border-color:var(--linha)}
+body:not(#_) dialog footer,body:not(#_) dialog .pa-actions{border-color:var(--linha)}
 body:not(#_) .safety-meter-bar{background:var(--ponte)}
 body:not(#_) .safety-dialog section,body:not(#_) .safety-dialog .safety-card{background:var(--papel);border-color:var(--linha);border-radius:var(--r-3)}
 

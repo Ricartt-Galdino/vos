@@ -88,8 +88,10 @@
     if(view==='learning')$('other-tools').open=true;
     for(const page of ['phrases','ships','analysis','learning','automatic']){
       const item=$('nav-'+page);
-      item.classList.toggle('active',page===view);
-      if(page===view)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');
+      // Importar N4 não está no menu: quem aparece marcado é Lançamentos, de onde ele abre.
+      const on=page===(view==='automatic'?'phrases':view);
+      item.classList.toggle('active',on);
+      if(on)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');
     }
     if(mobile())setMenu(false);
     window.dispatchEvent(new CustomEvent('vos-view',{detail:view}));

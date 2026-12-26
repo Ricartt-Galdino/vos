@@ -202,7 +202,7 @@
         const m=balances[cursor++];holds.set(m.bay,Math.max(0,(holds.get(m.bay)||0)+m.delta));
       }
       const last=prior.get(eq),uncertain=ambiguous.get(eq+'@'+t).size>1;
-      prior.set(eq,{bay,t,uncertain});
+      prior.set(eq,{bay,t,uncertain,gang:g?.r.gang});
       const zone=tier>=80?'deck':tier>=2?'porão':'';
       const old=lastZone.get(bay);
       if(zone)lastZone.set(bay,zone);
@@ -215,7 +215,7 @@
           .some(m=>resolve(m[1])===from&&resolve(m[2])===bay);
         if(!done){
           const manualCMO=g.values.CMO!=null||/^\s*CMO\s*:/im.test(g.before);
-          g.actions.push({code:'CMO',from,bay,t,on:!manualCMO&&!!last&&t-last.t<=hour,casaria:false});
+          g.actions.push({code:'CMO',from,bay,t,on:!manualCMO&&!!last&&t-last.t<=hour&&(last.gang==null||last.gang===g.r.gang),casaria:false});
         }
       }
       const key=g.r.time+'@'+bay;
@@ -491,10 +491,8 @@
       }catch(e){
         desc.textContent='Confira o arquivo do N4.';status.textContent=e.message;
         const vos=files.length===1&&await window.vosWorkbook.kind(files[0])==='vos';
-        if(vos&&token===loadId){
-          status.textContent='Este arquivo é uma planilha VOS, não um MoveEvent. ';
-          status.append(btn('Continuar VOS do Excel',()=>window.vosImport.openFile(files[0],null,picker.value),'af-primary'));
-        }
+        // Escolheu a planilha VOS aqui: abre o navio direto.
+        if(vos&&token===loadId){if(drawer.open)drawer.close();window.vosImport.openFile(files[0],null,picker.value);}
       }
       finally{if(token===loadId)open.disabled=false;}
     }
@@ -696,7 +694,7 @@
   document.addEventListener('dragover',e=>{
     if(e.defaultPrevented||!fileDrag(e))return;
     e.preventDefault();
-    if(document.querySelector('dialog[open]')||!A.fleet().length)return;
+    if(document.querySelector('dialog[open]'))return;
     dropHint.hidden=false;clearTimeout(hideHint);hideHint=setTimeout(()=>dropHint.hidden=true,500);
   });
   document.addEventListener('drop',async e=>{
@@ -711,8 +709,7 @@
     const access=files.length===1&&item?.getAsFileSystemHandle?item.getAsFileSystemHandle().catch(()=>null):null;
     // Cada arquivo vai para o lugar certo: backup, planilha VOS ou MoveEvent.
     const kinds=await Promise.all(files.map(f=>window.vosWorkbook.kind(f)));
-    if(kinds.length===1&&kinds[0]==='backup'){window.vosSafety?.open();return P.notify('Para restaurar o backup, use "Restaurar de arquivo" em Dados e backup.');}
-    if(kinds.length===1&&kinds[0]==='vos'){
+    if(kinds.length===1&&['vos','backup'].includes(kinds[0])){
       const handle=await access;
       return window.vosImport.openFile(files[0],handle?.kind==='file'?handle:null);
     }

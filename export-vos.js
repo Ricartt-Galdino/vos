@@ -1,7 +1,6 @@
 (()=>{
   'use strict';
   const W=window.vosWorkbook,A=window.vosAnalysis,E=window.vosExcel,R=window.vosRecords;
-  const {el,btn}=window.vosAssistant;
   const hour=3600000,day=24*hour;
   const names=['1ST','2ND','3RD','4TH','5TH','6TH'].map(s=>s+' GANG');
   const starts=[1,7,13,19],pad=n=>String(n%24).padStart(2,'0');
@@ -89,7 +88,12 @@
     const start=A.stamp({date,shift,hour:0});
     if(!Number.isFinite(start)||!starts.includes(shift)||book.shift&&shift!==book.shift)throw Error('Confira a primeira escala do arquivo.');
     if(norm(main.values.C4)&&norm(main.values.C4)!==norm(ship.name))throw Error('O arquivo pertence a '+main.values.C4+'. Selecione o navio correspondente.');
-    const changes=new Map(),notes=new Set(),preserved=[],log=[],settings=[];
+    const changes=new Map(),notes=new Set(),preserved=[],log=[],settings=[],held=new Set(),omitted=new Map();
+    // Valor do site que não cabe na planilha: a célula fica como está, sem ser apagada.
+    const hold=(sheet,...refs)=>{for(const ref of refs)held.add(sheet.name+'!'+ref);};
+    // O que ficou de fora e onde estaria: se o Excel já tem isso, não há o que avisar.
+    const omit=(note,sheet,cells)=>{notes.add(note);omitted.set(note,[...omitted.get(note)||[],...cells.filter(([,v])=>v!=null&&v!=='').map(([ref,v])=>[sheet.name+'!'+ref,v])]);};
+    const cellsOf=(r,n)=>[...W.codes.map((code,i)=>[W.cols[i]+n,r.row.values[code]??(r.row.minutes[code]!=null?r.row.minutes[code]/1440:null)]),['AO'+n,r.text]];
     function put(sheet,ref,value,setting=false,display=value){
       if(value==null||value==='')return;
       const id=sheet.name+'!'+ref;
@@ -109,7 +113,8 @@
       log.push(id+' · '+String(display).slice(0,100));
     }
     const pier=/^(?:JBS\s*)?0*([1-4])$/i.exec(ship.berth||'');
-    put(main,'C4',ship.name.trim());put(main,'C8',pier?'JBS '+pier[1]:ship.berth);
+    if(ship.name!==A.noName)put(main,'C4',ship.name.trim());
+    put(main,'C8',pier?'JBS '+pier[1]:ship.berth);
     put(main,'C9',ship.side);
     for(const [i,k] of ['line','voyage','service'].entries())put(main,'C'+(5+i),ship.vos?.[k]);
     for(let n=12;n<=17;n++){
@@ -121,7 +126,11 @@
     let hours=0;
     for(let gang=1;gang<=5;gang++){
       const group=rows.filter(r=>r.gang===gang&&window.vosStatement.requested(r,true,ship));
-      if(group.length!==rows.filter(r=>r.gang===gang).length)notes.add(gang+'º terno · lançamentos NOT REQUESTED ignorados.');
+      for(const r of rows){
+        if(r.gang!==gang||group.includes(r))continue;
+        const at=(r.time-start)/hour,b=Math.floor(at/6);
+        omit(gang+'º terno · lançamentos em período NOT REQUESTED.',{name:names[gang-1]},b>=0&&b<16?cellsOf(r,firstLine(b)+at%6):[['AO0','fora']]);
+      }
       const empty=window.vosStatement.slots(ship,gang).filter(t=>{
         const r=window.vosAssistant.period(ship.id,gang,t);
         return window.vosStatement.requested(r,false,ship)&&!group.some(x=>x.time>=t&&x.time<t+6*hour);
@@ -147,7 +156,7 @@
         }
         if(!blocks.has(b)&&norm(g.values[req])!=='REQUESTED')put(g,req,'REQUESTED',true);
         const j=n+diff%6,v=r.row;
-        if(r.row.invalid.length)notes.add(tag+' · Valores inválidos ignorados: '+v.invalid.join(', '));
+        if(v.invalid.length){notes.add(tag+' · Valores inválidos ignorados: '+v.invalid.join(', '));hold(g,...v.invalid.filter(c=>W.codes.includes(c)).map(c=>W.cols[W.codes.indexOf(c)]+j));}
         if(!v.equipment||!r.driver)notes.add(tag+' · Confira guindaste e operador.');
         if(g.occupied.has('H'+j)&&v.equipment&&norm(g.values['H'+j]).replace(/ /g,'')!==v.equipment){
           notes.add(tag+' · Guindaste diferente no Excel. Linha inteira preservada.');continue;
@@ -163,7 +172,7 @@
           const swap=r.mph.change==='TROCA';
           const changed=['AH','AI','AJ','AK','AL'].some(c=>g.occupied.has(c+j));
           if(changed)notes.add(tag+' · Alteração de guindaste existente preservada.');
-          else if(!v.equipment||swap&&(!r.mph.second||r.mph.second===v.equipment))notes.add(tag+' · Confira os guindastes. Alteração ignorada.');
+          else if(!v.equipment||swap&&(!r.mph.second||r.mph.second===v.equipment)){notes.add(tag+' · Confira os guindastes. Alteração ignorada.');hold(g,...['AH','AI','AJ','AK','AL'].map(c=>c+j));}
           else{
             put(g,'AH'+j,r.mph.change);
             const time=(r.time/60000+r.mph.changeMinute)%1440;
@@ -176,7 +185,7 @@
         }else if(r.mph.load2||r.mph.disch2){
           if(norm(g.values['AH'+j])==='TROCA'&&g.values['AJ'+j]&&(!r.mph.second||r.mph.second===g.values['AJ'+j])){
             put(g,'AK'+j,r.mph.load2||null);put(g,'AL'+j,r.mph.disch2||null);
-          }else notes.add(tag+' · Confira TROCA e os movimentos do segundo guindaste no Excel.');
+          }else{notes.add(tag+' · Confira TROCA e os movimentos do segundo guindaste no Excel.');hold(g,...['AH','AI','AJ','AK','AL'].map(c=>c+j));}
         }
       }
       if((enabled.length||blocks.size||gang===1)&&g.shift!==shift){
@@ -190,10 +199,10 @@
         const t=chosen[key];
         if(Number.isFinite(t)&&t>=start&&t<=start+96*hour)
           put(g,ref,(t-epoch)/day,false,A.dateLabel(t)+' '+new Date(t).toISOString().slice(11,16));
-        else if(Number.isFinite(t))notes.add(g.name+' · '+ref+' fora do período. Confira FIRST e LAST CNTR.');
+        else if(Number.isFinite(t)){omit(gang+'º terno · '+(key==='first'?'FIRST':'LAST')+' CNTR fora dos 16 períodos.',g,[[ref,(t-epoch)/day]]);hold(g,ref);}
       }
     }
-    return {changes,notes:[...notes],preserved,log,settings,hours};
+    return {changes,notes:[...notes],preserved,log,settings,hours,held,omitted};
   }
   // Same addresses, types, REQUESTED and date mapping as the one-off export.
   // A blank destination produces the site's desired values, before merging.
@@ -212,7 +221,7 @@
       values[prefix+'G'+firstLine(block)]='NOT REQUESTED';
       paused.add(prefix+block);
     }
-    return {rows,values,paused,notes:result.notes};
+    return {rows,values,paused,notes:result.notes,held:result.held,omitted:result.omitted};
   }
   function patch(sheet,writes){
     const pending=new Map(writes);
@@ -238,138 +247,5 @@
     parts.set('xl/workbook.xml',workbook);
     return book.zip.rewrite(parts);
   }
-  const dialog=el('dialog','','vx-dialog'),picker=el('input'),shipSelect=el('select'),date=el('input'),shift=el('select'),enable=el('input');
-  const options=el('section'),preview=el('section'),status=el('p'),controls=el('footer');
-  function field(title,node){const label=el('label',title);label.append(node);return label;}
-  picker.type='file';picker.accept='.xlsm';date.type='date';enable.type='checkbox';
-  for(const n of [7,13,19,1])shift.append(new Option(label(n),n));
-  const activate=el('label');activate.append(enable,' Preparar períodos vazios (escala inicial e REQUESTED)');
-  options.append(field('Data do 1º período no Excel',date),field('Escala do 1º período',shift),activate);
-  const download=btn('Baixar cópia preenchida',save);
-  const close=()=>dialog.close(),heading=el('div','','vx-heading'),title=el('h2','Gerar VOS'),exit=btn('×',close,'vx-close');
-  title.id='vx-title';dialog.setAttribute('aria-labelledby',title.id);
-  exit.title='Fechar (Esc)';exit.setAttribute('aria-label','Fechar');
-  heading.append(title,exit);
-  controls.append(btn('Voltar ao VOS',close),download);
-  dialog.append(heading,el('p','Escolha a base ou um VOS em andamento. O arquivo fica neste navegador. Só os campos vazios recebem dados.'),field('Navio',shipSelect),field('Planilha VOS (.xlsm)',picker),options,status,preview,controls);
-  const audit=el('details','','deck-precheck');
-  // Caminho principal: a planilha guardada do navio. A cópia avulsa (escolher um
-  // .xlsm só para esta exportação) fica recolhida.
-  const linked=el('div','','vx-linked'),loose=el('details','','vx-loose');
-  const openShip=fn=>{const vessel=ship();if(!vessel)return;close();window.resumeVosShip(vessel);fn(vessel.id);};
-  loose.append(el('summary','Preencher outra planilha (cópia avulsa)'));
-  shipSelect.parentElement.after(linked);
-  picker.parentElement.before(audit);
-  audit.after(loose);loose.append(picker.parentElement,options,status,preview);
-  dialog.querySelector(':scope > p').textContent='Revise as pendências e grave na planilha VOS do navio.';
-  let linkToken=0;
-  async function showLink(){
-    const s=ship(),token=++linkToken;
-    linked.replaceChildren();linked.hidden=!s;if(!s)return;
-    const info=window.indexedDB&&window.vosLink?.describe?await window.vosLink.describe(s.id).catch(()=>null):null;
-    if(token!==linkToken||!dialog.isConnected)return;
-    const text=el('div');
-    if(info){
-      text.append(el('strong',info.name),el('small',info.status));
-      linked.append(text,btn(info.direct?'Salvar no Excel':'Baixar planilha atualizada',()=>openShip(id=>window.vosLink.save(id)),'vx-primary'),
-        btn('Trocar planilha',()=>openShip(id=>window.vosLink.manage(id))));
-      loose.open=false;
-    }else{
-      text.append(el('strong','Nenhuma planilha guardada para este navio'),el('small','Escolha a base vazia ou o VOS em andamento uma vez. Depois é só salvar.'));
-      linked.append(text,btn('Escolher planilha do navio',()=>openShip(id=>window.vosLink.manage(id)),'vx-primary'));
-    }
-    download.hidden=!loose.open;
-  }
-  loose.addEventListener('toggle',()=>{download.hidden=!loose.open;});
-  function precheck(origin){
-    const s=ship();audit.hidden=!s;
-    if(!s)return;
-    const list=window.vosDeck.checklist(s,origin,close);
-    audit.replaceChildren(el('summary','Revisão antes da exportação · '+list.dataset.total+' itens'),list);
-  }
-  document.body.append(dialog);
-  let book,prepared,version=0;
-  const clear=()=>{prepared=null;preview.replaceChildren();download.disabled=true;status.textContent='';};
-  const ship=()=>A.fleet().find(s=>s.id===shipSelect.value);
-  function update(reset=false){
-    clear();if(!book)return;
-    try{
-      const vessel=ship();if(!vessel)throw Error('Selecione um navio.');
-      const rows=records(vessel);
-      if(!rows.length)throw Error('Não há horários registrados para este navio.');
-      if(reset){
-        const origin=vessel.vos?.start;
-        // Base vazia: o 1º período é o primeiro período trabalhado por algum terno.
-        const fresh=!book.shift&&!norm(book.main.values.C4);
-        const initial=!fresh&&Number.isFinite(origin)?window.vosAssistant.period(vessel.id,1,origin):rows[0];
-        shift.disabled=!!book.shift;shift.value=book.shift||initial.shift;
-        date.value=book.date||(!book.shift||book.shift===initial.shift?initial.date:'');
-        enable.checked=!book.shift;options.hidden=false;
-      }
-      const first=rows[0],initial=+shift.value;
-      if(!date.value||first.time<A.stamp({date:date.value,shift:initial,hour:0})){
-        const suggested=dateOf(first.time-initial*hour);
-        const info='O primeiro registro é de '+A.dateLabel(first.time)+' às '+pad(new Date(first.time).getUTCHours())+'h. ';
-        const hint=date.value?'Ele vem antes do início selecionado. ':'';
-        const action=btn('Usar '+suggested.split('-').reverse().join('/')+' às '+pad(initial)+'h',()=>{
-          version++;date.value=suggested;update();
-        },'vx-suggest');
-        status.append(info+hint+'Use a sugestão apenas se corresponder ao início do 1º período no Excel.',action);
-        if(!date.value)return;
-      }
-      const p=plan(book,vessel,rows,date.value,+shift.value,enable.checked);
-      precheck(A.stamp({date:date.value,shift:+shift.value,hour:0}));
-      const intro=el('strong',p.hours+(p.hours===1?' horário':' horários')+' · '+p.log.length+' campos a gravar · '+p.preserved.length+' preservados');
-      preview.append(intro);
-      if(book.shift||norm(book.main.values.C4))preview.append(el('p','VOS em andamento. Confira a data do primeiro período antes de baixar.'));
-      if(book.ambiguous)preview.append(el('p','As datas dos ternos divergem. Confira a data inicial do arquivo.'));
-      function detail(label,items,open=false){
-        if(!items.length)return;
-        const box=el('details');box.open=open;box.append(el('summary',label+' ('+items.length+')'));
-        const body=el('div');for(const text of items)body.append(el('div',text));
-        box.append(body);preview.append(box);
-      }
-      detail('Configurações dos períodos vazios',p.settings,true);
-      detail('Conferir',p.notes,true);detail('Campos a preencher',p.log);detail('Células preservadas',p.preserved);
-      prepared=p;download.disabled=!p.hours||!p.log.length;
-      if(download.disabled&&!status.hasChildNodes())status.textContent=p.hours?'Nenhum campo novo para preencher.':'Nenhum horário compatível. Confira o período e a ativação.';
-    }catch(e){status.textContent=e.message;}
-  }
-  async function save(){
-    if(!prepared||download.disabled)return;
-    const token=++version,vessel=ship(),data=prepared;
-    download.disabled=true;status.textContent='Preparando a cópia…';
-    try{
-      const blob=await build(book,data);
-      if(token!==version)return;
-      const link=el('a');link.href=URL.createObjectURL(blob);
-      link.download='VOS - '+vessel.name.replace(/[\\/:*?"<>|]/g,'-')+' - preenchido.xlsm';
-      document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
-      status.textContent='Download solicitado. Abra a cópia no Excel para recalcular as fórmulas.';
-    }catch(e){status.textContent='Não foi possível criar a cópia. '+e.message;}
-    finally{if(token===version)download.disabled=false;}
-  }
-  picker.onchange=async()=>{
-    const token=++version,file=picker.files[0];
-    clear();book=null;options.hidden=true;if(!file)return;
-    status.textContent='Conferindo a planilha…';
-    try{
-      const next=await inspect(file);
-      if(token!==version)return;
-      book=next;update(true);
-    }catch(e){if(token===version)status.textContent=e.message;}
-  };
-  shipSelect.onchange=()=>{if(book)version++;precheck();showLink();update(true);};
-  for(const control of [date,shift,enable])control.onchange=()=>{version++;update();};
-  document.getElementById('nav-export').onclick=()=>{
-    clear();picker.value='';options.hidden=true;shipSelect.replaceChildren();
-    for(const s of A.fleet())shipSelect.append(new Option(s.name,s.id));
-    const id=window.getGangPhraseContext()?.id;
-    if(id&&A.fleet().some(s=>s.id===id))shipSelect.value=id;
-    if(!ship())status.textContent='Cadastre um navio e preencha seus horários primeiro.';
-    precheck();showLink();loose.open=false;download.hidden=true;audit.open=!!audit.querySelector('.deck-issue:not(.deck-vessel)');
-    dialog.showModal();dialog.scrollTop=0;
-  };
-  dialog.onclose=()=>{version++;book=prepared=null;picker.value='';};
   window.vosExport={inspect,plan,build,records,projection};
 })();

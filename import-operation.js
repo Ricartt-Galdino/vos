@@ -17,15 +17,15 @@
     for(const [part,key] of Object.entries(keys)){
       original[key]=localStorage.getItem(key);
       data[part]=JSON.parse(original[key]??'{}');
-      if(!data[part]||typeof data[part]!=='object'||Array.isArray(data[part]))throw Error('Confira os dados salvos no navegador antes de importar.');
+      if(!data[part]||typeof data[part]!=='object'||Array.isArray(data[part]))throw Error('Há dados danificados neste navegador. Abra Dados e backup para restaurar uma cópia.');
     }
     if(!data.fleet.ships)throw Error('Não foi possível acessar os navios salvos no navegador.');
     return {data,original};
   }
   function commit(plan){
     const {data,original,ship}=plan;
-    if(Object.keys(original).some(k=>localStorage.getItem(k)!==original[k]))throw Error('Os dados mudaram durante a prévia. Reabra a importação.');
-    window.vosSafety?.checkpoint('Antes de importar do Excel');
+    if(Object.keys(original).some(k=>localStorage.getItem(k)!==original[k]))throw Error('Os dados mudaram durante a prévia. Abra a planilha de novo.');
+    window.vosSafety?.checkpoint('Antes de abrir a planilha');
     const changed=[];
     try{
       for(const [part,key] of Object.entries(keys)){
@@ -35,7 +35,7 @@
       for(const key of changed.reverse()){
         if(original[key]===null)localStorage.removeItem(key);else localStorage.setItem(key,original[key]);
       }
-      throw Error('Sem espaço para salvar no navegador. A importação foi cancelada.');
+      throw Error('Sem espaço para salvar no navegador. Nada mudou.');
     }
     excel.applyImport(data.values,data.bases,data.timelines);
     api.applyImport(data.texts);
@@ -45,7 +45,6 @@
   // Hora já lançada: o que o Excel tem e está vazio no site. Conta como preenchido
   // também o que o site calcula pelas frases. Nada que já aparece na grade é trocado.
   function missingIn(row,site,text){
-    if(row.invalid)return null;
     if(site.equipment&&row.equipment&&site.equipment!==row.equipment){
       row.issues=['guindaste diferente no Excel ('+eq(row.equipment)+'), nada foi completado'];return null;
     }
@@ -56,6 +55,13 @@
     const driver=row.mph?.driver&&!Object.hasOwn(cells,row.key)&&!window.gangHours.driverAt(row)?row.mph.driver:'';
     const phrases=text.trim()?'':row.text;
     return Object.keys(values).length||driver||phrases?{values,driver,text:phrases}:null;
+  }
+  // Valores que o Excel tem diferentes dos que já estão no site. Fica o do site.
+  function differs(row,site){
+    return Object.entries(row.values).filter(([code,v])=>{
+      const own=site.values[code]??site.minutes[code],there=/:/.test(v)?v.split(':').reduce((h,m)=>h*60+ +m,0):+v;
+      return own!=null&&own!==there;
+    }).map(([code,v])=>code+' '+v).join(' · ');
   }
   // Grava só os campos vazios em data (cópia) e devolve a hora como vai ficar.
   function complete(row,site,context,data){
@@ -79,6 +85,11 @@
     row.issues.push(...check.issues);
     return staged;
   }
+  // Vaga livre: posição sem nome e sem lançamentos.
+  function freeSlot({fleet,texts,values}){
+    const used=(map,id,has)=>Object.keys(map).some(k=>k.startsWith('['+JSON.stringify(id)+',')&&has(map[k]));
+    return fleet.ships.findIndex(s=>!s.name.trim()&&!used(texts,s.id,v=>v?.trim())&&!used(values,s.id,v=>Object.keys(v||{}).length));
+  }
   function prepare(book,form,source){
     const data=JSON.parse(JSON.stringify(source.data)),{fleet,texts,values,bases,timelines}=data;
     const name=normalize(form.name);
@@ -87,8 +98,8 @@
     let ship=fleet.ships.slice(0,fleet.count).find(s=>s.id===form.target);
     if(existing&&(!ship||normalize(ship.name)!==name))throw Error('O nome precisa corresponder ao navio selecionado.');
     if(!existing){
-      const slot=fleet.ships.findIndex(s=>!s.name.trim()&&!Object.keys(texts).some(k=>k.startsWith('['+JSON.stringify(s.id)+',')&&texts[k]?.trim())&&!Object.keys(values).some(k=>k.startsWith('['+JSON.stringify(s.id)+',')&&Object.keys(values[k]||{}).length));
-      if(slot<0)throw Error('Já existem três navios. Escolha uma operação existente com o mesmo nome ou libere uma vaga.');
+      const slot=freeSlot(data);
+      if(slot<0)throw Error('Já existem três navios. Finalize um para liberar a vaga.');
       ship={...book.ship,vos:{...book.ship.vos},name,berth:form.berth,imported:true,gangs:1,id:form.id,equipment:[]};
       fleet.ships[slot]=ship;fleet.count=Math.max(fleet.count,slot+1);
     }else{
@@ -101,7 +112,9 @@
       if(book.ship.predicted)ship.predicted={...ship.predicted,...book.ship.predicted};
       ship.equipment ||= [];
     }
-    const rows=[],preview=new Map(),summary=[],notes=[...book.warnings];
+    ship.vos ||= {};
+    if(form.guess&&!existing&&book.groups.length)ship.vos.guess=form.guess;
+    const rows=[],preview=new Map(),summary=[];
     const extra=engine.prefs(ship.id).extra||{};
     const occupied=k=>texts[k]?.trim()||Object.keys(values[k]||{}).length||extra[k];
     const protectedHours=new Map();
@@ -147,16 +160,18 @@
         const row={...item,id:ship.id,time,...period(time),issues:[...item.issues]};
         row.key=engine.keyOf(row);row.skip=Boolean(occupied(row.key));
         list.push(row);rows.push(row);
+        // Célula que não deu para ler: a hora entra sem ela e o aviso fica em Fechar VOS.
+        if(item.bad?.length)(ship.vos.unread ||= {})[row.key]=item.bad;
         if(row.skip){
           const context={id:ship.id,gang,equipment:kept.get(time)||''},own=texts[row.key]||'';
           const site=excel.snapshot(context,row.key,own,api.summarizeOccurrences(own),true);
           row.issues=[];row.fill=missingIn(row,site,own);
+          row.differs=differs(row,site);
           if(!row.fill)continue;
           row.skip=false;
           preview.set(row.key,complete(row,site,context,data));
           continue;
         }
-        ship.vos ||= {};
         ship.vos.start ??= start;
         if(row.mph?.requested!=null){
           ship.vos.requests ||= {};
@@ -195,39 +210,26 @@
       while(kept.has(next))next+=hour;
       summary.push({gang,last,next,equipment:equipmentAt(next),added:list.filter(r=>!r.skip).length});
     }
-    if(!rows.length)throw Error('Selecione pelo menos um terno e um horário.');
-    const end=Math.max(...rows.map(r=>r.time));
-    const model=engine.analyze(ship,period(end),false,preview);
-    return {ship,data,original:source.original,summary,rows,notes,model,count:preview.size,filled:rows.filter(r=>r.fill).length};
+    if(!rows.length&&book.groups.length)throw Error('Selecione pelo menos um terno e um horário.');
+    if(!rows.length&&Number.isFinite(form.start))ship.vos.start ??= form.start;
+    // Quem importa assume a partir da hora seguinte à última lançada pela equipe.
+    const taken=Math.max(...rows.filter(r=>!r.skip&&!r.fill).map(r=>r.time));
+    if(Number.isFinite(taken))ship.vos={...ship.vos,handover:Math.max(Number(ship.vos?.handover)||0,taken+hour)};
+    return {ship,data,original:source.original,summary,rows,count:preview.size,filled:rows.filter(r=>r.fill).length,different:rows.filter(r=>r.differs||r.skip&&r.issues.length).length};
   }
   const el=(type,text='',cls='')=>{
     const node=document.createElement(type);node.className=cls;node.textContent=text;return node;
   };
+  const btn=(text,run,cls='')=>{const b=el('button',text,cls);b.type='button';b.onclick=run;return b;};
   const $=id=>document.getElementById(id);
-  const launch=el('button','Continuar VOS do Excel');launch.id='import-open';launch.type='button';
-  const picker=el('input');picker.type='file';picker.id='import-file';picker.hidden=true;picker.accept='.xlsm,.xlsx';
-  const bar=document.querySelector('#ships-view .ship-source');
-  bar.firstElementChild.replaceWith(launch,picker);
-  const dialog=el('dialog','','av-dialog');dialog.id='import-dialog';dialog.setAttribute('aria-labelledby','import-title');
-  dialog.innerHTML='<form><div class="av-form-head"><div class="av-split"><h2 id="import-title">Importar operação do Excel</h2><button type="button" class="av-close" aria-label="Fechar">×</button></div><small id="import-source"></small></div><div class="av-form-body" id="import-body"></div><div class="av-actions"><span role="alert" id="import-error" class="av-error"></span><button type="button" id="import-cancel">Cancelar</button><button type="submit" class="av-primary" id="import-confirm" disabled>Importar e continuar</button></div></form>';
-  document.body.append(dialog);
-  const body=$('import-body'),error=$('import-error'),confirm=$('import-confirm');
-  launch.onclick=()=>window.vosLink?.continueShip()??pick();
-  function pick(){picker.value='';picker.click();}
-  dialog.querySelector('.av-close').onclick=$('import-cancel').onclick=()=>dialog.close();
-  let token=0;
-  dialog.addEventListener('close',()=>{token++;body.replaceChildren();dialog.querySelector('form').onsubmit=null;picker.value='';});
-  const field=(title,node)=>{
-    const wrap=el('label','','av-field');wrap.append(el('span',title),node);return wrap;
-  };
-  const input=(id,value,type='text')=>{
-    const node=el('input');node.type=type;node.id=id;node.value=value;return node;
-  };
-  const select=(id,choices)=>{
-    const node=el('select');node.id=id;
-    for(const [key,name] of choices)node.add(new Option(name,key));
-    return node;
-  };
+  const launch=btn('Abrir VOS do Excel',()=>window.vosLink?.continueShip()??pick());launch.id='import-open';
+  launch.title='Escolha a planilha ou arraste para qualquer lugar da tela';
+  const picker=el('input');picker.type='file';picker.id='import-file';picker.hidden=true;picker.accept='.xlsm,.xlsx,.json';
+  document.querySelector('#ships-view .ship-source').firstElementChild.replaceWith(launch,picker);
+  let pickedFor;
+  function pick(targetId){pickedFor=targetId;picker.value='';picker.click();}
+  picker.onchange=()=>openFile(picker.files[0],null,pickedFor);
+
   // Início do 1º período do navio no site, ou null se ele ainda não tem lançamentos.
   function firstPeriod(data,id){
     const ship=data.fleet.ships.find(s=>s.id===id);
@@ -243,63 +245,258 @@
     }
     return first<Infinity?first:null;
   }
-  // Aviso no rodapé: o que entrou e, em seguida, onde o Ctrl+S vai gravar.
-  async function announce(message,guarding){
+  // Aviso no rodapé: o que abriu, onde o Ctrl+S grava e o que dá para fazer com isso.
+  function say(message,lines=[],actions=[],bad=false){
     document.querySelector('.imp-toast')?.remove();
-    const toast=el('div','','imp-toast');toast.setAttribute('role','status');
+    const toast=el('div','','imp-toast');toast.setAttribute('role',bad?'alert':'status');
     toast.append(el('strong',message));document.body.append(toast);
     let timer;const last=ms=>{clearTimeout(timer);timer=setTimeout(()=>toast.remove(),ms);};
-    if(!guarding)return last(3800);
-    const result=await guarding;
-    if(!toast.isConnected)return;
-    if(!result)return last(3800);
-    const line=el('span',result.text);toast.append(line);last(result.undo?10000:7000);
-    if(!result.undo)return;
-    const back=el('button','Não usar esta planilha');back.type='button';
-    back.onclick=async()=>{back.remove();line.textContent=await result.undo();last(5000);};
+    toast.add=(list,buttons=[])=>{
+      for(const text of list)if(text)toast.append(el('span',text));
+      for(const [name,run] of buttons)toast.append(btn(name,()=>{toast.remove();run();}));
+      last(toast.querySelector('button')?14000:5000);
+    };
     // Não some enquanto o ponteiro ou o teclado estiver no aviso.
     for(const name of ['pointerenter','focusin'])toast.addEventListener(name,()=>clearTimeout(timer));
     for(const name of ['pointerleave','focusout'])toast.addEventListener(name,()=>last(5000));
-    toast.append(back);
+    toast.add(lines,actions);
+    return toast;
   }
-  function showPreview(book,file,handle,targetId){
-    const source=snapshot(),fleet=source.data.fleet;
-    const id=crypto.randomUUID?.()||'import-'+Date.now();
+
+  // ---------- Abrir direto: o que faltar na planilha vem do melhor palpite e fica
+  // para conferir depois. Nada aqui impede o navio de abrir. ----------
+  function nameFrom(file){
+    const parts=file.name.replace(/\.xls[xm]$/i,'').replace(/\(\d+\)/g,' ').replace(/_/g,' ').replace(/^\s*VOS\b[\s-]*/i,'').split(/\s+-\s+/);
+    return parts.map(s=>s.trim()).find(s=>/[a-z]{3}/i.test(s)&&!/^(VOS|BASE|C[OÓ]PIA|PREENCHID|CORRIGID|BACKUP|NOVO|FINAL|PASTA|PLANILHA|\d+[A-Z]{0,2}$)/i.test(s))||'';
+  }
+  // Quantos valores do arquivo batem com o que já está no site, se a linha 19 for "start".
+  function agreement(book,data,id,start){
+    let n=0;
+    for(const g of book.groups)for(const r of g.rows){
+      const own=data.values[engine.keyOf({id,gang:g.gang,...period(start+(r.block*6+r.hour)*hour)})];
+      if(own)for(const code of ['LOAD','DISCH'])if(own[code]&&r.values[code]!=null)n+=+own[code]===+r.values[code]?1:-1;
+    }
+    return n;
+  }
+  function destination(book,file,data,targetId){
+    const {fleet}=data,active=fleet.ships.slice(0,fleet.count).filter(s=>s.name.trim());
+    const voyage=s=>normalize(s?.vos?.voyage||''),trip=voyage(book.ship),clash=s=>voyage(s)&&trip&&voyage(s)!==trip;
+    const written=normalize(book.ship.name),chosen=active.find(s=>s.id===targetId);
+    if(chosen&&!clash(chosen)&&(!written||normalize(chosen.name)===written))return {name:normalize(chosen.name),ship:chosen};
+    const name=written||normalize(nameFrom(file))||engine.noName;
+    const same=active.filter(s=>normalize(s.name)===name&&!clash(s)&&(name!==engine.noName||agreement(book,data,s.id,firstPeriod(data,s.id)??0)>0));
+    return {name,ship:same.find(s=>voyage(s)===trip)||same[0]||null};
+  }
+  function common(list){
+    const counts=new Map();for(const v of list)counts.set(v,(counts.get(v)||0)+1);
+    return [...counts].sort((a,b)=>b[1]-a[1])[0]?.[0];
+  }
+  // Data e escala da linha 19: FIRST CNTR, horários do navio, 1º período no site e, sem
+  // nada disso, a hora em que o arquivo foi salvo. Uma data impossível perde para a próxima.
+  function startOf(book,file,data,ship){
+    const span=6*hour,groups=book.groups,vos=book.ship.vos||{},iso=v=>v?Date.parse(v+'Z'):NaN;
+    const saved=file.lastModified?file.lastModified-new Date(file.lastModified).getTimezoneOffset()*60000:Infinity;
+    const shift=common(groups.map(g=>g.shift).filter(Boolean)),slot=t=>{const h=Math.floor(t/hour)*hour;return h-period(h).hour*hour;};
+    const range=list=>({block:Math.min(...list.map(g=>g.rows[0].block)),last:Math.max(...list.map(g=>g.rows.at(-1).block*6+g.rows.at(-1).hour))});
+    const all=groups.length?range(groups):{block:0,last:0};
+    const arrival=Math.min(...[iso(vos.C12),iso(vos.C13)].filter(Number.isFinite)),moved=[iso(vos.C14),iso(vos.C13)].find(Number.isFinite);
+    const fits=(t,{block,last}=all)=>Number.isFinite(t)&&t+last*hour<=saved+2*hour&&!(t+(block+1)*span<=arrival);
+    const typed=g=>g.fromGang&&g.date&&g.shift?engine.stamp({date:g.date,shift:g.shift,hour:0}):NaN;
+    const first=common(groups.filter(g=>g.shift===shift).map(typed).filter(Number.isFinite))??NaN;
+    const vessel=moved==null||!Number.isFinite(moved)?NaN:shift?engine.stamp({date:window.vosWorkbook.firstDate(moved,shift,all.block),shift,hour:0}):slot(moved)-all.block*span;
+    let site=ship?firstPeriod(data,ship.id)??NaN:NaN;
+    if(shift&&Number.isFinite(site)&&period(site).shift!==shift)site=NaN;
+    const known=[first,vessel,site].filter(Number.isFinite);
+    let start=known.find(t=>fits(t))??known[0];
+    // Navio que já está no site: vale a data em que os valores dos dois lados batem.
+    if(ship){
+      const best=known.map(t=>[agreement(book,data,ship.id,t),t]).sort((a,b)=>b[0]-a[0])[0];
+      if(best?.[0]>0)start=best[1];
+    }
+    const guessed=start==null;
+    if(guessed){
+      const end=(Number.isFinite(saved)?saved:engine.stamp(api.brasiliaSchedule()))-all.last*hour;
+      start=slot(end);
+      while(shift&&period(start).shift!==shift)start-=span;
+    }
+    const main=period(start),place={};
+    for(const g of groups){
+      let own=start;
+      if(g.shift&&g.shift!==main.shift){own=engine.stamp({date:main.date,shift:g.shift,hour:0});if(own-start>12*hour)own-=24*hour;else if(start-own>12*hour)own+=24*hour;}
+      // Aba que começa em outro dia, com o próprio FIRST CNTR, fica onde ela diz.
+      if(start===first&&fits(typed(g),range([g])))own=typed(g);
+      const p=period(own);place[g.gang]={date:p.date,shift:p.shift,enabled:true,excluded:new Set()};
+    }
+    return {start,guessed,shift:!!shift,groups:place,moved:Number.isFinite(first)&&first!==start?first:null};
+  }
+  const hasRoom=data=>freeSlot(data)>=0;
+  async function openFile(file,handle,targetId){
+    if(!file)return;
+    const turn=++token;
+    if(/\.json$/i.test(file.name))return window.vosSafety?.restoreFile(file);
+    say('Abrindo '+file.name+'…');
+    let book;
+    try{book=await window.vosWorkbook.read(file,{blank:true});}
+    catch(e){return turn===token?wrongFile(file,e,targetId):undefined;}
+    if(turn===token)return enter(book,file,handle,targetId);
+  }
+  // Não é uma planilha VOS: um MoveEvent vai direto para a tela dele.
+  async function wrongFile(file,e,targetId){
+    const turn=token;
+    if(await window.vosWorkbook.kind(file)==='sheet'){
+      let moves=false;try{await window.vosAutomatic.readFiles([file]);moves=true;}catch{}
+      if(turn!==token)return;
+      if(moves){
+        if(!engine.fleet().length)return say('Este arquivo é um MoveEvent do N4',['Abra ou cadastre o navio antes.'],[],true);
+        say('Este arquivo é um MoveEvent do N4',['Aberto em Importar N4.']);
+        return window.vosAutomatic.inline(targetId||window.vosAssistant.ship()?.id,[file]);
+      }
+    }
+    say('Não deu para abrir '+file.name,[e.name==='Error'?e.message:'Confira se o arquivo está salvo e sem senha.'],[['Escolher outro',()=>launch.click()]],true);
+  }
+  function enter(book,file,handle,targetId){
+    let source,to;
+    try{source=snapshot();to=destination(book,file,source.data,targetId);}catch(e){return say('Não deu para abrir',[e.message],[],true);}
+    if(!book.groups.length&&!book.ship.name.trim())
+      return say('Esta planilha está em branco',['Cadastre o navio em + Novo navio. Baixar VOS já gera a planilha dele.'],[],true);
+    if(!to.ship&&!hasRoom(source.data))return makeRoom(to.name,source.data.fleet,()=>enter(book,file,handle,targetId));
+    const slot=startOf(book,file,source.data,to.ship);
+    return settle({book,file,handle,targetId,slot,form:{id:crypto.randomUUID?.()||'import-'+Date.now(),name:to.name,target:to.ship?.id||'new',
+      berth:to.ship?.berth||window.vosBerth.code(book.ship.berth),groups:slot.groups,start:slot.start,guess:slot.guessed?{start:slot.start,shift:slot.shift}:null}},source);
+  }
+  // Grava, abre o navio na hora seguinte à última lançada e conta o que aconteceu.
+  function settle(job,source=snapshot()){
+    const {book,file,handle,form,slot}=job;
+    let plan;
+    job.left??=leaving;leaving=null;
+    const before=Object.fromEntries([...Object.values(keys),'vos-lancamentos-v1'].map(k=>[k,localStorage.getItem(k)]));
+    const old=source.data.fleet.ships.find(s=>s.id===form.target),existed=old&&JSON.parse(JSON.stringify(old));
+    try{
+      plan=prepare(book,form,source);
+      if(plan.count||JSON.stringify(plan.data.fleet)!==before[keys.fleet])commit(plan);
+    }catch(e){
+      const back=job.left&&window.reopenVosShip(job.left);
+      return say('Não deu para abrir '+(form.name||file.name),[e.message],[back?['Tentar de novo',()=>openFile(file,handle)]:['Ajustar',()=>showPreview(job)]],true);
+    }
+    const {ship,summary,rows,count,filled}=plan,fresh=summary.filter(s=>s.added);
+    const target=[...(fresh.length?fresh:summary)].sort((a,b)=>b.last.time-a.last.time)[0];
+    if(existed&&!count)window.resumeVosShip(ship);
+    else api.open(ship,target?{...period(target.next),gang:target.gang}:{...period(ship.vos?.start??engine.stamp(api.brasiliaSchedule())),gang:1});
+    const done={job,ship,existed,before,after:Object.fromEntries([keys.texts,keys.values].map(k=>[k,localStorage.getItem(k)]))};
+    const plural=(n,one,many)=>n+' '+(n===1?one:many),added=count-filled;
+    const lines=[[added&&plural(added,existed?'horário novo':'horário',existed?'horários novos':'horários')+(existed?'':' até '+(target?when(target.last.time):'')),filled&&plural(filled,'completado','completados')]
+      .filter(Boolean).join(' · ')||(existed?'Nada novo na planilha.':'Planilha ainda sem lançamentos.')];
+    const other=plan.different,unread=rows.reduce((n,r)=>n+(r.bad?.length||0),0);
+    if(other)lines.push(plural(other,'hora tem','horas têm')+' valores diferentes no Excel. Ficou o do site.');
+    if(slot?.guessed&&book.groups.length&&!existed)lines.push('A planilha não tem data. Usei '+engine.dateLabel(slot.start)+' no 1º período.');
+    else if(slot?.moved!=null)lines.push('O FIRST CNTR não combina com o navio. Usei '+engine.dateLabel(slot.start)+' no 1º período.');
+    if(unread)lines.push(plural(unread,'campo ilegível ficou','campos ilegíveis ficaram')+' em Fechar VOS.');
+    if(book.warnings.length)lines.push(plural(book.warnings.length,'linha só tinha campo ilegível e não entrou','linhas só tinham campos ilegíveis e não entraram')+'.');
+    const actions=[['Desfazer',()=>revert(done)],['Ajustar',async()=>{if(await revert(done,true))showPreview(job,()=>settle(job));}]];
+    const toast=say(ship.name+' aberto',lines,actions);
+    if(!/\.xlsm$/i.test(file.name)||!window.vosLink)return done;
+    const starts=Object.values(form.groups).filter(g=>g.enabled!==false).map(g=>({date:g.date,shift:g.shift}));
+    if(!starts.length)starts.push(period(form.start??ship.vos?.start??engine.stamp(api.brasiliaSchedule())));
+    done.link=window.vosLink.offer(ship,file,handle,starts).then(result=>{
+      if(result&&toast.isConnected)toast.add([result.text],result.keep?[[result.keep.name,async()=>say(ship.name,[await result.keep.run()])]]:[]);
+      return result;
+    });
+    return done;
+  }
+  // Desfaz a abertura inteira: horários, cadastro e planilha voltam ao que eram.
+  async function revert({job,ship,existed,before,after,link},quiet=false){
+    if(Object.entries(after).some(([k,v])=>localStorage.getItem(k)!==v)){
+      say('Você já lançou depois de abrir',['Para voltar tudo, use Dados e backup e escolha a cópia "Antes de abrir a planilha".'],[],true);return false;
+    }
+    const undoLink=(await link)?.undo;
+    const get=k=>JSON.parse(before[k]||'{}');
+    for(const [k,raw] of Object.entries(before))if(k!==keys.fleet)raw==null?localStorage.removeItem(k):localStorage.setItem(k,raw);
+    excel.applyImport(get(keys.values),get(keys.bases),get(keys.timelines));api.applyImport(get(keys.texts));
+    if(existed){
+      const blank=Object.fromEntries(Object.keys(engine.fleet().find(s=>s.id===ship.id)||{}).map(k=>[k,undefined]));
+      window.updateVosShip(ship.id,{...blank,...existed});
+      await undoLink?.();window.resumeVosShip(existed);
+    }else{window.removeVosShip(ship.id,false);window.showVosView('ships');}
+    window.dispatchEvent(new StorageEvent('storage',{key:'vos-lancamentos-v1'}));
+    const returned=!quiet&&!existed&&job.left&&window.reopenVosShip(job.left)&&engine.fleet().find(s=>s.id===job.left)?.name;
+    if(!quiet)say('Desfeito',[existed?existed.name+' voltou ao que era.':ship.name+' saiu da lista'+(returned?' e '+returned+' voltou':'')+'.']);
+    return true;
+  }
+
+  // ---------- Janela única: vaga para o quarto navio e ajustes da abertura ----------
+  const dialog=el('dialog','','av-dialog');dialog.id='import-dialog';dialog.setAttribute('aria-labelledby','import-title');
+  dialog.innerHTML='<form><div class="av-form-head"><div class="av-split"><h2 id="import-title"></h2><button type="button" class="av-close" aria-label="Fechar">×</button></div><small id="import-source"></small></div><div class="av-form-body" id="import-body"></div><div class="av-actions"><span role="alert" id="import-error" class="av-error"></span><button type="button" id="import-cancel">Cancelar</button><button type="submit" class="av-primary" id="import-confirm">Abrir navio</button></div></form>';
+  document.body.append(dialog);
+  const body=$('import-body'),error=$('import-error'),confirm=$('import-confirm');
+  let token=0,cancelled=null;
+  dialog.querySelector('.av-close').onclick=$('import-cancel').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>{const back=cancelled;cancelled=null;body.replaceChildren();error.textContent='';dialog.querySelector('form').onsubmit=null;back?.();});
+  const field=(title,node)=>{
+    const wrap=el('label','','av-field');wrap.append(el('span',title),node);return wrap;
+  };
+  const input=(id,value,type='text')=>{
+    const node=el('input');node.type=type;node.id=id;node.value=value;return node;
+  };
+  const select=(id,choices)=>{
+    const node=el('select');node.id=id;
+    for(const [key,name] of choices)node.add(new Option(name,key));
+    return node;
+  };
+  // Navio que saiu para dar lugar: volta se a abertura for desfeita.
+  let leaving=null;
+  function makeRoom(name,fleet,next){
+    document.querySelector('.imp-toast')?.remove();
+    $('import-title').textContent='Qual navio sai para '+name+' entrar?';
+    $('import-source').textContent='Cabem três por vez. O que sair vai para Finalizados, com tudo salvo, e pode voltar.';
+    confirm.hidden=true;error.textContent='';
+    const list=el('div','','imp-room');
+    for(const s of fleet.ships.slice(0,fleet.count)){
+      const last=window.vosExport.records(s).at(-1),b=btn('',()=>{
+        dialog.close();
+        if(window.removeVosShip(s.id,true)){leaving=s.id;next();}
+      });
+      b.append(el('strong',s.name),el('small',last?'Último lançamento em '+when(last.time):'Sem lançamentos'));list.append(b);
+    }
+    body.replaceChildren(list);dialog.showModal();
+  }
+  function showPreview(job,cancel){
+    const {book,file,form}=job,source=snapshot(),fleet=source.data.fleet;
+    document.querySelector('.imp-toast')?.remove();cancelled=cancel||null;
+    $('import-title').textContent='Ajustar a abertura';$('import-source').textContent=file.name;confirm.hidden=false;
     body.replaceChildren();
-    const name=input('import-name',book.ship.name),berth=window.vosBerth.input(book.ship.berth);berth.id='import-berth';
-    name.required=true;name.maxLength=100;name.placeholder='Nome do navio';
+    const name=input('import-name',form.name===engine.noName?'':form.name),berth=window.vosBerth.input(form.berth);berth.id='import-berth';
+    name.required=true;name.maxLength=100;name.placeholder='Nome do navio';name.setAttribute('list','ship-suggestions');
     const target=select('import-target',[]);
     const header=el('div','','imp-fields');
     header.append(field('Navio',name),field('Berço',berth),field('Destino',target));
     function targets(){
       const matches=fleet.ships.slice(0,fleet.count).filter(s=>s.name.trim()&&normalize(s.name)===normalize(name.value));
       target.replaceChildren();
-      for(const ship of matches)target.add(new Option('Completar '+ship.name+' · '+(ship.berth?'berço '+window.vosBerth.label(ship.berth):'sem berço'),ship.id));
+      const voyage=s=>normalize(s?.vos?.voyage||''),other=s=>voyage(s)&&voyage(book.ship)&&voyage(s)!==voyage(book.ship);
+      for(const ship of matches.filter(s=>!other(s)))target.add(new Option('Completar '+ship.name+' · '+(ship.berth?'berço '+window.vosBerth.label(ship.berth):'sem berço'),ship.id));
       target.add(new Option('Criar nova operação','new'));
     }
     targets();
-    if(targetId&&[...target.options].some(o=>o.value===targetId))target.value=targetId;
+    if([...target.options].some(o=>o.value===form.target))target.value=form.target;
     const choose=el('div','','imp-groups'),result=el('div','','imp-result'),controls={};
-    body.append(header,el('h3','Primeira escala de cada aba'),el('small','Confira a data do bloco que começa na linha 19, inclusive se os primeiros horários estiverem vazios. As datas sugeridas vêm dos horários salvos no Excel.'),choose,result);
+    let berthTyped=false;
+    body.append(header,el('h3','Primeira escala de cada aba'),el('small','É a data do bloco que começa na linha 19, mesmo que os primeiros horários estejam vazios.'),choose,result);
     for(const group of book.groups){
-      const g=group.gang,row=el('div','','imp-group');
-      const enabled=input('import-use-'+g,'','checkbox');enabled.checked=true;
+      const g=group.gang,row=el('div','','imp-group'),now=form.groups[g]||{};
+      const enabled=input('import-use-'+g,'','checkbox');enabled.checked=now.enabled!==false;
       const lab=el('label','','av-check');lab.append(enabled,el('strong',window.vosGangLabel(g)));
-      const date=input('import-date-'+g,group.date,'date');
-      const shift=select('import-shift-'+g,[['','Selecione'],[7,'07–13'],[13,'13–19'],[19,'19–01'],[1,'01–07']]);shift.value=group.shift||'';
+      const date=input('import-date-'+g,now.date||group.date,'date');
+      const shift=select('import-shift-'+g,[['','Selecione'],[7,'07–13'],[13,'13–19'],[19,'19–01'],[1,'01–07']]);shift.value=now.shift||group.shift||'';
       date.setAttribute('aria-label','Data da primeira escala do '+g+'° terno');shift.setAttribute('aria-label','Primeira escala do '+g+'° terno');
       const count=el('small',group.rows.length+(group.rows.length===1?' horário':' horários'));
       const align=el('div','','imp-align');align.hidden=true;
-      controls[g]={enabled,date,shift,align,excluded:new Set(),fileDate:group.date||'',fileShift:group.shift||'',touched:false};
+      controls[g]={enabled,date,shift,align,excluded:new Set(now.excluded||[]),fileShift:group.shift||''};
       row.append(lab,count,date,shift);choose.append(row);
-      if(book.groups.length>1){
-        const copy=el('button','Aplicar aos demais');copy.type='button';
-        copy.onclick=()=>{for(const c of Object.values(controls)){c.date.value=date.value;c.shift.value=shift.value;c.touched=true;}update();};
-        row.append(copy);
-      }
+      if(book.groups.length>1)
+        row.append(btn('Aplicar aos demais',()=>{for(const c of Object.values(controls)){c.date.value=date.value;c.shift.value=shift.value;}update();}));
       const details=el('details','','imp-lines');details.append(el('summary','Conferir e selecionar horários'));
       for(const item of group.rows){
-        const line=el('label'),box=input('import-row-'+g+'-'+item.n,'','checkbox');box.checked=true;
+        const line=el('label'),box=input('import-row-'+g+'-'+item.n,'','checkbox');box.checked=!controls[g].excluded.has(item.n);
         const label=el('span'),info=el('span'),numbers=Object.entries(item.values).map(([k,v])=>k+' '+v).join(' · ');
         info.append(label,el('small',numbers),el('small',item.text));
         line.append(box,info);details.append(line);
@@ -308,16 +505,7 @@
       }
       choose.append(align,details);
       enabled.onchange=()=>{date.disabled=shift.disabled=details.hidden=!enabled.checked;update();};
-      date.onchange=shift.onchange=()=>{controls[g].touched=true;update();};
-    }
-    // Planilha sem data: a linha 19 é o 1º período, então vale o 1º período do navio escolhido.
-    function suggestDates(){
-      const first=firstPeriod(source.data,target.value),slot=first==null?null:period(first);
-      for(const c of Object.values(controls)){
-        if(c.touched||c.fileDate)continue;
-        const fits=slot&&(!c.fileShift||c.fileShift===slot.shift);
-        c.date.value=fits?slot.date:'';c.shift.value=c.fileShift||(fits?slot.shift:'');
-      }
+      date.onchange=shift.onchange=update;
     }
     // A data escolhida não é a do 1º período do navio: os horários entrariam em outro período.
     function checkStart(c){
@@ -327,17 +515,14 @@
       if(c.align.hidden)return;
       const slot=period(first),name=engine.dateLabel(first)+' · '+c.shift.querySelector('option[value="'+slot.shift+'"]').textContent;
       c.align.append(el('span','No site, o 1º período deste navio é '+name+'. Com a data escolhida, os horários entram em outro período.'));
-      if(!c.fileShift||c.fileShift===slot.shift){
-        const use=el('button','Usar '+name);use.type='button';
-        use.onclick=()=>{c.date.value=slot.date;c.shift.value=slot.shift;c.touched=true;update();};
-        c.align.append(use);
-      }
+      if(!c.fileShift||c.fileShift===slot.shift)
+        c.align.append(btn('Usar '+name,()=>{c.date.value=slot.date;c.shift.value=slot.shift;update();}));
     }
-    let plan,continuation='',delay;
+    let next,delay;
     dialog.addEventListener('close',()=>clearTimeout(delay),{once:true});
     function update(){
-      clearTimeout(delay);result.replaceChildren();error.textContent='';confirm.disabled=true;plan=null;
-      const groups={};
+      clearTimeout(delay);result.replaceChildren();error.textContent='';confirm.disabled=true;next=null;
+      const joining=fleet.ships.find(s=>s.id===target.value),groups={};
       for(const group of book.groups){
         const g=group.gang,ctrl=controls[g];
         checkStart(ctrl);
@@ -348,148 +533,38 @@
           item.label.parentElement.querySelectorAll('.imp-note').forEach(n=>n.remove());
         }
       }
-      try{
-        plan=prepare(book,{id,name:name.value,berth:berth.value.trim().replace(/^(?:JBS\s*)?0*([1-4])$/i,'0$1'),target:target.value,groups},source);
-      }catch(e){error.textContent=e.message;return;}
-      const {summary,rows,count,filled,model,notes}=plan;
-      const kept=rows.length-count;
-      const title=el('div','','av-split');title.append(el('h3','Prévia da operação'),el('strong',[(count-filled||!filled)&&(count-filled)+' para importar',filled&&filled+' para completar',(kept||!filled)&&kept+' já salvos'].filter(Boolean).join(' · ')));
+      const start=Object.values(groups).filter(g=>g.enabled&&g.date&&g.shift).map(g=>engine.stamp({...g,hour:0}))[0]??form.start;
+      const draft={...form,name:name.value,berth:!berthTyped&&joining?.berth||window.vosBerth.code(berth.value),target:target.value,groups,start,guess:null};
+      let plan;
+      try{plan=prepare(book,draft,source);}catch(e){error.textContent=e.message;return;}
+      const {summary,rows,count,filled}=plan,kept=rows.length-count;
+      const title=el('div','','av-split');title.append(el('h3','O que vai entrar'),el('strong',[(count-filled||!filled)&&(count-filled)+' para importar',filled&&filled+' para completar',(kept||!filled)&&kept+' já salvos'].filter(Boolean).join(' · ')));
       result.append(title);
-      if(book.verification?.length){
-        const audit=el('details','','imp-audit');
-        const count=error=>book.verification.filter(i=>!!i.error===error).reduce((s,i)=>s+i.count,0);
-        audit.append(el('summary','Verificação do Excel · '+count(true)+' para corrigir · '+count(false)+' avisos'),
-          el('small','Arquivo completo na última gravação. A seleção abaixo não altera estes resultados.'));
-        for(const item of book.verification){
-          const line=el('div');
-          line.append(el('b',(item.error?'Corrigir':'Conferir')+' · '+item.title+(item.count>1?' ('+item.count+')':'')));
-          if(item.detail)line.append(el('small',item.detail));
-          audit.append(line);
-        }
-        result.append(audit);
-      }
-      // Hora já salva é mantida por inteiro: mostra o que o Excel tem de diferente nela.
-      const saved=new Map(model.records.map(r=>[engine.keyOf(r),r.row]));
-      const differs=row=>Object.entries(row.values).filter(([code,v])=>{
-        const own=saved.get(row.key),n=own?.values[code]??own?.minutes[code];
-        const there=/:/.test(v)?v.split(':').reduce((h,m)=>h*60+ +m,0):+v;
-        return (n??0)!==there;
-      }).map(([code,v])=>code+' '+v).join(' · ');
-      if(filled)result.append(el('small','Nas horas já lançadas, só os campos vazios serão completados. Desmarque em Conferir e selecionar horários as que não quiser.'));
-      if(kept||filled){
-        const n=rows.filter(r=>(r.skip||r.fill)&&differs(r)).length;
-        result.append(el('small','O que já está preenchido no site não muda.'+(n?' '+n+(n===1?' deles tem':' deles têm')+' valores diferentes no Excel. Veja em Conferir e selecionar horários.':'')));
-      }
+      if(kept||filled)result.append(el('small','O que já está preenchido no site não muda.'+(filled?' Nessas horas entram só os campos vazios.':'')));
       for(const row of rows){
-        const other=(row.skip||row.fill)&&differs(row),kept=other?' Mantém o do site; no Excel está '+other+'.':'';
+        const other=row.differs,keep=other?' Mantém o do site; no Excel está '+other+'.':'';
         const issues=row.issues.join(' · ');
-        const note=row.skip?'Já salvo no site. Será mantido.'+kept+(issues?' '+issues[0].toUpperCase()+issues.slice(1)+'.':''):issues;
+        const note=row.skip?'Já salvo no site. Será mantido.'+keep+(issues?' '+issues[0].toUpperCase()+issues.slice(1)+'.':''):issues;
         if(row.fill){
           const parts=[...Object.entries(row.fill.values).map(([k,v])=>k+' '+v),row.fill.driver&&'DRIVER '+row.fill.driver,row.fill.text&&'observações'].filter(Boolean);
-          row.label.parentElement.append(el('small','Completa '+parts.join(' · ')+'.'+kept,'imp-note imp-fill'));
-          const list=row.label.closest('details');
-          if(!list.dataset.shown){list.dataset.shown='1';list.open=true;}
+          row.label.parentElement.append(el('small','Completa '+parts.join(' · ')+'.'+keep,'imp-note imp-fill'));
         }
         if(note)row.label.parentElement.append(el('small',note,'imp-note'));
       }
       const grid=el('div','','imp-table');
       for(const text of ['Terno','Equipamento','Último no arquivo','Novos'])grid.append(el('small',text));
       for(const s of summary)grid.append(el('b',s.gang+'°'),el('span',eq(s.last.equipment)),el('span',when(s.last.time)),el('span',s.added));
-      result.append(grid);
-      const {hatch,gear,places}=model.overview;
-      const open=hatch.bays.filter(b=>b.open).map(b=>'bay '+b.bay+' ('+b.open+')');
-      const problems=rows.filter(r=>!r.skip&&r.issues.length);
-      const hatchUncertain=problems.some(r=>r.issues.some(s=>/tampas|observa/i.test(s)))||hatch.unknown||hatch.shortages.length;
-      const uncertain=hatchUncertain||problems.some(r=>r.issues.some(s=>/gearbox/i.test(s)))||gear[20].unmatched||gear[40].unmatched;
-      const balances=el('div','','imp-balances');
-      balances.append(el('strong','Saldo pelas frases reconhecidas'),el('span','Tampas abertas · '+(open.join(', ')||(hatchUncertain?'a conferir':'nenhuma registrada'))),
-        el('span','Gearboxes em terra · '+[20,40].map(size=>size+' pés ('+gear[size].balance+')').join(' · ')));
-      const positions=Object.entries(places).map(([name,p])=>eq(name)+' na bay '+p.bay);
-      if(positions.length)balances.append(el('span','Última posição conhecida · '+positions.join(', ')));
-      if(uncertain)balances.append(el('small','Saldo parcial. Confira as observações e os saldos iniciais em Conferência.','imp-note'));
-      result.append(balances);
-      if(problems.length||notes.length){
-        const review=el('details','','imp-warnings');review.append(el('summary','Conferir antes de continuar · '+(problems.length+notes.length)));
-        for(const row of problems)review.append(el('div',row.gang+'° terno · '+when(row.time)+' · '+row.issues.join(' · ')));
-        for(const note of notes)review.append(el('div',note));
-        result.append(review);
-      }
-      if(!count){
-        error.textContent='Todos os horários selecionados já estão salvos.';
-        // Nada novo para importar: ainda dá para guardar a planilha deste navio.
-        const ship=plan.ship&&window.vosAnalysis.fleet().find(s=>s.id===plan.ship.id);
-        if(ship&&/\.xlsm$/i.test(file.name)&&window.vosLink){
-          const keep=el('button','Guardar esta planilha para '+ship.name,'av-primary');keep.type='button';
-          keep.onclick=()=>{
-            const starts=Object.values(controls).filter(c=>c.enabled.checked).map(c=>({date:c.date.value,shift:+c.shift.value}));
-            const latest=plan.summary.reduce((a,b)=>a.last.time>b.last.time?a:b);
-            dialog.close();api.open(ship,{...period(latest.last.time),gang:latest.gang});
-            announce(ship.name,window.vosLink.offer(ship,file,handle,starts));
-          };
-          error.append(' ',keep);
-        }
-        return;
-      }
-      if(problems.some(row=>row.invalid)){
-        error.textContent='Há células inválidas. Corrija o arquivo ou desmarque os horários indicados.';return;
-      }
-      const choices=summary.filter(s=>s.added).map(s=>[s.gang,s.gang+'° terno · '+when(s.next)+' · '+eq(s.equipment)]);
-      const resume=select('import-resume',[...choices,['analysis','Abrir Conferência']]);
-      if(Array.from(resume.options).some(o=>o.value===continuation))resume.value=continuation;
-      resume.onchange=()=>{continuation=resume.value;};
-      result.append(field('Continuar em',resume));
-      confirm.disabled=false;
+      if(summary.length)result.append(grid);
+      next=draft;confirm.disabled=false;
     }
-    name.oninput=()=>{targets();suggestDates();confirm.disabled=true;clearTimeout(delay);delay=setTimeout(update,180);};
-    berth.oninput=update;target.onchange=()=>{suggestDates();update();};suggestDates();
+    name.oninput=()=>{targets();confirm.disabled=true;clearTimeout(delay);delay=setTimeout(update,180);};
+    berth.addEventListener('input',()=>{berthTyped=true;});berth.oninput=target.onchange=update;
     dialog.querySelector('form').onsubmit=event=>{
-      event.preventDefault();if(!plan||confirm.disabled)return;
-      confirm.disabled=true;
-      const resume=$('import-resume').value;
-      try{commit(plan);}catch(e){error.textContent=e.message;return;}
-      const latest=plan.summary.reduce((a,b)=>a.last.time>b.last.time?a:b);
-      const chosen=plan.summary.find(g=>g.gang===+resume)||latest;
-      const start=period(resume==='analysis'?latest.last.time:chosen.next);
-      dialog.close();
-      api.open(plan.ship,{...start,gang:chosen.gang});
-      if(resume==='analysis')$('nav-analysis').click();
-      let guarding;
-      if(/\.xlsm$/i.test(file.name)&&window.vosLink){
-        const starts=Object.values(controls).filter(c=>c.enabled.checked).map(c=>({date:c.date.value,shift:+c.shift.value}));
-        guarding=window.vosLink.offer(plan.ship,file,handle,starts);
-      }
-      announce(plan.ship.name+' · '+[plan.count-plan.filled&&(plan.count-plan.filled)+(plan.count-plan.filled===1?' horário importado':' horários importados'),plan.filled&&plan.filled+(plan.filled===1?' horário completado':' horários completados')].filter(Boolean).join(' · '),guarding);
+      event.preventDefault();if(!next||confirm.disabled)return;
+      const form=next;cancelled=null;dialog.close();
+      settle({...job,form,slot:null});
     };
-    update();
-  }
-  picker.onchange=()=>openFile(picker.files[0]);
-  async function openFile(file,handle,targetId){
-    if(!file)return;
-    const loading=++token;
-    confirm.disabled=true;error.textContent='';
-    $('import-source').textContent=file.name+' · Leitura local, sem executar macros.';
-    body.textContent='Lendo os ternos e horários…';dialog.showModal();
-    try{
-      const book=await window.vosWorkbook.read(file);
-      if(token===loading&&dialog.open)showPreview(book,file,handle,targetId);
-    }catch(e){
-      if(token!==loading||!dialog.open)return;
-      body.textContent=e.name==='Error'?e.message:'Não foi possível ler esta planilha. Confira se o arquivo está salvo e sem senha.';
-      const retry=el('button','Escolher outro arquivo');retry.type='button';
-      retry.onclick=()=>{dialog.close();launch.click();};
-      body.append(retry);
-      // Arquivo do N4 escolhido aqui por engano: levar direto para a importação certa.
-      if(await window.vosWorkbook.kind(file)==='sheet'&&token===loading&&dialog.open){
-        try{
-          await window.vosAutomatic.readFiles([file]);
-          if(token!==loading||!dialog.open)return;
-          body.textContent='Este arquivo é um MoveEvent do N4, não uma planilha VOS.';
-          const go=el('button','Abrir em Importar N4');go.type='button';go.className='av-primary';
-          go.onclick=()=>{dialog.close();window.vosAutomatic.inline(targetId||window.vosAssistant.ship()?.id,[file]);};
-          body.append(go,retry);
-        }catch{}
-      }
-    }
+    update();dialog.showModal();
   }
   window.vosImport={openFile,pick};
 })();

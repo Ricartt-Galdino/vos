@@ -12,7 +12,7 @@
 .xl-body{display:flex;flex-direction:column;gap:12px;overflow:auto;padding:20px 22px}
 .xl-body>*,.xl-work small{overflow-wrap:anywhere;flex-shrink:0}
 .xl-work .xl-body p{margin:0;color:var(--text-2);font:400 14px/1.45 var(--f-ui);letter-spacing:normal}
-.xl-body button,.xl-head button,.xl-actions button,.xl-fields :is(select,input){font:600 13px var(--f-ui);cursor:pointer;background:var(--surface);color:var(--text);border-radius:7px;border:1px solid var(--line-2);padding:9px 12px;min-width:0}
+.xl-body button,.xl-head button,.xl-actions button{font:600 13px var(--f-ui);cursor:pointer;background:var(--surface);color:var(--text);border-radius:7px;border:1px solid var(--line-2);padding:9px 12px;min-width:0}
 .xl-work button:hover{border-color:var(--blue);background:var(--surface-2)}
 .xl-work button:disabled,.deck-bar button:disabled{opacity:.6;cursor:wait}
 .xl-head button{font-size:20px;line-height:1;padding:6px 10px}
@@ -20,13 +20,11 @@
 .xl-actions{justify-content:flex-end;border-top:1px solid var(--line);background:var(--surface-2)}
 .xl-actions:empty,.xl-msg:empty{display:none}
 .xl-msg{background:var(--amber-soft);color:var(--amber-text);margin:0 22px 12px;border-radius:6px;padding:10px}
-.xl-choices,.xl-fields,.xl-difference{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.xl-choices,.xl-difference{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .xl-choices button{text-align:left;padding:15px}
 .xl-choices strong{font-size:15px}
 .xl-choices small{line-height:1.5;font-weight:400}
-.xl-choices button:last-child:nth-child(3){grid-column:1/-1;border:none;font-weight:500;padding:6px 0}
 .xl-file{padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
-.xl-fields label{display:grid;font-size:12px;font-weight:600;gap:6px}
 .xl-difference>strong,.xl-difference>small{grid-column:1/-1}
 .xl-difference>small{margin-top:-9px}
 .xl-difference label{background:var(--surface-2);border:1px solid var(--line);border-radius:7px;font-size:13px;padding:9px;display:flex;align-items:flex-start;gap:6px;cursor:pointer}
@@ -38,11 +36,9 @@
 .n4-drop-hint{position:fixed;z-index:9999;inset:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--surface) 93%,transparent);pointer-events:none;border:2px dashed var(--blue);color:var(--blue-text);font-size:18px;font-weight:600;border-radius:14px}
 .n4-drop-hint[hidden]{display:none}
 @media(max-width:550px){
- .xl-choices,.xl-fields,.xl-difference{grid-template-columns:minmax(0,1fr)}
+ .xl-choices,.xl-difference{grid-template-columns:minmax(0,1fr)}
  .xl-head,.xl-actions,.xl-body{padding:14px}
  .deck-bar .deck-time{margin-left:0}
  .xl-actions button{flex:auto}
 }
 
-.xl-fit{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px 14px;border:1px solid var(--amber-line);border-radius:8px;background:var(--amber-soft);color:var(--amber-text);font-size:13px;line-height:1.45}
-.xl-fit[hidden]{display:none}

@@ -305,7 +305,7 @@
     const close=button('×',()=>toast.remove(),'safety-toast-close');close.setAttribute('aria-label','Fechar aviso');
     toast.append(text,row,close);
     toastHost.append(toast);
-    if(!sticky)setTimeout(()=>toast.remove(),level==='error'?14000:5000);
+    if(!sticky)setTimeout(()=>toast.remove(),level==='error'||actions.length?14000:5000);
   }
 
   // Indicador de gravação no topo
@@ -371,8 +371,8 @@
     const message=el('p','','safety-message');message.setAttribute('role','status');
     row.append(button('Baixar backup agora',()=>{backupNow();message.textContent='Backup baixado. Guarde o arquivo em uma pasta segura.';render();},'primary'),
       button('Restaurar de arquivo…',()=>{input.value='';input.click();}),input);
-    input.onchange=async()=>{
-      const file=input.files[0];if(!file)return;
+    const take=async file=>{
+      if(!file)return;
       try{
         if(file.size>20e6)throw Error('Arquivo grande demais para um backup do VOS.');
         let backupData;
@@ -381,6 +381,8 @@
         confirmRestore(message,backupData.data,'Restaurar o arquivo '+file.name+'?','Antes de restaurar arquivo');
       }catch(error){message.textContent=error.message;message.classList.add('safety-bad');}
     };
+    input.onchange=()=>take(input.files[0]);
+    if(incoming){const file=incoming;incoming=null;take(file);}
     backup.append(row,message);
     body.append(backup);
 
@@ -465,6 +467,9 @@
     box.append(row);
     where.replaceChildren(box);where.classList.remove('safety-bad');
   }
+  // Backup solto ou escolhido em qualquer tela: já chega na confirmação.
+  let incoming=null;
+  function restoreFile(file){incoming=file;open('storage');}
   function open(focus){
     if(!dialog)build();
     if(!dialog.open)dialog.showModal();
@@ -506,5 +511,5 @@
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else setTimeout(mount,0);
 
-  window.vosSafety={checkpoint,record,showToast,open,report,collect,listSnapshots,backupNow,damagedKeys};
+  window.vosSafety={restoreFile,checkpoint,record,showToast,open,report,collect,listSnapshots,backupNow,damagedKeys};
 })();

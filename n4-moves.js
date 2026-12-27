@@ -41,7 +41,8 @@
   }
   const craneCode=v=>tidy(v).replace(/[\s-]/g,'').replace(/^(STS|MHC)(\d)$/,'$10$2');
   function suggestion(code){
-    const id=code.replace(/^S0*([12])$/,'STS0$1');
+    // No N4, S é STS e M é MHC: S001 = STS01, M003 = MHC03.
+    const id=code.replace(/^S0*(\d)$/,'STS0$1').replace(/^M0*(\d)$/,'MHC0$1');
     return id&&E.equipmentOptions.includes(id)?id:'';
   }
   function prepare(ship,records,map,epoch,visit,aliases=new Map(),assignments){
@@ -187,7 +188,7 @@
             const select=el('select');
             for(const id of E.equipmentOptions)select.add(new Option(id?id.replace(/(\d+)$/,' $1'):'Ignorar',id));
             select.value=suggestion(code);
-            links.set(code,select);cranes.append(label(code+' · '+count+(count===1?' linha':' linhas'),select));
+            links.set(code,select);cranes.append(label((suggestion(code).replace(/(\d+)$/,' $1')||code)+' · '+count+(count===1?' linha':' linhas'),select));
           }
         }
         function columns(){

@@ -207,7 +207,9 @@
     const fields={name:'Vessel Name',line:'Line Operator',voyage:'Voyage',service:'Service',berth:'Pier',side:'Berthing Side',loa:'LOA'};
     const gaps=Object.entries(fields).filter(([k])=>!(ship[k]||vos[k])).map(([,v])=>v);
     if(gaps.length)vessel.push('Dados do navio em branco · '+gaps.join(', '));
-    const times=['Pilot (pier)','Berthed','First Move','Last Move','Pilot (bar)','Unberthed'].filter((_,i)=>!vos['C'+(12+i)]);
+    // Com o navio ainda operando, saída em branco e previsto maior que o feito são o normal.
+    const over=Boolean(vos.C15||vos.C17||ship.review);
+    const times=['Pilot (pier)','Berthed','First Move','Last Move','Pilot (bar)','Unberthed'].filter((_,i)=>!vos['C'+(12+i)]&&(over||i<3));
     if(times.length)vessel.push('Horários do navio em branco · '+times.join(', '));
     const order=[vos.C13,vos.C14,vos.C15,vos.C17].filter(Boolean);
     if(records.length&&order.some((t,i)=>i&&order[i-1]>t))
@@ -218,7 +220,7 @@
     const volume=window.vosMph.gross(entries).volume;
     for(const k of ['LOAD','DISCH','HCM']){
       const expected=ship.predicted?.[k];
-      if(expected!=null&&expected!==volume[k])vessel.push(k+' · '+volume[k]+' registrados · '+expected+' previstos');
+      if(expected!=null&&(over?expected!==volume[k]:volume[k]>expected))vessel.push(k+' · '+volume[k]+' registrados · '+expected+' previstos');
     }
     for(const p of records){
       if(requested(p,true,ship)){
@@ -234,9 +236,16 @@
         own.push([p,'outside-vos','error','Hora fora dos 16 períodos do Excel. Ela não vai para a planilha.']);
     }
     for(const [k,v] of Object.entries(vos.requests||{}))if(v&&!groups.has(k))groups.set(k,new Set());
+    // Terno que saiu, ou que acabou enquanto o navio seguiu com outro, não deve mais horas.
+    const done=(gang,time,end)=>{
+      const mine=records.filter(p=>p.gang===gang),before=mine.filter(p=>p.time<time),next=mine.find(p=>p.time>time);
+      if(!before.length)return false;
+      if(next?.mph.change==='ENTROU'||before.at(-1).mph.change==='SAIU'&&!(next?.time<end))return true;
+      return !next&&records.some(p=>p.gang!==gang&&p.time>time);
+    };
     for(const [k,hours] of groups){
       const [g,date,shift]=k.split('/'),slot={gang:+g,date,shift:+shift,hour:0};
-      const missing=Array.from({length:6},(_,i)=>i).filter(i=>!hours.has(i));
+      const missing=Array.from({length:6},(_,i)=>i).filter(i=>!hours.has(i)&&!(hours.size&&done(+g,start(slot)+i*hour,start(slot)+6*hour)));
       if(missing.length)own.push([{...slot,hour:missing[0],time:start(slot)+missing[0]*hour},'blank','warn',
         'Período REQUESTED com hora em branco · '+missing.map(i=>A.label(start(slot)+i*hour)).join(', ')]);
     }
@@ -248,9 +257,8 @@
       const {first,last}=H.times(list[0],{first:list[0].mph.first,last:list.at(-1).mph.last});
       if(!first)own.push([a,'cntr','warn','Falta o FIRST CNTR do '+gang+'º terno.']);
       else if(first<a.time||first>=a.time+hour)own.push([a,'cntr','error','FIRST CNTR do '+gang+'º terno está às '+at(first)+', mas o primeiro contêiner foi lançado em '+A.label(a.time)+'.']);
-      // LAST CNTR só é cobrado com o navio encerrado (Last Move informado).
-      if(vos.C15&&!last)own.push([b,'cntr','warn','Falta o LAST CNTR do '+gang+'º terno.']);
-      else if(last&&(last<=b.time||last>b.time+hour))own.push([b,'cntr','error','LAST CNTR do '+gang+'º terno está às '+at(last)+', mas o último contêiner foi lançado em '+A.label(b.time)+'.']);
+      // LAST CNTR é opcional até o último embarque de cada equipamento.
+      if(last&&(last<=b.time||last>b.time+hour))own.push([b,'cntr','error','LAST CNTR do '+gang+'º terno está às '+at(last)+', mas o último contêiner foi lançado em '+A.label(b.time)+'.']);
     }
     return {own,vessel};
   }

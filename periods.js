@@ -69,7 +69,7 @@
   back.type='button';
   back.onclick=()=>{
     if(live.classList.contains('period-closed'))live.querySelector('.period-fold').click();
-    live.scrollIntoView?.({block:'center'});
+    live.scrollIntoView?.({block:'center',behavior:calm?.matches?'instant':'smooth'});
     document.querySelector('#phrase-hours [aria-pressed=true]')?.focus({preventScroll:true});
   };
   const footer=el('button','','period-plus'),collapsed=new Map(),remember=new Map();
@@ -84,7 +84,9 @@
   tools.append(sumText,key,toggleAll);
   footer.type='button';
   let signature='',last='',editing='',lastStates=null;
-  function open(t,index,field){
+  function open(t,index,field,fromPointer=false){
+    // Ao editar outra grade já aberta, mantenha a anterior visível.
+    if(last&&!isClosed(last,true)&&!isClosed(editing+'@'+t,false))collapsed.set(last,false);
     const p=period(t);
     R.switchHour(p.date,p.shift,index??remember.get(editing+'@'+t)??0);
     if(!field)return;
@@ -92,28 +94,43 @@
     const control=field==='REQ'?live.querySelector('.req-select'):live.querySelector('.sheet-value[data-row="'+hour+'"][data-field="'+field+'"] :is(select,input)');
     if(control){control.focus({preventScroll:true});control.select?.();}
     else if(field==='CHANGE')window.vosStatement.change();
-    else window.vosPeriodSheet.select(hour,field);
+    else window.vosPeriodSheet.select(hour,field,fromPointer);
   }
   function preview(t,slot,states,req,{lines,summary}){
     const frame=el('div','','period-preview'),grid=el('div','','period-matrix');
     const fields=Array.from(live.querySelectorAll('.sheet-label'),n=>n.dataset.field);
     const number=k=>['LOAD','DISCH','HCM','GBM','HLL'].includes(k);
     const fmt=(k,v)=>v==null?'':number(k)?v:E.format(v);
-    for(const k of fields)grid.append(el('b',k));
+    for(const k of fields){
+      const heading=el('b',k);
+      heading.dataset.field=k;
+      heading.title=E.descriptions[k]||k;
+      grid.append(heading);
+    }
     states.forEach((r,hour)=>{
-      const {adjust,qty,gut}=lines[hour],row=el('button','','period-hour');
+      const {adjust,qty,gut,deficit}=lines[hour],row=el('button','','period-hour');
       row.type='button';row.style.gridRow=String(hour+2);
       const hh=pad(slot.shift+hour)+'×'+pad(slot.shift+hour+1);
       row.setAttribute('aria-label','Editar '+hh+' · '+label(slot));
-      const text={HORA:hh,REQ:'',CRANE:E.shownEquipment(window.vosAnalysis.keyOf({...slot,hour}),r).replace(/(\d+)$/,' $1')||'—',DRIVER:window.gangHours.driverAt({...slot,hour})||'—',
+      const slotKey=window.vosAnalysis.keyOf({...slot,hour});
+      if(r.hasData)row.dataset.state=r.state;
+      const text={HORA:hh,REQ:'',CRANE:E.shownEquipment(slotKey,r).replace(/(\d+)$/,' $1')||'—',DRIVER:window.gangHours.driverAt({...slot,hour})||'—',
         CHANGE:adjust.change||'',GUT:gut?E.format(gut):'',TOTAL:r.hasData?E.format(qty):''};
       for(const k of fields){
         const missing=r.invalid.includes(k)||r.missingTimes.includes(k);
         const cell=el('span',text[k]??(missing?'!':fmt(k,r.values[k]??r.minutes[k])));
-        cell.dataset.col=k;cell.title=hh+' · '+(E.descriptions[k]||k)+' · '+cell.textContent;
+        if(missing||r.missingPhrases?.includes(k))cell.classList.add('is-issue');
+        else if(deficit&&['LOAD','DISCH','GBM','HCM'].includes(k)&&r.values[k]!=null)cell.classList.add('below-target');
+        if((r.values[k]??r.minutes[k])!=null&&E.originOf(slotKey,k)==='manual')cell.dataset.origin='manual';
+        if(k==='CHANGE'&&adjust.change){
+          const at=window.vosPeriodSheet.changeTime(slot.shift+hour,adjust.changeMinute);
+          cell.classList.add('change-set','change-'+adjust.change.toLowerCase());
+          cell.replaceChildren(el('b',adjust.change),el('small',at));
+        }
+        cell.dataset.col=k;cell.title=hh+' · '+(E.descriptions[k]||k)+' · '+(cell.children.length?[...cell.children].map(n=>n.textContent).join(' · '):cell.textContent);
         row.append(cell);
       }
-      row.onclick=e=>open(t,hour,e.target.dataset.col||'HORA');
+      row.onclick=e=>open(t,hour,e.target.dataset.col||'HORA',e.detail>0);
       grid.append(row);
     });
     const request=el('button',req?'REQUESTED':'NOT REQUESTED','period-req');
@@ -270,12 +287,13 @@
     }
     fold.onclick=()=>morph(()=>{collapsed.set(id,!isClosed(id,active));sync();});
     sync();bar.sync=sync;bar.append(fold,line);
-    if(active&&!back.hidden){
+    if(!back.hidden){
       const jump=el('button','Observações ↓','period-jump');
-      jump.type='button';
+      jump.type='button';jump.setAttribute('aria-label','Observações do '+name);
       jump.onclick=()=>{
+        if(!active)open(t);
         const editor=document.getElementById('phrase-result');
-        editor.focus({preventScroll:true});editor.scrollIntoView?.({block:'center'});
+        editor.focus({preventScroll:true});editor.scrollIntoView?.({block:'center',behavior:calm?.matches?'instant':'smooth'});
       };
       bar.append(jump);
     }
@@ -317,7 +335,8 @@
       list.className='period-stack';
       list.append(tools,before,live,after,footer,notice);
       document.querySelector('.sheet-remarks strong').after(back);
-      live.append(title);if(copy)live.append(copy);live.append(scroll);
+      if(copy)toggleAll.before(copy);
+      live.append(title,scroll);
       strip.after(window.gangHours.bar);
       pinTop(strip);
     }
@@ -340,7 +359,10 @@
     if(sig===signature)return;
     signature=sig;
     const all={load:0,disch:0,delay:0};
-    const offsets=new Map([...list.querySelectorAll('.period-preview')].map(e=>[e.dataset.time,e.scrollLeft]));
+    // O editor é reutilizado: a posição horizontal pertence ao período, não ao elemento.
+    const scroller=live.querySelector('.sheet-scroll');
+    const offsets=new Map([...list.querySelectorAll('.period-preview,.sheet-scroll')].map(e=>[e.dataset.time,e.scrollLeft]));
+    scroller.dataset.time=String(now);
     asking?.remove();
     before.replaceChildren();after.replaceChildren();notice.textContent='';
     const pool=drawn;drawn=new Map();
@@ -353,7 +375,7 @@
       if(t===now){title.replaceChildren(header(live,t,true,stats,name));return;}
       // Período sem mudança reaproveita o que já está desenhado.
       const data=window.vosPeriodSheet.sheetData(stats.mph,slot,req);
-      const mark=JSON.stringify([key,name,req,stats,data,stats.mph.map((_,hour)=>window.gangHours.driverAt({...slot,hour})||'')]);
+      const mark=JSON.stringify([key,name,back.hidden,req,stats,data,stats.mph.map((_,hour)=>window.gangHours.driverAt({...slot,hour})||'')]);
       let section=pool.get(t)?.mark===mark?pool.get(t).section:null;
       if(section)section.firstChild.sync();
       else{
@@ -365,6 +387,7 @@
       const frame=section.lastChild;frame.dataset.time=t;
       frame.scrollLeft=offsets.get(String(t))||0;
     });
+    scroller.scrollLeft=offsets.get(String(now))||0;
     total.textContent='Total do '+ctx.gang+'º terno · '+amount(all);
     sumText.textContent=times.length+(times.length===1?' período':' períodos')+' · '+amount(all);
     toggleAll.hidden=times.length<2;
@@ -392,7 +415,7 @@
   // que fecha se recolhe (clip-path) no mesmo ritmo. Nada salta e nada é digitável
   // com atraso: os campos já estão prontos desde o primeiro quadro.
   const calm=window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const EASE='cubic-bezier(.3,.75,.25,1)',TIME=280;
+  const EASE='cubic-bezier(.22,.68,.28,1)',TIME=220;
   const fluid=()=>deferPaint&&!calm?.matches&&typeof live.animate==='function';
   const shown=n=>n.offsetHeight>0;
   const timeOf=sec=>sec===live?last.split('@')[1]:sec.querySelector('.period-preview')?.dataset.time;
@@ -436,15 +459,19 @@
   function settleScroll(was,row){
     const top=viewTop(),old=was.spots.get(was.live),box=live.getBoundingClientRect();
     let delta=0;
-    if(old&&old.top+old.body<top){
+    if(was.stay)return;
+    if(row!=null){
+      // A linha clicada já estava visível. Não centralize a grade inteira.
+      const current=live.querySelector('#phrase-hours [aria-pressed=true]');
+      if(current)delta=current.getBoundingClientRect().top-row;
+    }else if(old&&old.top+old.body<top){
       // A grade estava acima da vista (ex.: digitando nas observações): o que está à vista não se mexe.
       for(const [k,n] of movers()){
         const w=was.spots.get(k);
         if(w&&w.top>=top){delta=n.getBoundingClientRect().top-w.top;break;}
       }
     }else{
-      if(row!=null){const now=document.querySelector('#phrase-hours [aria-pressed=true]');if(now)delta=now.getBoundingClientRect().top-row;}
-      const a=box.top-delta,b=box.bottom-delta,end=innerHeight-10;
+      const a=box.top,b=box.bottom,end=innerHeight-10;
       if(b>end)delta+=Math.min(b-end,a-top);else if(a<top)delta-=top-a;
     }
     if(Math.abs(delta)>=1)window.scrollBy({top:delta,behavior:'instant'});
@@ -519,6 +546,7 @@
   document.addEventListener('pointerdown',e=>{
     const hour=e.target.closest?.('.period-hour');
     press(hour?hour.getBoundingClientRect().top:null);
+    if(pressed)pressed.stay=!!e.target.closest?.('.period-past:not(.period-closed) .period-line,.period-req');
   },true);
   document.addEventListener('keydown',e=>{if(e.altKey)press(null);},true);
   function settle(states){

@@ -302,7 +302,7 @@ body:not(#_) .av-location b{font-family:var(--f-ui);letter-spacing:0}
 body:not(#_) .av-copy>div:not([class]){color:var(--tinta);font-size:14px;line-height:1.45}
 body:not(#_) #analysis-view button.av-open{background:var(--papel);border:1px solid var(--linha-2);color:var(--ponte-texto);border-radius:var(--r-2);font-weight:600}
 body:not(#_) #analysis-view button.av-open:hover{background:var(--surface);border-color:var(--ponte)}
-body:not(#_) .av-item .av-actions button.av-fix{background:var(--ponte);border-color:var(--ponte);border-radius:var(--r-2)}
+body:not(#_) .av-item .av-actions button.av-fix{color:#fff;background:var(--ponte);border-color:var(--ponte);border-radius:var(--r-2)}
 body:not(#_) .av-item .av-actions button.av-fix:hover{background:var(--ponte-2)}
 body:not(#_) #analysis-view button.av-hour{background:var(--papel-2);border:1px solid var(--linha);color:var(--ponte-texto);font-family:var(--f-din);font-weight:600;letter-spacing:0;border-radius:var(--r-1)}
 body:not(#_) #analysis-view button.av-hour:hover{background:var(--ponte-fundo);border-color:var(--line-2)}
@@ -423,8 +423,15 @@ body:not(#_) .phrase-panel .vos-sheet .sheet-value[data-field=GUT]{background:va
 body:not(#_) .vos-sheet .in-range{background:color-mix(in srgb,var(--ponte) 16%,var(--surface)) !important;box-shadow:inset 0 0 0 1px var(--ponte)}
 body:not(#_) .sheet-range-info{font-family:var(--f-ui);color:var(--tinta);background:color-mix(in srgb,var(--ponte) 10%,var(--surface));border-radius:var(--r-1)}
 body:not(#_) .phrase-complete{font-family:var(--f-ui);background:var(--ponte-fundo);border-color:color-mix(in srgb,var(--ponte) 25%,var(--line));border-radius:var(--r-2)}
-/* Aplicar LAST CNTR: link sublinhado, fonte pequena (mesmo estilo de "Abrir hora atual") */
-body:not(#_) .gang-hours .gang-last{height:auto;padding:0;border:0;background:none;color:var(--ponte-texto);font:600 12px/1.4 var(--f-ui);text-decoration:underline;text-underline-offset:2px;border-radius:0;cursor:pointer;white-space:nowrap}
-body:not(#_) .gang-hours .gang-last:hover{background:none;color:var(--ponte)}
+/* Último movimento sugerido pelo N4 */
+body:not(#_) .gang-hours .gang-last{
+  display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 9px 0 5px;
+  border:1px solid color-mix(in srgb,var(--accent) 32%,var(--line));border-radius:6px;
+  background:color-mix(in srgb,var(--accent) 7%,var(--surface));color:var(--text);
+  font:600 12px/1 var(--f-ui);font-variant-numeric:tabular-nums;white-space:nowrap
+}
+body:not(#_) .gang-hours .gang-last span{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:color-mix(in srgb,var(--accent) 65%,var(--text));padding:4px 5px;border-radius:4px;font:700 10px/1 var(--f-ui)}
+body:not(#_) .gang-hours .gang-last:hover:not(:disabled){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--surface))}
+body:not(#_) .gang-hours .gang-last:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 body:not(#_) .gang-hours .gang-last[hidden]{display:none}
 body:not(#_) .vos-sheet .sheet-value:is([data-field=CRANE],[data-field=DRIVER]) input:focus{box-shadow:inset 0 0 0 2px var(--ponte)}

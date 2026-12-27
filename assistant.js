@@ -177,13 +177,9 @@
     else notify('Ative '+code+' em Configurar paralisações para usar este atalho.');
     return Boolean(control);
   }
-  function stock(overview,size){
-    const form=$('operation-form');
-    for(const field of ['action','size']){
-      const option=form.querySelector('input[name="gbm-'+field+'"][value="'+(field==='action'?'Embarcou':size)+'"]');
-      option.checked=true;
-    }
-    $('gbm-quantity').value=overview.gear[size].balance;
+  function stock(overview){
+    $('operation-form').querySelector('input[name="gbm-action"][value="Embarcou"]').checked=true;
+    $('gbm-quantity').value=overview.gear.balance;
     $('gbm-quantity').dispatchEvent(new Event('input',{bubbles:true}));
   }
   function guide(code){
@@ -231,11 +227,10 @@
       if(b)box.append(el('small','Bay '+pos+' · '+b.LOAD+' cargas previstas no navio'));
     }
     if(code==='GBM'){
-      for(const size of [20,40]){
-        const g=o.gear[size];
-        if(!g.balance)continue;
-        const origins=new Set(model.records.flatMap(r=>r.boxes.filter(b=>b.down&&+b.size===size&&b.bay).map(b=>b.bay)));
-        box.append(btn('Embarcar '+g.balance+' de '+size+' pés',()=>stock(o,size)),el('small','Descidas registradas nas bays '+([...origins].join(', ')||'não informadas')));
+      if(o.gear.balance){
+        const g=o.gear;
+        const origins=new Set(model.records.flatMap(r=>r.boxes.filter(b=>b.down&&b.bay).map(b=>b.bay)));
+        box.append(btn('Embarcar '+g.balance+(g.balance===1?' gearbox':' gearboxes'),()=>stock(o)),el('small','Descidas registradas nas bays '+([...origins].join(', ')||'não informadas')));
       }
       if(o.missingBoxes)box.append(el('small',o.missingBoxes+' box(es) faltantes informados no histórico. Confira a condição atual.'));
     }
@@ -247,8 +242,8 @@
         const qty=o.hatch.bays.find(b=>+b.bay===+operational($('hct-bay').value))?.open||0;
         if(+$('hct-quantity').value>qty)msg='Saldo registrado nesta bay: '+qty+'. Confira o saldo inicial e os outros ternos.';
       }
-      if(code==='GBM'&&value('gbm-action')==='Embarcou'&&value('gbm-size')){
-        const qty=o.gear[value('gbm-size')].balance;
+      if(code==='GBM'&&value('gbm-action')==='Embarcou'){
+        const qty=o.gear.balance;
         if(+$('gbm-quantity').value>qty)msg='Apenas '+qty+' em terra nos registros. Confira antes de embarcar.';
       }
       if(code==='CMO'){
@@ -379,8 +374,8 @@
       });
       close.dataset.closeBay=b.bay;context.append(close);
     }
-    for(const n of [20,40])if(o.gear[n].balance)context.append(btn('Em terra · '+o.gear[n].balance+' × '+n+' pés',()=>{
-      if(openCode('GBM')&&$('gbm-quantity'))stock(o,n);
+    if(o.gear.balance)context.append(btn('Em terra · '+o.gear.balance+(o.gear.balance===1?' gearbox':' gearboxes'),()=>{
+      if(openCode('GBM')&&$('gbm-quantity'))stock(o);
     }));
     const events=window.vosMoves?.summary(r,m.records);
     if(events)context.append(events);
@@ -395,7 +390,7 @@
     next.textContent='Pendências · '+items.length;
     next.hidden=!items.length;
     next.title='Ver pendências do '+r.gang+'º terno nesta escala · Alt+P abre a próxima';
-    const panel=document.querySelector('.sheet-scroll')||document.querySelector('.excel-blocks');if(panel&&!balance.isConnected)panel.after(balance);
+    const panel=document.querySelector('.period-stack')||document.querySelector('.sheet-scroll')||document.querySelector('.excel-blocks');if(panel&&panel.nextElementSibling!==balance)panel.after(balance);
     const total=r.row.totalMinutes,unique=new Set(),intervals=r.extra.intervals||[];
     let duration=0;
     for(const i of intervals)for(let t=i.start;t<i.end;t++){unique.add(t);duration++;}

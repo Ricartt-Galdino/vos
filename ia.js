@@ -12,7 +12,7 @@
   const CHAVE='ia-senha-do-vos';
   // O que a IA recebe. Operador é perguntado aqui mesmo, sem IA. Guindaste e N4 têm correção própria.
   const regras=new Set(['missing-time','missing-phrase','invalid','duration','zero','quantity','sum','code','unfinished','duplicate',
-    'hatch-info','route','same-bay','heavy','heavy-total','gear','gear-size','gear-bay','gear-missing','gear-stock','gear-end','dds','unlash','yard','yard-load','detail',
+    'hatch-info','route','same-bay','heavy','heavy-total','gear','gear-bay','gear-missing','gear-stock','gear-end','dds','unlash','yard','yard-load','detail',
     'missing-move','continuity','shortage','open-end','interval','repeat-hsc','missing-hsc','hsc-position','hsc-no-move','drop','gap','work-empty','stopped','idle-crane',
     'casaria','weather','shared-line','bay-share','repeat','n4-hold','before-first']);
   const campos=new Set(E.sheetColumns.filter(f=>!['LOAD','DISCH','GUT','_'].includes(f)));
@@ -177,10 +177,7 @@
     return s.issues.filter(i=>!vistas.has(i));
   }
   function perguntasDoVos(issues){
-    const tamanho=issues.filter(i=>i.rule==='gear-size'),lista=[];
-    if(tamanho.length)lista.push({issues:tamanho,texto:'As gearboxes sem tamanho são de 20 ou 40 pés?',opcoes:['20 pés','40 pés']});
-    for(const i of issues)if(i.rule!=='gear-size')lista.push({issues:[i],texto:i.message+' O que devo lançar?',opcoes:[]});
-    return lista;
+    return issues.map(i=>({issues:[i],texto:i.message+' O que devo lançar?',opcoes:[]}));
   }
   async function consultar(){
     const s=sessao,senha=guardada();

@@ -59,7 +59,7 @@
   const guides={
     'missing-time':i=>[i.code+' sem tempo preenchido','Informe o tempo correspondente à paralisação.'],
     'missing-phrase':i=>[i.code+' sem frase'],'invalid':i=>[i.code+' com valor inválido','Corrija o valor lançado na hora.'],
-    'duration':i=>[i.code+' acima de 60 minutos'],'zero':i=>[i.code+' com tempo zerado'],'manual':i=>[i.code+' ajustado manualmente'],
+    'duration':i=>[i.code+' acima de 60 minutos'],'zero':i=>[i.code+' com tempo zerado'],'manual':i=>[i.code+' muito acima do normal'],
     'quantity':i=>['Quantidade divergente em '+i.field],'interval':i=>['Intervalos de '+i.code+' não fecham'],'detail':i=>[i.code+' sem detalhe do motivo'],
     'unfinished':i=>['Frase incompleta em '+i.code],'duplicate':i=>['Frase repetida em '+i.code],
     'not-requested':['Lançamento em período não requisitado'],'driver':['Quem operou?'],'cntr':['FIRST / LAST CNTR'],'outside-vos':['Fora da planilha'],'unread':['Campo ilegível na planilha'],'ship-name':['Qual é o navio?'],'start-guess':['Confira a data do 1º período'],'change':['Troca de guindaste incompleta'],'blank':['Hora em branco'],'ship-times':['Horários do navio fora de ordem'],
@@ -68,7 +68,7 @@
     'outside':['Fora do período do terno'],'casaria':['Passagem de casaria com MHC'],'code':['Sigla não cadastrada'],
     'hatch-info':['Tampa sem ação, quantidade ou bay'],'route':['Translado sem origem ou destino'],'same-bay':['Translado para a mesma bay'],
     'heavy':['Excesso incompleto'],'heavy-total':['Excesso maior que os movimentos'],
-    'gear':['Gearbox sem ação ou quantidade'],'gear-size':['GBM sem tamanho definido','Informe 20 ou 40 pés para fechar o saldo de gearboxes em terra.'],
+    'gear':['Gearbox sem ação ou quantidade'],
     'gear-bay':['Gearbox sem bay','Informe a bay de onde a gearbox desceu.'],'gear-missing':['Gearbox incompleta'],'gear-stock':['Saldo de gearbox insuficiente'],'gear-end':['Gearbox ainda em terra'],
     'dds':['Passagem de serviço sem DDS','Inclua o DDS na frase de passagem de serviço.'],'unlash':['Despeação sem bay','Informe a bay da despeação.'],
     'yard':['WCH incompleto'],'yard-load':['Carga menor que o previsto no WCH'],'overlap':['Intervalos sobrepostos'],
@@ -232,8 +232,8 @@
       const initial=input(Object.entries(p.initial||{}).map(([bay,n])=>bay+'='+n).join(', '),'18=2, 24=1');
       const allowed=input(p.allowed?.join(', '),'12, 14, 18, 24');
       grid().append(field('Tampas abertas · bay=quantidade',initial),field('Bays válidas do navio (opcional)',allowed));
-      const g20=input(p.gear?.[20]||'','0','number'),g40=input(p.gear?.[40]||'','0','number');
-      grid().append(field('Gearboxes em terra · 20 pés',g20),field('Gearboxes em terra · 40 pés',g40));
+      const initialGear=input(p.gear||'','0','number');
+      grid().append(field('Gearboxes em terra',initialGear));
       const flags={};
       function check(key,text,checked){
         const el=input('','','checkbox');el.checked=!!checked;const line=tag('label','av-check');line.append(el,tag('span','',text));body.append(line);flags[key]=el;
@@ -254,7 +254,7 @@
         const lab=tag('label','av-check');lab.append(el,tag('span','',desc(code)));discounts.append(lab);discount[code]=el;
       }
       return ()=>{
-        const next={...p,windows:{...p.windows},initial:{},positions:{},gear:{20:+g20.value,40:+g40.value},
+        const next={...p,windows:{...p.windows},initial:{},positions:{},gear:+initialGear.value,
           max:{STS:+maxSTS.value,MHC:+maxMHC.value},allowed:listBays(allowed.value),discount:timeCodes.filter(k=>discount[k].checked)};
         for(const [key,el] of Object.entries(flags))next[key]=el.checked;
         next.windows[period]={};
@@ -312,8 +312,9 @@
       line.classList.add('av-place');locations.append(line);
     }
     const gear=section('Gearboxes em terra','box');
-    for(const [size,g] of Object.entries(overview.gear)){
-      const line=split(tag('span','',size+' pés'),tag('strong','',String(g.balance)),tag('small','',plural(g.down,'desceu','desceram')+' · '+plural(g.up,'embarcou','embarcaram')));
+    {
+      const g=overview.gear;
+      const line=split(tag('span','','Saldo'),tag('strong','',String(g.balance)),tag('small','',plural(g.down,'desceu','desceram')+' · '+plural(g.up,'embarcou','embarcaram')));
       line.classList.add('av-place');gear.append(line);
     }
     if(overview.missingBoxes)gear.append(tag('small','','Boxes faltantes citadas no histórico · '+overview.missingBoxes));
@@ -414,15 +415,80 @@
       }
       page.append(fold('notes','av-notes','Observações · '+(engine.groups(notes).length+all.vessel.length),tag('small','','Não deixam o VOS errado. Confira se quiser.'),list));
     }
+    function priorEditor(r,place){
+      const field=tag('textarea','av-prior-edit');
+      field.value=r.text;
+      field.rows=Math.min(5,r.text.trim().split('\n').length);
+      field.required=true;field.dataset.slot=r.key;
+      field.setAttribute('aria-label','Lançamento de '+place.textContent);
+      field.title='Enter salva e avança · Shift+Enter quebra a linha · Esc cancela';
+      field.onkeydown=e=>{
+        if(e.isComposing)return;
+        if(e.key==='Escape'){
+          e.stopPropagation();e.preventDefault();
+          field.value=r.text;field.blur();return;
+        }
+        if(e.key!=='Enter'||e.shiftKey)return;
+        e.stopPropagation();e.preventDefault();
+        const fields=[...page.querySelectorAll('.av-prior-edit')],index=fields.indexOf(field);
+        const nextKeys=fields.slice(index+1).map(n=>n.dataset.slot);
+        const value=field.value.trim();
+        if(!value){window.vosAssistant.notify('Para excluir o lançamento, abra a hora na grade.');return;}
+        if(field.value!==r.text){
+          try{
+            const plan=window.vosAssistant.snapshot(),data=plan.data;
+            if(records.separateOccurrences(data.texts[r.key]||'')!==r.text)throw Error('O lançamento mudou. Reabra a conferência antes de editar.');
+            data.bases[r.key]??={equipment:r.row.equipment,rates:excel.configuredRates()};
+            data.texts[r.key]=records.groupSameCodes(value);
+            window.vosAssistant.commit(plan);
+          }catch(err){window.vosAssistant.notify(err.message);return;}
+          opened.add('before');
+          refresh();
+        }
+        const available=[...page.querySelectorAll('.av-prior-edit')];
+        const next=nextKeys.map(k=>available.find(n=>n.dataset.slot===k)).find(Boolean);
+        const target=next||page.querySelector('.av-inherited>summary')||picker;
+        target.focus({preventScroll:true});
+        target.scrollIntoView?.({block:'nearest'});
+        if(next)next.setSelectionRange(0,0);
+        window.vosAssistant.notify(field.value===r.text?'Hora conferida':'Lançamento salvo · Conferência atualizada');
+      };
+      return field;
+    }
     // O que a equipe anterior deixou: recolhido, para consulta.
     if(all.handover&&(inherited.length||options.fullCheck)){
       const since=engine.dateLabel(all.handover).slice(0,5)+' às '+engine.label(all.handover).slice(0,2)+'h',rows=tag('div');
-      for(const i of inherited.slice(0,40)){
-        const line=tag('div','av-inherited-row');
-        line.append(tag('small','',i.r.gang+'° · '+engine.dateLabel(i.r.time).slice(0,5)+' · '+engine.label(i.r.time)),tag('span','',i.message),button('Abrir →','av-open',()=>openRow(ship,i.r,i)));
-        rows.append(line);
+      const slots=new Map(),drivers=[];
+      for(const issue of inherited){
+        if(issue.rule==='driver'){drivers.push(issue);continue;}
+        const {r}=issue,key=JSON.stringify([r.gang,r.time]);
+        if(!slots.has(key))slots.set(key,[]);
+        slots.get(key).push(issue);
       }
-      page.append(fold('before','av-inherited',options.fullCheck?'Conferindo o navio desde o início':'Antes de você assumir · '+inherited.length,
+      if(drivers.length){
+        const operators=tag('details','av-prior-drivers');
+        operators.append(tag('summary','','Operadores · '+plural(drivers.length,'hora','horas')));
+        for(const group of engine.groups(drivers))operators.append(card(group));
+        rows.append(operators);
+      }
+      for(const items of [...slots.values()].sort((a,b)=>a[0].r.time-b[0].r.time||a[0].r.gang-b[0].r.gang)){
+        const {r}=items[0],line=tag('div','av-inherited-row av-prior-hour');
+        const place=tag('div','av-prior-place');
+        place.append(tag('b','',gang(r.gang)+' · '+eq(r.equipment)),tag('small','',engine.dateLabel(r.time).slice(0,5)+' · '+engine.label(r.time)));
+        const copy=tag('div','av-prior-copy');
+        for(const msg of new Set(items.map(i=>i.message)))copy.append(tag('div','',msg));
+        if(r.text?.trim())copy.prepend(priorEditor(r,place));
+        const actions=tag('div','av-hours');
+        for(const i of items){
+          const label=i.rule==='cntr'?'Abrir horários':i.field||i.code||'Abrir hora';
+          if([...actions.children].some(b=>b.textContent===label))continue;
+          const jump=button(label,'av-hour',()=>openRow(ship,r,i));
+          jump.title='Abrir '+label+' · '+engine.label(r.time);actions.append(jump);
+        }
+        line.append(place,copy,actions);rows.append(line);
+      }
+      const count=plural(slots.size,'horário','horários')+(drivers.length?' · '+plural(drivers.length,'hora sem operador','horas sem operador'):'');
+      page.append(fold('before','av-inherited',options.fullCheck?'Conferindo o navio desde o início':'Antes de você assumir · '+count,
         tag('small','',options.fullCheck?'Inclui o que outras equipes lançaram antes de '+since+'.':'Lançado por outra equipe antes de '+since+'. Não conta como falta sua.'),rows,
         button(options.fullCheck?'Cobrar só a partir de '+since:'Conferir desde o início','av-quiet av-full',()=>saveReview({...options,fullCheck:!options.fullCheck}))));
     }
@@ -501,17 +567,46 @@
     // Operador: uma pergunta por terno e escala, respondida aqui mesmo.
     function askDriver(items){
       const form=tag('form','av-ask'),name=input('','Nome do operador'),save=tag('button','av-primary','Preencher');
-      const hours=items.map(i=>engine.label(i.r.time));
-      name.required=true;name.maxLength=64;name.setAttribute('list','sheet-driver-list');save.type='submit';
+      const first=items[0].r,hours=items.map(i=>engine.label(i.r.time)),chosen=new Set(items);
+      name.required=true;name.maxLength=64;name.autocomplete='off';name.spellcheck=false;save.type='submit';
       name.setAttribute('aria-label','Operador do '+gang(items[0].r.gang)+' · '+hours.join(', '));
-      form.append(tag('small','',engine.dateLabel(items[0].r.time).slice(0,5)+' · '+hours.join(', ')),name,save);
-      form.append(button(items.length>1?'Foi mais de um →':'Abrir →','av-open',()=>openRow(ship,items[0].r,items[0])));
-      form.onsubmit=e=>{
-        e.preventDefault();if(!name.value.trim())return;
-        window.vosUndo?.flush();
-        for(const {r} of items)window.gangHours.setDriver({id:r.id,gang:r.gang,date:r.date,shift:r.shift,hour:r.hour},name.value);
-        refresh();
+      // Mais de um operador: desmarca as horas do outro, que continuam na pergunta.
+      const strip=tag('div','av-hours');strip.append(tag('small','',engine.dateLabel(first.time).slice(0,5)));
+      const count=()=>{save.disabled=!chosen.size;save.textContent=items.length>1?'Preencher '+chosen.size+(chosen.size===1?' hora':' horas'):'Preencher';};
+      items.forEach((item,i)=>{
+        if(items.length===1)return strip.append(tag('span','',hours[i]));
+        const chip=button(hours[i],'av-hour',()=>{chosen.has(item)?chosen.delete(item):chosen.add(item);chip.setAttribute('aria-pressed',String(chosen.has(item)));count();});
+        chip.setAttribute('aria-pressed','true');strip.append(chip);
+      });
+      if(items.length>1)strip.append(tag('small','','Foi mais de um? Desmarque as horas do outro.'));
+      count();form.append(strip);
+      // Quem já operou neste navio, começando pelo mesmo terno e pela hora mais próxima.
+      const near=window.vosExport.records(ship).filter(r=>r.driver).sort((a,b)=>(a.gang!==first.gang)-(b.gang!==first.gang)||Math.abs(a.time-first.time)-Math.abs(b.time-first.time));
+      const plain=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),known=[...new Set(near.map(r=>r.driver))];
+      const people=[...new Map([...known,...window.gangHours.drivers].map(n=>[plain(n),n])).values()];
+      const quick=tag('div','av-names');form.append(quick);
+      const offer=list=>{
+        quick.hidden=!list.length;
+        quick.replaceChildren(...list.map(n=>{const b=button(n,'av-name',()=>{name.value=n;fill();});b.title='Preencher com '+n;return b;}));
       };
+      offer(known.slice(0,3));
+      // Ao digitar, completa com o cadastro (com ou sem acento) e mostra os nomes parecidos.
+      name.oninput=e=>{
+        const typed=name.value,text=plain(typed.trimStart());
+        if(!text)return offer(known.slice(0,3));
+        const starts=people.filter(n=>plain(n).startsWith(text)),others=people.filter(n=>!starts.includes(n)&&plain(n).includes(' '+text));
+        offer([...starts,...others].slice(0,5));
+        if(!starts.length||e.isComposing||/^delete/.test(e.inputType||'')||name.selectionStart!==typed.length)return;
+        name.value=starts[0];name.setSelectionRange(text.length,starts[0].length);
+      };
+      form.append(name,save,button('Abrir →','av-open av-quiet-open',()=>openRow(ship,first,items[0])));
+      form.onsubmit=e=>{e.preventDefault();fill();};
+      function fill(){
+        if(!name.value.trim()||!chosen.size)return;
+        window.vosUndo?.flush();
+        for(const {r} of chosen)window.gangHours.setDriver({id:r.id,gang:r.gang,date:r.date,shift:r.shift,hour:r.hour},name.value);
+        refresh();
+      }
       return form;
     }
   }
@@ -613,7 +708,12 @@
     }
   }
   window.addEventListener('vos-launch-updated',()=>{if(!page.hidden)refresh();});
-  const queue=()=>{clearTimeout(debounce);debounce=setTimeout(refresh,180);};
+  const queue=()=>{
+    clearTimeout(debounce);
+    debounce=setTimeout(()=>{
+      if(!document.activeElement?.matches('.av-prior-edit'))refresh();
+    },180);
+  };
   for(const name of ['vos-progress-updated','vos-equipment-updated','vos-fleet-updated','vos-records-synced'])window.addEventListener(name,queue);
   window.addEventListener('vos-context',()=>{if(!page.hidden)refresh();});
   window.addEventListener('vos-view',event=>{

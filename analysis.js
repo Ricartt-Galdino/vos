@@ -16,10 +16,15 @@
     window.dispatchEvent(new Event('vos-analysis-settings'));
     window.dispatchEvent(new Event('vos-records-synced'));
   });
-  const prefs=id=>settings[id]||{};
+  function prefs(id){
+    const saved=settings[id]||{},initial=saved.gear;
+    // Critérios antigos tinham dois saldos. Converta na leitura, sem regravar o histórico.
+    if(initial&&typeof initial==='object')return {...saved,gear:(Number(initial[20])||0)+(Number(initial[40])||0)};
+    return saved;
+  }
   // Palpites: ajudam a revisar, mas não deixam o VOS errado. Vão para Observações, em
   // Fechar VOS, e não contam como pendência em lugar nenhum.
-  const soft=new Set(['drop','repeat','productivity','bay-share','weather','shared-line','yard-load','hsc-no-move','manual','bay-map','n4-hold','detail','outside','before-first']);
+  const soft=new Set(['drop','repeat','productivity','bay-share','weather','shared-line','yard-load','hsc-no-move','bay-map','n4-hold','detail','outside','before-first']);
   const shiftKey=({date,shift})=>date+'@'+shift;
   const save=(id,next)=>{
     const latest=read(settingsKey);
@@ -173,10 +178,14 @@
       for(const [code,min] of Object.entries(minutes)){
         if(min>60)problem('duration',code+' tem '+min+' minutos em uma hora.',code,code);
         if(!min&&total.codes[code])warn('zero',code+' com tempo zerado. Confira a duração.',code,code);
-        if(automatic[code]&&excel.format(min)!==automatic[code]&&min&&!row.fromExcel?.includes(code)&&!r.extra.intervals?.some(i=>i.code===code))warn('manual',code+' ajustado para '+excel.format(min)+' · cálculo salvo de '+automatic[code]+'.',code,code);
+        // Tempo digitado vale. Só pergunta se passou muito do calculado: 3 vezes e 15 min a mais.
+        const base=String(automatic[code]||'').split(':').reduce((h,m)=>h*60+Number(m),0);
+        if(base&&min<=60&&min>=base*3&&min-base>=15&&!row.fromExcel?.includes(code)&&!r.extra.intervals?.some(i=>i.code===code))warn('manual',code+' com '+excel.format(min)+', mas o normal seria '+automatic[code]+'. Confira se está certo.',code,code);
       }
       for(const [field,code] of [['HCM','HCT'],['HLL','HLT'],['GBM','GBM']]){
         if(row.missingPhrases.includes(code)&&!total.codes[code])continue;
+        // Frase de tampa que não deu para ler já vira uma pergunta; a quantidade seria a mesma de novo.
+        if(field==='HCM'&&lines.some(l=>l.code==='HCT'&&!api.parseHatchMovements(l.line).length))continue;
         if(!row.invalid.includes(field)&&(values[field]||0)!==(automatic[field]||0))
           problem('quantity',field+' com '+(values[field]||0)+' na linha do Excel e '+(automatic[field]||0)+' nas frases reconhecidas.',code,field);
       }
@@ -229,18 +238,16 @@
           if(places.length)r.places.add(places[0]);
         }
         if(code==='GBM'){
-          // Aceita gearbox, box ou caixa de sapata; o tamanho de 20/40 pés é opcional.
+          // Aceita gearbox, box ou caixa de sapata; ignore tamanhos em frases antigas.
           const m=new RegExp('^('+(api.gearVerbs||'desceu|desceram|embarcou|embarcaram')+')\\s+(\\d+)\\s+(?:gear\\s*box(?:es)?|box(?:es)?|caixas?\\s+de\\s+sapatas?)\\b','i').exec(body);
-          if(m)m[3]=/\b(20|40)\s*(?:pés|pes|ft|['"’])/i.exec(body)?.[1]||'';
-          if(!m||!Number(m[2]))problem('gear','GBM sem ação ou quantidade reconhecida. Ex.: "Desceu 1 gearbox de 40 pés na bay 14".','GBM');
+          if(!m||!Number(m[2]))problem('gear','GBM sem ação ou quantidade reconhecida. Ex.: "Desceu 1 gearbox da bay 14".','GBM');
           else{
-            if(!m[3])warn('gear-size','GBM sem tamanho (20 ou 40 pés). Informe para fechar o saldo de gearboxes em terra.','GBM');
             const down=/^(des|bai)/i.test(m[1]);
             if(down&&!places.length)problem('gear-bay','Descida de gearbox sem bay.','GBM');
             if(down&&places.length)r.places.add(places[0]);
             const missing=Number(/falta(?:m)?\s+(\d+)\s+box/i.exec(body)?.[1]||0);
             if(/incompleta/i.test(body)&&!missing)problem('gear-missing','Gearbox incompleta sem a quantidade de boxes faltantes.','GBM');
-            r.boxes.push({size:m[3],qty:+m[2],down,missing,bay:places[0]});
+            r.boxes.push({qty:+m[2],down,missing,bay:places[0]});
           }
         }
         if(code==='HSC'){
@@ -340,7 +347,7 @@
       const issue=flag(involved[0],options.historyComplete&&!hatch.unknown?'error':'warn','shortage',
         'Bay '+bay+' · '+closed+' fechadas para '+available+' abertas até essa hora. Confira o saldo inicial e as aberturas.','HCT','',[...involved,...history],true);
       if(issue){
-        issue.clues=clues;
+        issue.clues=clues;issue.stock={kind:'hatch',bay,moved:closed,available};
         if(!opened&&!options.initial?.[bay])issue.hint='Nenhuma abertura da bay '+bay+' antes. Se a tampa já estava aberta ao assumir o navio, informe o saldo inicial em Critérios.';
       }
     }
@@ -390,23 +397,24 @@
         flag(target,'warn','open-end','Bay '+bay.bay+' · saldo de '+bay.open+' em aberto no encerramento.','HCT','',involved);
       }
     }
-    for(const size of ['20','40']){
-      const gear={balance:options.gear?.[size]||0,down:0,up:0,unmatched:0};
-      const entries=activeRecords.filter(r=>r.boxes.some(b=>b.size===size));
+    {
+      const gear={balance:Number(options.gear)||0,down:0,up:0,unmatched:0};
+      const entries=activeRecords.filter(r=>r.boxes.length);
       for(const [,rows] of groupBy(entries,r=>r.time)){
-        const boxes=rows.flatMap(r=>r.boxes.filter(b=>b.size===size));
+        const boxes=rows.flatMap(r=>r.boxes);
         const down=sum(boxes.filter(b=>b.down),b=>b.qty),up=sum(boxes.filter(b=>!b.down),b=>b.qty);
         overview.missingBoxes+=sum(boxes,b=>b.missing);
         gear.down+=down;gear.up+=up;gear.balance+=down-up;
         if(gear.balance<0){
           gear.unmatched-=gear.balance;
-          flag(rows.find(r=>r.boxes.some(b=>!b.down&&b.size===size)),'warn','gear-stock',
-            'Gearbox de '+size+' pés · faltam '+(-gear.balance)+' no saldo em terra para esse embarque. Confira o tamanho e o saldo inicial.','GBM','',entries.filter(e=>e.time<=rows[0].time),true);
+          const short=flag(rows.find(r=>r.boxes.some(b=>!b.down)),'warn','gear-stock',
+            'Saldo insuficiente para o embarque. Gearboxes em falta: '+(-gear.balance)+'. Confira o saldo inicial.','GBM','',entries.filter(e=>e.time<=rows[0].time),true);
+          if(short)short.stock={kind:'gear',moved:up,available:up+gear.balance};
           gear.balance=0;
         }
       }
-      overview.gear[size]=gear;
-      if(final&&gear.balance)flag(entries.at(-1)||current[0],'warn','gear-end',gear.balance+' gearbox(es) de '+size+' pés ainda em terra.','GBM','',entries);
+      overview.gear=gear;
+      if(final&&gear.balance)flag(entries.at(-1)||current[0],'warn','gear-end',gear.balance+(gear.balance===1?' gearbox ainda em terra.':' gearboxes ainda em terra.'),'GBM','',entries);
     }
     // Process positions by crane, not gang. A bay used during a shift may be
     // either endpoint of a recorded move. Phrase grouping is not a clock.
@@ -516,7 +524,8 @@
         if((reachable.size&&outside.length)||(!reachable.size&&used.size>1)){
           const where=reachable.size?'bay '+[...reachable].join(' / ')+' → '+outside.join(' / '):'bays '+outside.join(' / ');
           const code=r.lines.find(l=>['HCT','HLT','GBM'].includes(l.code)&&bayList(l.body).some(b=>outside.includes(operational(b))))?.code;
-          flag(r,'warn','missing-move',eq+' · '+where+'. Possível translado sem CMO.',code||'CMO','',links);
+          const lost=flag(r,'warn','missing-move',eq+' · '+where+'. Possível translado sem CMO.',code||'CMO','',links);
+          if(lost)lost.move={from:last?.bay||null,used:[...used],outside};
           at=undefined;
         }
         if(at&&(used.size||r.routes.length))positions.set(eq,{bay:at,record:r});
@@ -600,7 +609,10 @@
             flag(r,'warn','repeat','Texto e valores idênticos aos da hora anterior. Confira se a ocorrência continuou.','','',[prev]);
           // Minutos fora da operação (GUT) não contam como queda: compara o ritmo do tempo trabalhado.
           const idle=Math.max(r.mph.outside||0,r.mph.gut||0),worked=60-idle;
-          if(r.equipment===prev.equipment&&prev.moves>=10&&worked>0&&r.moves*60/worked<prev.moves/2&&!r.text.trim()&&!r.row.totalMinutes)
+          // Voltar ao ritmo normal depois de uma hora muito boa não é queda.
+          const usual=rows.filter(x=>x!==r&&x!==prev&&x.moves&&x.equipment===r.equipment&&Math.abs(x.time-r.time)<=6*hourMs).map(x=>x.moves).sort((a,b)=>a-b);
+          const normal=usual.length>2&&r.moves*60/worked>=usual[Math.floor(usual.length/2)]*.7;
+          if(!normal&&r.equipment===prev.equipment&&prev.moves>=10&&worked>0&&r.moves*60/worked<prev.moves/2&&!r.text.trim()&&!r.row.totalMinutes)
             flag(r,'warn','drop','Produção caiu de '+prev.moves+' para '+r.moves+' sem ocorrência registrada'+(idle?', mesmo descontando '+excel.format(idle)+' de GUT':'')+'.','','',[prev]);
         }
         prev=r;

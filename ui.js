@@ -1,21 +1,20 @@
-// VOS · Preferências de interface: tema, densidade e menu recolhido.
+// VOS · Preferências de interface: tema e menu recolhido.
 // Carregado no <head> para aplicar o tema antes da primeira pintura.
 // Fica fora do prefixo "vos-" de propósito: não entra no backup, no desfazer
 // nem no aviso de "Salvo", que são só dos registros operacionais.
 (()=>{
   'use strict';
   const KEY='ui.vos',root=document.documentElement;
-  const defaults={theme:'dark',density:'normal',rail:false,past:false};
+  const defaults={theme:'dark',rail:false,past:false};
   const themes={dark:'Escuro',light:'Claro',auto:'Automático'};
   const system=window.matchMedia?.('(prefers-color-scheme: dark)');
   let prefs;
   function read(){
-    try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')};}catch{return {...defaults};}
+    try{const saved=JSON.parse(localStorage.getItem(KEY)||'{}');delete saved.density;return {...defaults,...saved};}catch{return {...defaults};}
   }
   const resolved=()=>prefs.theme==='auto'?(system?.matches?'dark':'light'):prefs.theme==='light'?'light':'dark';
   function apply(){
     root.dataset.theme=resolved();
-    root.dataset.density=prefs.density==='compact'?'compact':'normal';
   }
   prefs=read();apply();
 
@@ -24,9 +23,8 @@
     dark:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
     light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
     auto:'<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/>',
-    density:'<path d="M3 5h18M3 10h18M3 15h18M3 20h18"/>'
   };
-  let themeButton,themeItem,densityItem;
+  let themeButton,themeItem;
   function item(id,label,onclick){
     const b=document.createElement('button');
     b.type='button';b.className='nav-item';b.id=id;b.onclick=onclick;
@@ -42,16 +40,11 @@
     themeItem.querySelector('svg').innerHTML=icons[prefs.theme]||icons.dark;
     themeItem.querySelector('.nav-value').textContent=themes[prefs.theme]||themes.dark;
     themeItem.title='Tema: escuro, claro ou o mesmo do Windows';
-    const compact=prefs.density==='compact';
-    densityItem.querySelector('svg').innerHTML=icons.density;
-    densityItem.querySelector('.nav-value').textContent=compact?'Sim':'Não';
-    densityItem.setAttribute('aria-pressed',String(compact));
-    densityItem.title='Reduz a altura das linhas e dos blocos para ver mais dados sem rolar';
   }
   function set(name,value){
     prefs={...read(),[name]:value};
     try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch{}
-    if(name==='theme'||name==='density'){
+    if(name==='theme'){
       // Sem transição na troca: a tela inteira muda no mesmo quadro.
       root.classList.add('ui-switching');apply();draw();
       const done=()=>root.classList.remove('ui-switching');
@@ -67,8 +60,7 @@
     themeButton.onclick=()=>set('theme',resolved()==='dark'?'light':'dark');
     header.append(themeButton);
     themeItem=item('nav-theme','Tema',()=>{const order=['dark','light','auto'];set('theme',order[(order.indexOf(prefs.theme)+1)%3]);});
-    densityItem=item('nav-density','Modo compacto',()=>set('density',prefs.density==='compact'?'normal':'compact'));
-    settings.append(themeItem,densityItem);
+    settings.append(themeItem);
     draw();tooltips();
   }
   system?.addEventListener?.('change',()=>{if(prefs.theme==='auto'){apply();draw();}});
@@ -106,7 +98,9 @@
       hide();
       if(!next||!next.getAttribute('title').trim())return;
       owner=next;text=next.getAttribute('title');
-      timer=setTimeout(show,performance.now()-closedAt<300?80:450);
+      // As células são trocadas sob o ponteiro durante a edição. Evita balões piscando sobre os valores.
+      const inGrid=next.closest('.sheet-scroll,.period-preview');
+      timer=setTimeout(show,inGrid?750:performance.now()-closedAt<300?80:450);
     });
     for(const name of ['pointerdown','keydown','wheel'])document.addEventListener(name,hide,{capture:true,passive:true});
     document.documentElement.addEventListener('pointerleave',hide);window.addEventListener('blur',hide);

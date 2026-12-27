@@ -90,7 +90,7 @@
 .gang-hours{margin:6px 0 9px}
 .gang-hours button{min-height:28px}
 .phrase-panel .excel-panel .excel-blocks.vos-sheet{
- min-width:1320px;grid-template-columns:64px 35px 72px 112px repeat(7,minmax(0,1fr)) 54px repeat(12,minmax(0,1fr)) 54px 66px;
+ min-width:var(--matrix-min,1320px);grid-template-columns:var(--tracks,64px 35px 72px 112px repeat(7,minmax(0,1fr)) 54px repeat(12,minmax(0,1fr)) 54px 66px);
  grid-template-rows:36px 51px var(--hour-tracks) 30px;--row-height:30px;--focus-height:38px
 }
 .phrase-panel .vos-sheet .sheet-band{grid-column:1/5}
@@ -114,7 +114,7 @@
 .phrase-panel .vos-sheet.requested .req-select{background:var(--blue-soft);color:var(--text)}
 .phrase-panel .vos-sheet .req-select:hover{box-shadow:inset 0 0 0 2px var(--blue)}
 .vos-sheet .req-select option{writing-mode:horizontal-tb}
-.phrase-panel .vos-sheet .sheet-label[data-field=REQ]::after{content:"▾";color:var(--blue-text)}
+.phrase-panel .vos-sheet .sheet-label[data-field=REQ]::after{content:"▾";color:var(--blue-text);font:10px/1 var(--f-ui)}
 .vos-sheet [data-field=DRIVER] select,.vos-sheet [data-field=CHANGE] button{width:100%;min-width:0;height:100%;padding:0 3px;font:600 11px var(--f-ui);border:0;background:transparent;color:inherit;text-align:center;cursor:pointer}
 .vos-sheet [data-field=DRIVER] option{color:var(--text);background:var(--surface)}
 .phrase-panel .vos-sheet .sheet-value.missing-driver{background:var(--amber-soft);color:var(--amber-text)}
@@ -126,7 +126,7 @@
  .phrase-panel .vos-sheet .sheet-label span{font-size:9px}
 }
 @media(min-width:1200px) and (max-width:1630px){
- .phrase-panel .excel-panel .excel-blocks.vos-sheet{min-width:1060px;grid-template-columns:58px 32px 63px 94px repeat(7,minmax(0,1fr)) 40px repeat(12,minmax(0,1fr)) 46px 44px}
+
  .phrase-panel .vos-sheet [data-field=CRANE]{left:90px}
  .phrase-panel .vos-sheet [data-field=DRIVER]{left:153px}
  .phrase-panel .vos-sheet [data-field=CHANGE] button{padding:0 1px}
@@ -248,7 +248,13 @@
 /* Períodos empilhados. Apenas o período em edição contém campos do VOS. */
 @media(min-width:1151px){.phrase-panel .period-strip{grid-template-columns:minmax(360px,39%) minmax(0,1fr)}}
 @media(min-width:681px) and (max-width:1150px){.phrase-panel .period-strip{grid-template-columns:1fr}}
-.period-stack{min-width:0;--tracks:64px 35px 72px 112px repeat(7,minmax(0,1fr)) 54px repeat(12,minmax(0,1fr)) 54px 66px;--matrix-min:1320px}
+/* Uma única régua para o editor, as prévias e as colunas fixas. */
+.period-stack{
+ min-width:0;--hour-w:64px;--req-w:35px;--crane-w:72px;--driver-w:112px;
+ --gut-w:54px;--total-w:54px;--change-w:66px;--matrix-min:1320px;
+ --crane-x:calc(var(--hour-w) + var(--req-w));--driver-x:calc(var(--crane-x) + var(--crane-w));
+ --tracks:var(--hour-w) var(--req-w) var(--crane-w) var(--driver-w) repeat(7,minmax(0,1fr)) var(--gut-w) repeat(12,minmax(0,1fr)) var(--total-w) var(--change-w);
+}
 .period-stack section:is(.period-active,.period-past){margin:8px 0;scroll-margin-top:110px}
 .period-stack .period-head{display:flex;align-items:center;gap:7px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:6px 6px 0 0;color:var(--text-2);padding:4px 8px}
 .period-stack .period-active .period-head{background:color-mix(in srgb,var(--accent) 7%,var(--surface));color:var(--text);border-left:4px solid var(--accent)}
@@ -276,9 +282,18 @@
 .period-matrix .period-hour:is(:hover,:focus-visible),.period-matrix .period-req:hover{background:var(--surface-3);color:var(--text)}
 .period-hour span:first-child,.period-matrix>b:first-child{position:sticky;left:0;background:var(--surface-3);font-weight:600;z-index:2}
 .period-stack .sheet-scroll{border-radius:0 0 6px 6px}
-@media(min-width:1200px) and (max-width:1630px){
- .period-stack{--tracks:58px 32px 63px 94px repeat(7,minmax(0,1fr)) 40px repeat(12,minmax(0,1fr)) 46px 0;--matrix-min:1060px}
- .period-matrix :is(span,b,strong):last-child{padding:0;border:0}
+@media(max-width:1630px){
+ .period-stack{--hour-w:58px;--req-w:34px;--crane-w:63px;--driver-w:94px;--gut-w:42px;--total-w:46px;--change-w:60px;--matrix-min:1100px}
+}
+.period-stack :is(.sheet-scroll,.period-preview){scroll-padding-left:calc(var(--driver-x) + var(--driver-w));overflow-anchor:none}
+.phrase-panel .period-stack :is(.req-select,.period-req,.sheet-label[data-field=REQ],b[data-field=REQ]){position:sticky;left:var(--hour-w);z-index:3}
+@media(min-width:681px){
+ .phrase-panel .period-stack :is(.sheet-label,.sheet-value,.period-matrix>b,.period-hour span):is([data-field=CRANE],[data-col=CRANE]){position:sticky;left:var(--crane-x);z-index:3}
+ .phrase-panel .period-stack :is(.sheet-label,.sheet-value,.period-matrix>b,.period-hour span):is([data-field=DRIVER],[data-col=DRIVER]){position:sticky;left:var(--driver-x);z-index:3}
+ .period-matrix>strong:first-of-type{position:sticky;left:0;z-index:2}
+}
+@media(max-width:680px){
+ .period-stack :is(.sheet-scroll,.period-preview){scroll-padding-left:var(--crane-x)}
 }
 @media(max-width:880px){.period-stack .period-line span{display:none}.period-stack .period-line em{margin-left:auto}.period-stack .period-line{gap:4px 8px}}
 

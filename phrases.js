@@ -269,7 +269,7 @@
     breadcrumb.querySelector('.breadcrumb-date').textContent=phraseDate.split('-').reverse().join('/')+' · Escala '+padHour(phraseShift)+'–'+padHour((phraseShift+6)%24);
   }
   window.setGangPhraseContext=info=>{
-    cancelClear();saveHourlyText();gangContext={...info};syncHourEquipment();
+    cancelClear();saveHourlyText();phraseDone();gangContext={...info};syncHourEquipment();
     updateAccent(info.gang);document.querySelector('.title h1').textContent='Lançamentos';renderGlobalShips();
 
 
@@ -282,6 +282,12 @@
   };
   if(typeof window.openGangPhrases!=='function')window.openGangPhrases=info=>{window.setGangPhraseContext(info);document.querySelector('main > .title')?.removeAttribute('hidden');section.removeAttribute('hidden');window.showVosView?.('phrases');};
   function hourName(i){return padHour((phraseShift+i)%24)+'×'+padHour((phraseShift+i+1)%24);}
+  // Terminou de escrever: ao sair da caixa, trocar de hora ou de terno, ou pelo formulário.
+  let typed=false,typedTimer;
+  function phraseDone(){
+    clearTimeout(typedTimer);if(!typed)return;typed=false;
+    window.dispatchEvent(new CustomEvent('vos-phrase-done',{detail:{key:contextKey()}}));
+  }
   function saveHourlyText(){
     const id=contextKey(),input=$('phrase-result'),text=input.value;
     try{
@@ -353,7 +359,7 @@
   }
   function switchHour(date,shift,hour){
     try{localStorage.setItem(scheduleSelectionKey,JSON.stringify({date,shift,hour}));}catch{}
-    cancelClear();saveHourlyText();phraseDate=date;phraseShift=shift;phraseHour=hour;
+    cancelClear();saveHourlyText();phraseDone();phraseDate=date;phraseShift=shift;phraseHour=hour;
     syncHourEquipment();
     const stored=hourlyTexts[contextKey()];$('phrase-result').value=typeof stored==='string'?stored:'';
     if(!window.vosExcel.isImported(contextKey()))$('phrase-result').value=groupSameCodes($('phrase-result').value);
@@ -407,10 +413,10 @@
     line=canonicalLine(line);
     if(!/^\s*HCT\s*:/i.test(line))return [];
     const events=[];
-    for(const match of line.matchAll(/\b(abertura|fechamento|abriu|fechou)\s+(?:de\s+)?(\d+)\s+tampas?\b(?:\s+(?:da\s+|na\s+)?bay\s+(\d{1,3}(?:\s*[,/\-]\s*\d{1,3})*)(?!\d))?/gi)){
+    for(const match of line.matchAll(/\b(abertura|abriu|abriram|abrir|abre|fechamento|fechou|fecharam|fechar|fecha)\s+(?:de\s+)?(\d+)\s+tampas?\b(?:\s+(?:[dn]a\s+)?(?:bay\s+)?(\d{1,3}(?:\s*[,/\-]\s*\d{1,3})*)(?!\d|\s*(?:min|h\b|:\d)))?/gi)){
       const quantity=Number(match[2]);if(!Number.isSafeInteger(quantity)||quantity<=0)continue;
       const bay=/^\d{1,3}$/.test(match[3]||'')?String(Number(match[3])):null;
-      events.push({action:/^(abertura|abriu)$/i.test(match[1])?'opened':'closed',quantity,bay});
+      events.push({action:/^ab/i.test(match[1])?'opened':'closed',quantity,bay});
     }
     return events;
   }
@@ -617,6 +623,9 @@
       hourlyTexts=texts;
       phraseInput.value=hourlyTexts[contextKey()]||'';
     },
+    rewrite(text){
+      remember();phraseInput.value=groupSameCodes(text);lastText=phraseInput.value;updateText();
+    },
     codes:()=>entries.map(e=>e.name.trim().toUpperCase()),
     generic:(code,body)=>body.trim().toLowerCase()===String(defaults[code]||addedPhrases[code]||(code==='CBR'?'Parada por quebra do guindaste.':'')).toLowerCase(),
     texts:()=>({...hourlyTexts,[contextKey()]:phraseInput.value}),
@@ -803,6 +812,7 @@
     result.value+=(result.value&&!result.value.endsWith('\n')?'\n':'')+text;
     result.value=groupSameCodes(result.value);selected.push(entry.id);lastText=result.value;updateText();result.scrollTop=result.scrollHeight;
     window.vosExcel.flashFields(entry.name.trim().toUpperCase());
+    typed=true;phraseDone();
   }
   const hatchDialog=document.createElement('dialog');hatchDialog.id='hct-dialog';hatchDialog.setAttribute('aria-labelledby','hct-title');
   hatchDialog.innerHTML='<form id="hct-form"><div class="gang-heading"><div><p>HCT · MOVIMENTAÇÃO DE TAMPAS</p><h2 id="hct-title">O que foi realizado?</h2></div><button type="button" id="hct-close" aria-label="Fechar">✕</button></div><fieldset><legend>Abertura ou fechamento?</legend><div class="hct-options"><label><input type="radio" name="hct-operation" value="Abertura" required> Abertura</label><label><input type="radio" name="hct-operation" value="Fechamento" required> Fechamento</label></div></fieldset><fieldset><legend>Quantas tampas?</legend><div id="hct-quantities"></div><label class="wizard-field" for="hct-quantity">Quantidade (para mais de 5, digite aqui)<input id="hct-quantity" type="number" min="1" step="1" inputmode="numeric" required placeholder="Digite a quantidade"></label></fieldset><label class="wizard-field" for="hct-bay">Bay<input id="hct-bay" type="text" inputmode="numeric" pattern="[0-9]+" maxlength="3" placeholder="Ex.: 62" required></label><div id="hct-preview" role="status">Escolha a operação, a quantidade e informe a bay.</div><div class="gang-actions"><button type="button" id="hct-cancel">Cancelar</button><button type="submit" class="primary">Adicionar frase</button></div></form>';
@@ -849,12 +859,11 @@
   function gearboxFields(){
     return operationChoices('gbm-action','A gearbox desceu ou embarcou?',[['Desceu'],['Embarcou']])
       +countField('gbm-quantity','Quantas gearboxes foram movimentadas?')
-      +operationChoices('gbm-size','Qual é o tamanho da gearbox?',[['20','20 pés'],['40','40 pés']])
       +'<div id="gbm-bay-wrap" hidden>'+bayField('gbm-bay','De qual bay a gearbox desceu?')+'</div>'
       +operationChoices('gbm-complete','A gearbox está completa?',[['Sim','Sim, completa'],['Não','Não, incompleta']])
       +'<div id="gbm-missing-wrap" hidden>'+countField('gbm-missing','Quantos boxes faltam na gearbox?')+'</div>';
   }
-  function operationValues(){const value=id=>$(id)?.value.trim()||'';const answer=name=>operationDialog.querySelector(`input[name="${name}"]:checked`)?.value||'';return {from:value('cmo-from'),to:value('cmo-to'),casaria:/^STS/i.test(gangContext?.equipment||'')?answer('casaria'):'Não',dds:'Sim',unlash:answer('unlash'),bay:value('hsc-bay'),yard:value('wch-yard'),removed:value('wch-removed'),loaded:value('wch-loaded'),excess:value('hlt-excess'),hltBay:value('hlt-bay'),hltQty:value('hlt-quantity'),gbmAction:answer('gbm-action'),gbmQuantity:value('gbm-quantity'),gbmSize:answer('gbm-size'),gbmComplete:answer('gbm-complete'),gbmMissing:value('gbm-missing'),gbmBay:value('gbm-bay')};}
+  function operationValues(){const value=id=>$(id)?.value.trim()||'';const answer=name=>operationDialog.querySelector(`input[name="${name}"]:checked`)?.value||'';return {from:value('cmo-from'),to:value('cmo-to'),casaria:/^STS/i.test(gangContext?.equipment||'')?answer('casaria'):'Não',dds:'Sim',unlash:answer('unlash'),bay:value('hsc-bay'),yard:value('wch-yard'),removed:value('wch-removed'),loaded:value('wch-loaded'),excess:value('hlt-excess'),hltBay:value('hlt-bay'),hltQty:value('hlt-quantity'),gbmAction:answer('gbm-action'),gbmQuantity:value('gbm-quantity'),gbmComplete:answer('gbm-complete'),gbmMissing:value('gbm-missing'),gbmBay:value('gbm-bay')};}
   function operationalInput(value){
     if(!gangContext||!window.vosAnalysis)return value;
     const bay=window.vosAnalysis.bayFor(gangContext.id)(value);
@@ -871,7 +880,7 @@
     if(code==='WCH'&&v.yard?.trim()&&qty(v.removed)&&qty(v.loaded))return `WCH: Praça ${v.yard.trim()} — ${v.removed} ${Number(v.removed)===1?'remoção':'remoções'} para pegar ${v.loaded} und. do navio.`;
     if(code==='HLT'&&v.excess&&bay(v.hltBay)&&qty(v.hltQty))return v.excess==='Descarga'?`HLT: Descarga excesso de ${v.hltQty} ${Number(v.hltQty)===1?'contêiner':'contêineres'} da bay ${v.hltBay}.`:`HLT: Carregamento de ${v.hltQty} ${Number(v.hltQty)===1?'contêiner':'contêineres'} de excesso na bay ${v.hltBay}.`;
     if(code==='GBM'){
-      if(!['Desceu','Embarcou'].includes(v.gbmAction)||!qty(v.gbmQuantity)||!['20','40'].includes(v.gbmSize))return '';
+      if(!['Desceu','Embarcou'].includes(v.gbmAction)||!qty(v.gbmQuantity))return '';
       if(!['Sim','Não'].includes(v.gbmComplete))return '';
       const unloaded=v.gbmAction==='Desceu';
       const complete=v.gbmComplete==='Sim';
@@ -883,7 +892,7 @@
       const location=unloaded?` da bay ${v.gbmBay}`:'';
       const missing=Number(v.gbmMissing);
       const condition=complete?'Gearbox completa.':`Gearbox incompleta, ${missing===1?'falta 1 box':`faltam ${missing} boxes`}.`;
-      return `GBM: ${action} ${quantity} ${gearboxes} de ${v.gbmSize} pés${location}. ${condition}`;
+      return `GBM: ${action} ${quantity} ${gearboxes}${location}. ${condition}`;
     }
     return '';
   }
@@ -1020,9 +1029,11 @@
     try{localStorage.setItem(key,JSON.stringify(next));}catch{$('manager-status').textContent='O navegador não permitiu salvar. A edição continua aberta para você não perder os textos.';return;}
     entries=next;selected=selected.filter(id=>entries.some(e=>e.id===id));renderButtons();close();$('phrase-status').textContent='Botões e frases salvos neste navegador.';
   });
-  $('phrase-result').addEventListener('blur',organizeText);
+  // Espera o clique que tirou o foco terminar: a caixa pode crescer e mover o botão.
+  $('phrase-result').addEventListener('blur',()=>{organizeText();clearTimeout(typedTimer);typedTimer=setTimeout(phraseDone,250);});
+  phraseInput.addEventListener('focus',()=>clearTimeout(typedTimer));
   phraseInput.addEventListener('input',()=>{
-    cancelClear();remember();
+    cancelClear();remember();typed=true;
     const raw=phraseInput.value,normalized=separateOccurrences(raw);
     if(normalized!==raw){
       const {selectionStart:start,selectionEnd:end}=phraseInput;

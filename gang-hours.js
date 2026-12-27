@@ -26,8 +26,7 @@
   const read=r=>{try{return JSON.parse(localStorage.getItem(storage(r)))||{};}catch{return {};}};
   const iso=t=>Number.isFinite(t)?new Date(t).toISOString().slice(0,16):'';
   const parse=input=>input.value?Date.parse(input.value+'Z'):null;
-  // FIRST/LAST CNTR do terno: valor editado no VOS > primeiro e último movimento do
-  // MoveEvent (N4) > valor vindo do Excel.
+  // FIRST pode vir do MoveEvent. O último movimento é só uma sugestão para LAST.
   let n4Cache={raw:null,map:new Map()};
   function n4Times(r){
     const raw=localStorage.getItem('vos-n4-moves-v1')||'{}';
@@ -48,8 +47,11 @@
   }
   function times(r,fallback={}){
     const data=read(r),n4=n4Times(r);
-    const pick=k=>Object.hasOwn(data,k)?data[k]:n4?n4[k]:fallback[k];
-    return {first:pick('first'),last:pick('last'),fromN4:Boolean(n4)};
+    return {
+      first:Object.hasOwn(data,'first')?data.first:n4?.first??fallback.first,
+      last:Object.hasOwn(data,'last')?data.last:fallback.last,
+      fromN4:Boolean(n4)
+    };
   }
   function save(change){
     const r=active;
@@ -106,17 +108,20 @@
     driver.value=driverAt(r);
     if(dirty)return;
     let imported=E.mphData(key);
-    if(!imported?.first&&!imported?.last&&!Object.hasOwn(data,'first')){
+    if(['first','last'].some(k=>!imported?.[k]&&!Object.hasOwn(data,k))){
       const bases=JSON.parse(localStorage.getItem('vos-calculation-basis-v1')||'{}');
       for(const [k,b] of Object.entries(bases)){
         const other=A.decodeKey(k);
-        if(other&&group(other)===group(r)&&(b.mph?.first||b.mph?.last)){imported=b.mph;break;}
+        if(other&&group(other)===group(r)&&b.mph){
+          imported={first:imported?.first??b.mph.first,last:imported?.last??b.mph.last};
+          if(imported.first&&imported.last)break;
+        }
       }
     }
     const shown=times(r,imported||{});
     for(const [input,k] of [[first,'first'],[last,'last']]){
       input.value=iso(shown[k]);
-      input.title=(shown.fromN4&&!Object.hasOwn(data,k)?'Do MoveEvent (N4). ':'')+'Clique para editar. Grava sozinho.';
+      input.title=(k==='first'&&shown.fromN4&&!Object.hasOwn(data,k)?'Do MoveEvent (N4). ':'')+'Clique para editar. Grava sozinho.';
     }
     info.textContent='';
     paintLast(r,shown);
@@ -124,15 +129,20 @@
   const clock=t=>{const d=new Date(t);return d.toISOString().slice(8,10)+'/'+d.toISOString().slice(5,7)+' '+d.toISOString().slice(11,16);};
   function paintLast(r,shown){
     const n4=n4Times(r),last=n4&&Number.isFinite(n4.last)?n4.last:null;
-    lastButton.hidden=last==null||shown.last===last;
+    lastButton.hidden=last==null||iso(shown.last)===iso(last);
     if(lastButton.hidden)return;
     const withFirst=!Number.isFinite(shown.first)&&Number.isFinite(n4.first);
-    lastButton.textContent=(withFirst?'Aplicar FIRST e LAST CNTR · ':'Aplicar LAST CNTR · ')+clock(last).slice(-5);
-    lastButton.title='Último movimento deste terno no MoveEvent (N4), somando todas as escalas do navio.'+(Number.isFinite(shown.last)?' LAST atual: '+clock(shown.last)+'.':'');
+    const action=withFirst?'Usar FIRST e LAST':'Usar';
+    lastButton.replaceChildren(el('span','N4'),document.createTextNode(action+' '+clock(last).slice(-5)));
+    lastButton.disabled=Number.isFinite(shown.first)&&last<shown.first;
+    lastButton.title=lastButton.disabled?'O último movimento do N4 é anterior ao FIRST CNTR. Confira as datas.':
+      'Aplicar '+(withFirst?'FIRST e ':'')+'LAST CNTR do N4 em '+clock(last)+(Number.isFinite(shown.last)?' · LAST atual: '+clock(shown.last):'');
+    lastButton.setAttribute('aria-label',lastButton.title);
   }
   function applyN4(){
     const r=active,n4=r&&n4Times(r);if(!n4)return;
     const shown=times(r),change={last:n4.last};
+    if(dirty||n4.last<shown.first)return;
     if(!Number.isFinite(shown.first)&&Number.isFinite(n4.first))change.first=n4.first;
     if(save(change)){dirty=false;info.textContent='';last.value=iso(change.last);if(change.first)first.value=iso(change.first);paintLast(r,times(r));window.vosAssistant?.notify?.('LAST CNTR aplicado · '+clock(n4.last)+' · Ctrl+Z desfaz');}
   }

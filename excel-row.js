@@ -494,7 +494,9 @@
       if(value&&duration===null)invalid.push(field);
       if(duration!==null)minutes[field]=duration;
       if(duration>0&&!total.codes[field])missingPhrases.push(field);
-      if(duration===null&&!value&&total.codes[field])missingTimes.push(field);
+      // OTH que só explica uma parada já contada em GUT não precisa de tempo próprio.
+      const counted=field==='OTH'&&(preview?.basis||bases[key])?.mph?.outside>0;
+      if(duration===null&&!value&&total.codes[field]&&!counted)missingTimes.push(field);
     }
     const divergences=['HCM','HLL'].filter(field=>overrides[key]?.[field]!==undefined&&Number(values[field])!==Number(automatic[field]||0)&&Number(automatic[field]||0)>0);
     const totalMinutes=Object.values(minutes).reduce((sum,value)=>sum+value,0);

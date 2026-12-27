@@ -42,3 +42,7 @@
  .xl-actions button{flex:auto}
 }
 
+
+body .n4-drop-hint{align-content:center;gap:8px;padding:16px;text-align:center}
+body .n4-drop-hint strong{color:var(--accent);font-size:clamp(20px,2vw,30px);overflow-wrap:anywhere;max-width:100%}
+body .n4-drop-hint small{color:var(--text-2);font:500 14px/1.4 var(--f-ui)}

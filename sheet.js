@@ -112,7 +112,7 @@
     window.vosPeriodView?.release();
     window.scrollBy({top:cell.top<top?Math.max(box.top-top,cell.bottom-end):Math.max(cell.bottom-end,Math.min(box.bottom-end,box.top-top)),behavior});
   }
-  function select(index,field){
+  function select(index,field,fromPointer=false){
     if(index<0||index>5)return;
     if(index!==active){
       if(grid.contains(document.activeElement))document.activeElement.blur();
@@ -121,7 +121,8 @@
     const input=inputs.get(field);
     if(input){
       input.focus({preventScroll:true});input.select();
-      reveal(input);
+      // O ponteiro já alcançou a célula. Só o teclado precisa trazê-la para a vista.
+      if(!fromPointer)reveal(input);
     }else{
       hours.children[index].focus({preventScroll:true});
     }
@@ -210,15 +211,8 @@
     grid.before(scroll);scroll.append(grid);
     // Keep both copy actions within reach when the sheet scrolls horizontally.
     const copyBar=el('div','','sheet-copy-bar');
-    const buttons=[...grid.querySelectorAll('button[data-copy-block]')].map(button=>({button,header:button.parentElement}));
-    const narrow=window.matchMedia('(max-width: 1300px)');
-    function positionCopies(){
-      if(narrow.matches)scroll.before(copyBar);
-      for(const {button,header} of buttons)(narrow.matches?copyBar:header).append(button);
-      if(!narrow.matches)copyBar.remove();
-    }
-    narrow.addEventListener('change',positionCopies);
-    positionCopies();
+    copyBar.append(...grid.querySelectorAll('button[data-copy-block]'));
+    scroll.before(copyBar);
     grid.classList.add('vos-sheet');
     grid.setAttribute('role','group');grid.setAttribute('aria-label','Dados por hora da escala');
     const corner=el('strong','Escala','sheet-band');
@@ -267,7 +261,7 @@
       input.addEventListener('blur',()=>{heading.classList.remove('editing');setTimeout(release,0);});
       input.addEventListener('paste',event=>pasteBlock(event,code));
       input.addEventListener('keydown',event=>{
-        if(gridKeys(event,input,index,code))return;
+        if(gridKeys(event,input,code))return;
         if(event.isComposing||event.ctrlKey||event.altKey||event.metaKey)return;
         const {key,shiftKey}=event;
         if(['ArrowUp','ArrowDown','Enter'].includes(key)){
@@ -291,65 +285,246 @@
     // ---- Seleção (Shift+setas), apagar, Ctrl+D, Ctrl+C e colar bloco do Excel ----
     const keyFor=i=>window.vosAnalysis.keyOf({...window.getGangPhraseContext(),...window.getVosSchedule(),hour:i});
     const notify=m=>window.vosAssistant?.notify?.(m);
-    const isTime=code=>window.vosExcel.timeMinutes&&!['LOAD','DISCH','GBM','HCM','HLL'].includes(code);
+
     const valueAt=(i,code)=>{const r=lastStates?.[i];if(!r)return '';const v=r.values[code]??(r.minutes[code]!=null?time(r.minutes[code]):'');return v==null?'':String(v);};
-    const bounds=()=>range&&{r0:Math.min(range.row,range.toRow),r1:Math.max(range.row,range.toRow),c0:Math.min(range.col,range.toCol),c1:Math.max(range.col,range.toCol)};
-    function clearRange(){range=null;paintRange();}
-    function paintRange(){
-      grid.querySelectorAll('.in-range').forEach(n=>n.classList.remove('in-range'));
-      const b=bounds();
-      if(!b||b.r0===b.r1&&b.c0===b.c1){rangeInfo.hidden=true;return;}
-      let n=0,count=0,minutes=0,timed=0;
-      for(let r=b.r0;r<=b.r1;r++)for(let c=b.c0;c<=b.c1;c++){
-        const code=fields[c];n++;
-        (r===active?inputs.get(code):rows[r].get(code))?.classList.add('in-range');
-        const st=lastStates?.[r];if(!st)continue;
-        if(st.minutes[code]!=null){minutes+=st.minutes[code];timed++;}
-        else if(typeof st.values[code]==='number')count+=st.values[code];
+    // Uma linha por hora visível. A última linha de cada grade é o total.
+    // O índice usa a ordem visual das colunas, inclusive os campos calculados.
+    const quantity=new Set(['LOAD','DISCH','GBM','HCM','HLL']);
+    let painted=[],drag=null,ignoreClick=false,edgeFrame=0;
+    function table(){
+      const lines=[],points=new Map();
+      for(const sheet of panel.querySelectorAll('.vos-sheet,.period-matrix')){
+        if(sheet.closest('.period-closed'))continue;
+        const live=sheet===grid,base=lines.length;
+        const hoursHere=live?hours.children:sheet.querySelectorAll('.period-hour');
+        const req=sheet.querySelector(live?'.req-select':'.period-req');
+        for(let i=0;i<6;i++){
+          const cells=live?columns.map(k=>{
+            if(k==='HORA')return hoursHere[i];
+            if(k==='REQ')return req;
+            return i===active&&inputs.has(k)?inputs.get(k).closest('label'):rows[i].get(k);
+          }):Array.from(hoursHere[i].children);
+          cells[1]=req;
+          lines.push({sheet,live,i,cells});
+        }
+        const sums=Array.from(sheet.querySelectorAll(live?'.sheet-sum':':scope > strong'));
+        lines.push({sheet,live,i:6,cells:[sums[0],null,null,null,...sums.slice(1)]});
+        for(let row=base;row<lines.length;row++)lines[row].cells.forEach((cell,col)=>{
+          if(cell&&!points.has(cell))points.set(cell,{row,col});
+        });
       }
-      rangeInfo.textContent=n+' células'+(count?' · soma '+count:'')+(timed?' · tempo '+time(minutes):'')+' · Delete apaga · Ctrl+C copia · Ctrl+D repete de cima';
+      return {lines,points};
+    }
+    function point(model,node,y){
+      while(node&&node!==panel){
+        const pos=model.points.get(node);
+        if(pos){
+          if(pos.col!==1||y==null)return pos;
+          const box=node.getBoundingClientRect();
+          return {row:pos.row+Math.max(0,Math.min(5,Math.floor(6*(y-box.top)/box.height))),col:1};
+        }
+        node=node.parentElement;
+      }
+    }
+    function valueOf(line,col){
+      const cell=line.cells[col],k=columns[col];
+      if(!cell)return '';
+      if(k==='REQ')return cell.value??cell.textContent;
+      if(k==='HORA'&&line.i<6&&line.live)return cell.firstChild?.textContent.trim()||'';
+      const input=cell.querySelector('input');
+      if(input)return input.value||input.dataset.auto||'';
+      const change=cell.querySelector('.change-set')||cell.closest('.change-set');
+      if(change)return [...change.children].map(n=>n.textContent).join(' ');
+      const text=cell.textContent.trim();
+      return text==='—'||text==='+'?'':text;
+    }
+    function bounds(){
+      return {r0:Math.min(range.row,range.toRow),r1:Math.max(range.row,range.toRow),
+        c0:Math.min(range.col,range.toCol),c1:Math.max(range.col,range.toCol)};
+    }
+    function unpaint(){
+      for(const cell of painted){
+        cell.classList.remove('in-range','range-start');
+        cell.style.removeProperty('--range-edge');
+      }
+      painted=[];
+    }
+    function clearRange(){
+      if(drag?.moving){drag=null;ignoreClick=true;cancelAnimationFrame(edgeFrame);edgeFrame=0;}
+      range=null;unpaint();rangeInfo.hidden=true;panel.classList.remove('selecting-cells');
+    }
+    function paintRange(){
+      unpaint();
+      const {r0,r1,c0,c1}=bounds(),output=[],seen=new Set();
+      let sum=0,timed=0,minutes=0,n=0;
+      for(let r=r0;r<=r1;r++){
+        const line=range.lines[r];
+        if(line.i===6&&r!==r0&&r!==r1)continue; // não contar subtotais intermediários
+        const values=[];
+        for(let c=c0;c<=c1;c++){
+          const cell=line.cells[c];
+          if(!cell||seen.has(cell)){values.push('');continue;}
+          seen.add(cell);n++;
+          const value=valueOf(line,c).replace(/[\r\n\t]+/g,' ');
+          values.push(value);
+          if(quantity.has(columns[c])&&/^\d+$/.test(value))sum+=Number(value);
+          if(!['HORA','CHANGE','CRANE','DRIVER','REQ'].includes(columns[c])&&/^\d+:\d\d$/.test(value)){
+            const [h,m]=value.split(':').map(Number);minutes+=h*60+m;timed++;
+          }
+          cell.classList.add('in-range');
+          if(r===range.row&&c===range.col)cell.classList.add('range-start');
+          const edge=[];
+          if(c===c0)edge.push('2px 0');
+          if(c===c1)edge.push('-2px 0');
+          if(r===r0||line.i===0)edge.push('0 2px');
+          if(r===r1||line.i===5&&range.lines[r+1]?.i===6&&r+1!==r1)edge.push('0 -2px');
+          cell.style.setProperty('--range-edge',edge.map(x=>'inset '+x+' var(--range-color)').join(',')||'none');
+          painted.push(cell);
+        }
+        output.push(values.join('\t'));
+      }
+      range.tsv=output.join('\r\n');
+      panel.classList.add('selecting-cells');
+      rangeInfo.replaceChildren(el('span',n+(n===1?' célula':' células')),el('strong','Soma: '+sum.toLocaleString('pt-BR')));
+      if(timed)rangeInfo.append(el('strong','Tempo: '+time(minutes)));
+      rangeInfo.append(el('small','Ctrl+C  Copiar   ·   Esc  Limpar seleção'));
       rangeInfo.hidden=false;
     }
-    function eachCell(fn){const b=bounds();for(let r=b.r0;r<=b.r1;r++)for(let c=b.c0;c<=b.c1;c++)fn(r,fields[c],c);}
-    function gridKeys(event,input,index,code){
+    function extend(pos){
+      if(!pos||range.toRow===pos.row&&range.toCol===pos.col)return;
+      range.toRow=pos.row;range.toCol=pos.col;paintRange();
+    }
+    function start(model,pos){
+      range={...model,...pos,toRow:pos.row,toCol:pos.col};paintRange();
+    }
+    function track(){
+      edgeFrame=0;
+      if(!drag?.moving)return;
+      if(!drag.anchor.isConnected){clearRange();return;}
+      const {x,y}=drag;
+      const top=window.vosPeriodView?.top()||0;
+      const scroller=drag.anchor.closest('.sheet-scroll,.period-preview');
+      const box=scroller.getBoundingClientRect();
+      const dx=x>box.right-12?12:x<box.left+12?-12:0;
+      const dy=y>innerHeight-22?12:y<top+10?-12:0;
+      const left=scroller.scrollLeft,scroll=window.scrollY;
+      if(dx)scroller.scrollLeft+=dx;
+      if(dy)window.scrollBy(0,dy);
+      const py=Math.max(top+1,Math.min(innerHeight-1,y));
+      const node=document.elementFromPoint(Math.max(box.left+2,Math.min(box.right-2,x)),py);
+      extend(point(range,node,py));
+      if(left!==scroller.scrollLeft||scroll!==window.scrollY)edgeFrame=requestAnimationFrame(track);
+    }
+    document.addEventListener('pointerdown',e=>{
+      ignoreClick=false;
+      if(e.button!==0)return;
+      if(range&&!e.shiftKey)clearRange();
+      if(!e.isPrimary||e.pointerType==='touch'||e.target.closest('.excel-reset,select'))return;
+      const anchor=e.target.closest('.sheet-value,.excel-cells label,.period-hour span,.sheet-sum,.period-matrix>strong,#phrase-hours button,.period-req');
+      if(!anchor||!panel.contains(anchor)){if(range)clearRange();return;}
+      drag={anchor,id:e.pointerId,x:e.clientX,y:e.clientY,initial:e.target};
+      if(e.shiftKey){
+        const model=range||table(),pos=point(model,e.target,e.clientY);
+        const first=range||point(model,document.activeElement);
+        if(first&&pos){
+          e.preventDefault();ignoreClick=true;drag=null;
+          if(!range)start(model,first);
+          extend(pos);
+        }
+      }
+    },true);
+    panel.addEventListener('dragstart',e=>{if(drag)e.preventDefault();});
+    document.addEventListener('pointermove',e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      if(!(e.buttons&1)){finish(e);return;}
+      if(!drag.moving){
+        if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;
+        const model=table(),first=point(model,drag.initial,drag.y);
+        const next=point(model,document.elementFromPoint(e.clientX,e.clientY),e.clientY);
+        if(!first||!next||first.row===next.row&&first.col===next.col)return;
+        drag.moving=true;
+        panel.setPointerCapture(e.pointerId);
+        window.getSelection()?.removeAllRanges();
+        if(document.activeElement?.tagName==='INPUT'&&document.activeElement.selectionStart!=null)document.activeElement.setSelectionRange?.(0,0);
+        start(model,first);
+      }
+      drag.x=e.clientX;drag.y=e.clientY;
+      if(!edgeFrame)track();
+    },true);
+    function finish(e){
+      if(!drag||drag.id!==e.pointerId)return;
+      if(drag.moving){ignoreClick=true;cancelAnimationFrame(edgeFrame);edgeFrame=0;}
+      drag=null;
+    }
+    document.addEventListener('pointerup',finish,true);
+    document.addEventListener('pointercancel',finish,true);
+    panel.addEventListener('click',e=>{
+      if(ignoreClick&&e.detail){ignoreClick=false;e.preventDefault();e.stopPropagation();}
+    },true);
+    document.addEventListener('copy',e=>{
+      if(!e.clipboardData)return;
+      if(!range){
+        const field=document.activeElement;
+        if(grid.contains(field)&&field.matches('.excel-cells input')&&field.selectionStart===field.selectionEnd){
+          const v=field.value||field.dataset.auto;
+          if(v){e.preventDefault();e.clipboardData.setData('text/plain',v);}
+        }
+        return;
+      }
+      e.preventDefault();e.clipboardData.setData('text/plain',range.tsv);
+      rangeInfo.querySelector('small').textContent='Copiado   ·   Esc  Limpar seleção';
+    });
+    document.addEventListener('focusin',e=>{if(range&&!drag&&!grid.contains(e.target))clearRange();});
+    window.addEventListener('vos-view',clearRange);
+    window.addEventListener('blur',()=>{if(drag){clearRange();drag=null;}});
+    const arrows={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
+    document.addEventListener('keydown',e=>{
+      if(e.isComposing||e.altKey)return;
+      if(e.key==='Escape'&&range){e.preventDefault();clearRange();return;}
+      const delta=arrows[e.key];
+      if(e.shiftKey&&delta&&!e.ctrlKey&&!e.metaKey&&(range||grid.contains(e.target))){
+        if(!range){
+          const model=table(),first=point(model,e.target);
+          if(!first)return;
+          start(model,first);
+        }
+        e.preventDefault();e.stopPropagation();
+        const row=Math.max(0,Math.min(range.lines.length-1,range.toRow+delta[0]));
+        const col=Math.max(0,Math.min(columns.length-1,range.toCol+delta[1]));
+        extend({row,col});return;
+      }
+      if(!range)return;
+      const ctrl=e.ctrlKey||e.metaKey;
+      if(ctrl&&e.key.toLowerCase()==='c'||['Shift','Control','Meta'].includes(e.key))return;
+      const repeat=ctrl&&e.key.toLowerCase()==='d';
+      if(repeat||!ctrl&&['Delete','Backspace'].includes(e.key)){
+        e.preventDefault();e.stopPropagation();
+        const {r0,r1,c0,c1}=bounds(),lines=range.lines;
+        if(lines.slice(r0,r1+1).some(l=>!l.live||l.i===6)||columns.slice(c0,c1+1).some(k=>!inputs.has(k))){
+          notify('Para alterar valores, selecione apenas campos editáveis do período em edição.');return;
+        }
+        let n=0;
+        for(let r=r0+(repeat?1:0);r<=r1;r++)for(let c=c0;c<=c1;c++){
+          const f=columns[c];
+          if(E.setCell(keyFor(lines[r].i),f,repeat?valueAt(lines[r0].i,f):''))n++;
+        }
+        clearRange();if(n)E.commitCells();
+        notify(n?(repeat?'Valores de cima repetidos':n+' células apagadas · Ctrl+Z desfaz'):'Selecione mais de uma hora para repetir.');return;
+      }
+      clearRange();
+    },true);
+    function gridKeys(event,input,code){
       const {key,shiftKey}=event,ctrl=event.ctrlKey||event.metaKey;
       if(event.isComposing||event.altKey)return false;
-      const arrows={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]};
-      if(shiftKey&&!ctrl&&arrows[key]){
-        event.preventDefault();
-        if(!range)range={row:active,col:index,toRow:active,toCol:index};
-        range.toRow=Math.max(0,Math.min(5,range.toRow+arrows[key][0]));
-        range.toCol=Math.max(0,Math.min(fields.length-1,range.toCol+arrows[key][1]));
-        paintRange();return true;
-      }
-      const multi=range&&bounds()&&(bounds().r0!==bounds().r1||bounds().c0!==bounds().c1);
-      if(multi&&!ctrl&&(key==='Delete'||key==='Backspace')){
-        event.preventDefault();
-        let n=0;eachCell((r,f)=>{if(window.vosExcel.setCell(keyFor(r),f,''))n++;});
-        window.vosExcel.commitCells();clearRange();
-        notify(n+' células apagadas · os tempos automáticos voltam · Ctrl+Z desfaz');return true;
-      }
-      if(multi&&ctrl&&key.toLowerCase()==='c'){
-        event.preventDefault();
-        const b=bounds(),lines=[];
-        for(let r=b.r0;r<=b.r1;r++){const line=[];for(let c=b.c0;c<=b.c1;c++)line.push(valueAt(r,fields[c]));lines.push(line.join('\t'));}
-        navigator.clipboard?.writeText(lines.join('\r\n')).then(()=>notify('Células copiadas'),()=>notify('O navegador não deixou copiar.'));
-        return true;
-      }
       if(ctrl&&!shiftKey&&key.toLowerCase()==='d'){
         event.preventDefault();
-        if(multi){
-          const b=bounds();let n=0;
-          eachCell((r,f)=>{if(r>b.r0&&window.vosExcel.setCell(keyFor(r),f,valueAt(b.r0,f)))n++;});
-          window.vosExcel.commitCells();clearRange();notify(n?'Valores de cima repetidos':'Selecione mais de uma hora para repetir.');
-        }else if(active>0){
+        if(active>0){
           const v=valueAt(active-1,code);
           input.value=v;input.dispatchEvent(new Event('input',{bubbles:true}));input.select();
           if(!v)notify('A hora de cima está vazia nesta coluna.');
         }else notify('Primeira hora da escala · não há hora acima.');
         return true;
       }
-      if(range&&!shiftKey&&key!=='Shift'&&key!=='Control'&&key!=='Meta')clearRange();
       return false;
     }
     // Cola um bloco copiado do Excel (várias células) a partir da célula atual,
@@ -373,7 +548,8 @@
       window.vosExcel.commitCells();
       notify(ok+(ok===1?' valor colado':' valores colados')+(bad.length?' · ignorados: '+bad.slice(0,4).join(', '):'')+(over?' · '+over+' linha(s) além da última hora':'')+' · Ctrl+Z desfaz');
     }
-    grid.after(rangeInfo);
+    document.body.append(rangeInfo);
+    window.addEventListener('vos-progress-updated',()=>{if(range)clearRange();});
     for(let i=0;i<6;i++){
       const cells=new Map();
       for(let j=2;j<columns.length;j++){
@@ -394,7 +570,7 @@
           const change=el('button');change.type='button';
           change.onclick=()=>{select(i);window.vosStatement.change();};
           cell.append(change);
-        }else cell.onclick=()=>select(i,code);
+        }else cell.onclick=e=>select(i,code,e.detail>0);
         cells.set(code,cell);grid.append(cell);
       }
       rows.push(cells);
@@ -402,7 +578,7 @@
     const controls=el('div','','sheet-actions');
     $('summary-drawer').append(controls);
     controls.append(panel.querySelector('.excel-recalculate'));
-    $('summary-drawer').append(el('span','Atalhos na grade · Setas andam  ·  Shift+setas selecionam  ·  Ctrl+D repete de cima  ·  Ctrl+V cola do Excel  ·  Ctrl+Z desfaz  ·  Ctrl+Y refaz  ·  Ctrl+M metas  ·  Enter ↓  ·  Shift + Enter ↑  ·  Tab →  ·  Alt + ← → hora  ·  Alt + 1 a 5 terno  ·  Alt + P próxima pendência','sheet-hint'));
+    $('summary-drawer').append(el('span','Atalhos na grade · Setas andam  ·  Arraste ou Shift+setas para selecionar  ·  Ctrl+C copia o intervalo  ·  Ctrl+D repete de cima  ·  Ctrl+V cola do Excel  ·  Ctrl+Z desfaz  ·  Ctrl+Y refaz  ·  Ctrl+M metas  ·  Enter ↓  ·  Shift + Enter ↑  ·  Tab →  ·  Alt + ← → hora  ·  Alt + 1 a 5 terno  ·  Alt + P próxima pendência','sheet-hint'));
   }
   function sheetData(states,slot,requested){
     const summary={TOTAL:0};
@@ -424,7 +600,12 @@
     });
     return {lines,summary};
   }
-  window.vosPeriodSheet={sheetData,select};
+  function changeTime(hour,minute){
+    if(!Number.isFinite(minute))return 'sem hora';
+    const m=(hour*60+minute)%1440;
+    return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  }
+  window.vosPeriodSheet={sheetData,select,changeTime};
   // Troca de linha sem nada pular: todas as linhas têm a mesma altura e os valores
   // ficam parados. Só a faixa da linha ativa e o contorno da célula deslizam, por
   // transform (interface.css). Trocar de terno, escala ou navio posiciona direto.
@@ -457,7 +638,7 @@
     if(!states||!panel)return;
     if(!grid)mount(panel);
     lastStates=states;
-    if(active!==window.getVosSchedule().hour&&range)range=null;
+
     active=window.getVosSchedule().hour;
     tick();
     period.value=String(window.getVosSchedule().shift);
@@ -482,13 +663,13 @@
             const picker=cell.firstChild,name=window.gangHours.driverAt({...slot,hour:r.index});
             if(name&&!optionsFor('DRIVER').includes(name))driverList.append(new Option(name,name));
             if(document.activeElement!==picker)picker.value=name;picker.setAttribute('aria-label','Operador '+r.label);
+            picker.title=name?name+' · '+r.label:'Escolher operador · '+r.label;
             cell.classList.toggle('missing-driver',requested&&r.hasData&&!!r.equipment&&!name);
           }else if(code==='CHANGE'){
             // Mostra o que houve e a hora; vazio fica só um "+" discreto.
             const b=cell.firstChild,kind=adjust.change;
             if(kind){
-              const m=Number.isFinite(adjust.changeMinute)?(parseInt(r.label,10)*60+adjust.changeMinute)%1440:null;
-              const at=m==null?'sem hora':String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+              const at=changeTime(parseInt(r.label,10),adjust.changeMinute);
               const name=document.createElement('b'),when=document.createElement('small');
               name.textContent=kind;when.textContent=at;b.replaceChildren(name,when);
               b.className='change-set change-'+kind.toLowerCase();
@@ -537,6 +718,5 @@
       if(cell.textContent!==String(shown))cell.textContent=shown;
     }
   }
-  window.addEventListener('vos-progress-updated',()=>{if(grid&&!range)grid.querySelectorAll('.in-range').forEach(n=>n.classList.remove('in-range'));});
   window.addEventListener('vos-progress-updated',e=>render(e.detail?.states));
 })();

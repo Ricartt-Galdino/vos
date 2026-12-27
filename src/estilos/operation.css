@@ -1,0 +1,104 @@
+/* Navigation and common controls */
+body>header>small{font-size:var(--t-1);color:var(--text-4)}
+body[data-view=ships] #global-context-controls>.global-control:first-child{display:none}
+#main-sidebar #nav-automatic{font-size:12.5px}
+#main-sidebar .sidebar-nav-settings{border:0;padding:0;margin:0}
+#other-tools summary{list-style:none;color:var(--text-4);cursor:pointer;padding:9px 13px;font-size:var(--t-3);font-weight:600;border-radius:var(--r-2)}
+#other-tools summary:before{display:inline-block;content:"•••";width:28px;letter-spacing:1px}
+#other-tools summary:after{content:"⌄";float:right}
+#other-tools[open] summary:after{transform:rotate(180deg)}
+#other-tools[open]{border-radius:var(--r-3)}
+body main{padding-inline:clamp(16px,2vw,32px)}
+:is(#ships-view,#overview-view,#analysis-view,#learning-view,#automatic-view){width:100%;margin-inline:auto}
+
+/* Keep the crew and hour in view while checking the two Excel ranges. */
+main .phrase-panel{margin:0 auto;}
+.phrase-panel .vos-breadcrumb{position:sticky;top:calc(var(--nav) + 4px);z-index:12;border:0;border-bottom:1px solid var(--line);border-left:5px solid var(--accent)}
+.vos-breadcrumb .breadcrumb-gang{font-size:18px;padding:6px 12px}
+.vos-breadcrumb .breadcrumb-hour,.vos-breadcrumb .breadcrumb-ship{font-size:var(--t-6)}
+.vos-breadcrumb .equipment-control{font-weight:650}
+.phrase-panel .phrase-schedule{align-items:center;}
+.phrase-schedule :is(#phrase-hours,#terno-selector){gap:5px}
+.phrase-schedule #phrase-hours button{min-height:44px;padding:5px 10px;font-weight:600}
+.phrase-schedule #phrase-hours .hour-state{font-size:var(--t-1);margin-top:2px}
+.phrase-schedule #phrase-hours button .hour-state:empty{display:none}
+.phrase-schedule #hourly-save:not(.save-failed){display:none}
+.phrase-schedule #hourly-save.save-failed{color:var(--red-text)}
+.phrase-schedule #phrase-current:empty{display:none}
+.phrase-panel .pa-tools{gap:var(--s-2)}
+.pa-context{flex:1;min-width:min(100%,310px)}
+.pa-context span{color:var(--text-2)}
+.pa-commands{gap:6px}
+.pa-tools button,.pa-more>summary{padding:6px 9px;font:600 12px/1.45 var(--f-ui)}
+.pa-more{position:relative;order:2}
+.pa-more summary{cursor:pointer;border:1px solid var(--line-2);border-radius:var(--r-2);list-style:none;color:var(--text-2)}
+.pa-more summary:after{content:"  ⌄"}
+.pa-more>div{position:absolute;right:0;top:calc(100% + 4px);width:205px;display:grid;}
+.pa-more>div button,.pa-more #phrase-edit{padding:9px;}
+.phrase-panel #phrase-buttons{margin:8px 0 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(83px,1fr));gap:5px}
+.phrase-panel #phrase-buttons button{min-width:0;width:100%;height:100%;min-height:46px;padding:5px 3px;line-height:1.2;font-size:var(--t-3)}
+.phrase-panel #phrase-buttons button small{margin:3px 0 0;line-height:1.2;font-size:10px}
+.phrase-panel :is(#phrase-result,.phrase-highlight){padding:10px 13px;}
+.phrase-panel .phrase-bottom{margin-top:7px;min-height:0;padding:0;gap:6px}
+.phrase-panel .excel-panel{border-radius:0}
+.phrase-panel .excel-panel .excel-context{display:none}
+.phrase-panel .excel-content{padding:0}
+.excel-panel .excel-content>h3,.excel-content .xl-tracking{margin:0 0 9px}
+.excel-blocks{gap:10px}
+.excel-panel .excel-block-heading{min-height:0;padding:6px 9px;background:var(--surface-2)}
+.excel-panel .excel-block-heading button{min-height:32px;padding:6px 9px;min-width:auto}
+.excel-panel .excel-block-heading button[data-copy-block=stops]{min-width:auto}
+.excel-block .excel-scroll{padding:7px}
+.excel-panel .excel-cells{gap:3px}
+.excel-panel .excel-cells label{padding:4px 1px}
+.excel-panel .excel-cells .excel-description{margin-top:3px;min-height:36px;line-height:12px;overflow-wrap:anywhere}
+.excel-panel .excel-cells input{min-height:31px;margin-top:4px;font-size:var(--t-2);padding:4px 1px}
+.excel-content .pa-balance{gap:10px;margin-top:9px}
+.phrase-panel .occurrence-summary{margin-top:15px;padding-top:14px}
+.af-done>.af-primary{margin:16px 0 0}
+.af-box>.af-inline{margin:10px 0}
+#automatic-view .af-head small{display:none}
+#automatic-view .af-box{padding:var(--s-4) var(--s-5);margin-top:13px}
+#automatic-view .af-row{padding-block:11px}
+#automatic-view .af-route{font-size:var(--t-2)}
+#automatic-view .af-output{margin-top:7px}
+#automatic-view .af-row:has(.af-action input[type=text]:placeholder-shown) .af-action input[type=text]:placeholder-shown{background:var(--amber-soft);border-color:var(--amber-line)}
+@media(min-width:1280px){
+  .phrase-panel #phrase-buttons{grid-template-columns:repeat(15,minmax(0,1fr))}
+  .phrase-panel #phrase-buttons button small{font-size:10px;overflow-wrap:anywhere}
+  .excel-blocks{grid-template-columns:minmax(0,7fr) minmax(0,12fr)}
+  .excel-panel .excel-cells{grid-template-columns:repeat(7,minmax(43px,1fr))}
+  .excel-panel .excel-cells[data-block=stops]{grid-template-columns:repeat(12,minmax(43px,1fr))}
+}
+@media(min-width:801px) and (max-width:1279px){
+  .phrase-panel #phrase-buttons{grid-template-columns:repeat(8,minmax(0,1fr))}
+}
+@media(max-width:1130px){
+  .pa-commands{flex-wrap:wrap}
+}
+@media(max-width:800px){
+  body main{padding-inline:12px}
+  .vos-breadcrumb .breadcrumb-date{display:none}
+  .vos-breadcrumb :is(.breadcrumb-hour,.breadcrumb-gang,.breadcrumb-ship){font-size:15px}
+  .phrase-panel .pa-commands{width:100%;gap:5px}
+  .phrase-panel .pa-tools button,.pa-more>summary{padding:6px;font-size:var(--t-1)}
+  .phrase-panel .phrase-bottom button{padding-inline:8px}
+  #automatic-view .af-box{padding:var(--s-3)}
+}
+@media(max-width:640px){
+  body:has(#global-context-controls:not([hidden])){--nav:132px}
+  body:has(#global-context-controls:not([hidden]))>header{height:var(--nav);align-content:center;gap:3px 10px}
+  body>header #global-context-controls{display:grid;grid-template-columns:1fr 1fr;padding:0;overflow:visible}
+  #global-context-controls :is(.schedule-toolbar,.global-control,.schedule-toolbar label){width:100%;min-width:0;margin:0;gap:5px;display:flex;align-items:center}
+  #global-context-controls :is(.global-control span,.schedule-toolbar label:before){font-size:9px;letter-spacing:.3px;margin:0}
+  #global-context-controls :is(#global-ship-select,#phrase-date){width:100%;min-width:0;max-width:none;padding:6px;font-size:var(--t-2)}
+  body[data-view=ships] #global-context-controls .schedule-toolbar{grid-column:1/-1}
+  #global-context-controls .global-scale{grid-column:1/-1}
+  #global-context-controls #phrase-shifts{flex:1;}
+  #global-context-controls #phrase-shifts button{flex:1;}
+  .pa-commands .pa-more{margin-left:auto}
+  .phrase-panel .vos-breadcrumb{top:calc(var(--nav) + 4px)}
+  .phrase-panel .excel-content .excel-block .excel-cells[data-block=stops]{grid-template-columns:repeat(6,minmax(44px,1fr));row-gap:var(--s-2)}
+  .phrase-panel .excel-content .excel-block .excel-cells[data-block=moves]{grid-template-columns:repeat(4,minmax(48px,1fr));row-gap:var(--s-2)}
+  .excel-panel .excel-block-heading h4{font-size:var(--t-2)}
+}

@@ -1,0 +1,260 @@
+/* VOS 4.0 · separação visual das abas, células de entrada e fórmulas */
+.book-nav,.book-head,.book-title,.book-save,.start-picker,.book-warning{display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap}
+.book-nav{margin:0 -14px;padding:6px 14px 0;border-block:1px solid var(--line);}
+.book-nav button,.book-main button,.book-dialog button,.book-warning button{font:600 12px/1.25 var(--f-ui);color:var(--text);border:1px solid var(--line-2);border-radius:var(--r-1);cursor:pointer;background:var(--surface);padding:7px 12px}
+.book-nav #terno-selector{gap:var(--s-1)}
+.book-nav #terno-selector:before{display:none}
+.book-nav #terno-selector button[data-gang],.book-nav>button:first-child{border:1px solid var(--line-3);border-bottom:none;border-radius:var(--r-2) var(--r-2) 0 0;padding:9px 14px;font:700 12px/1.2 var(--f-ui)}
+.book-nav>button:first-child{text-transform:uppercase}
+.book-nav>button:nth-last-child(2){margin-left:auto}
+.book-nav>button:nth-last-child(-n+2){margin-bottom:5px;padding:5px 10px}
+.book-nav button:hover,.book-nav #terno-selector button[data-gang]:hover,.book-dialog button:hover,.book-main button:hover{filter:brightness(.94)}
+.phrase-panel:not(.book-open)>.book-main,.phrase-panel.book-open>:not(.vos-breadcrumb,.book-main,.book-nav),.gang-hours label:first-child,.book-warning[hidden]{display:none!important}
+.phrase-panel.book-open .breadcrumb-gang,.phrase-panel.book-open .breadcrumb-separator{display:none}
+.book-main{padding:14px 0;display:grid;grid-template-columns:minmax(300px,1fr) minmax(330px,1.45fr);gap:18px}
+.book-title{grid-column:1/-1;justify-content:space-between;border-bottom:2px solid var(--strong);padding-bottom:10px}
+.book-title h2{font-size:19px;margin:0;text-transform:uppercase;color:var(--text);letter-spacing:.4px}
+.book-form,.book-results,.book-metrics{display:grid;gap:14px;align-content:start;min-width:0}
+.book-card{color:var(--text);min-width:0}
+.book-card h4{margin:0;background:var(--surface-2);color:var(--text);font:700 12px/1.4 var(--f-ui);letter-spacing:.45px;text-transform:uppercase;padding:7px 11px}
+.book-card>div,.book-card label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0;border-top:1px solid var(--line);padding:5px 11px;font:12px/1.35 var(--f-ui);font-variant-numeric:tabular-nums}
+.book-card label{display:grid;grid-template-columns:minmax(110px,1fr) minmax(172px,1.2fr);padding:0 0 0 11px;font-weight:600}
+.book-card input{margin:0;min-width:0;width:100%;box-sizing:border-box;border:none;padding:5px 9px;border-radius:0;font:13px/1.4 var(--f-ui);}
+.book-card input:focus{outline-offset:-2px;}
+.book-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.book-main .mph-gauges>div{padding:15px 0}
+.book-save{justify-content:flex-end;font-size:var(--t-2);color:var(--text-2)}
+.book-dialog{padding:var(--s-4) var(--s-5);width:min(560px,95vw);max-height:90vh;border:0;border-radius:var(--r-4);color:var(--text);background:var(--surface);font:13px/1.5 var(--f-ui)}
+.book-dialog::backdrop{background:#0b233b88}
+.book-head{position:sticky;top:-16px;z-index:2;background:var(--surface);margin-top:-16px;padding:var(--s-3) 0;border-bottom:1px solid var(--line);justify-content:space-between;font-size:var(--t-5)}
+.book-head button{font-size:var(--t-6);line-height:1;padding:6px 10px}
+.book-period{display:grid;gap:var(--s-2);grid-template-columns:1fr auto 140px;align-items:center;padding:5px;border-bottom:1px solid var(--line)}
+.book-period.current{background:var(--blue-soft)}
+.book-period button{text-align:left;border:0;background:transparent;color:var(--blue-text)}
+.book-dialog :is(.book-issue,.book-period button):hover{background:var(--surface-2)}
+.book-dialog :is(input,select){min-width:0;border:1px solid var(--line-2);background:var(--surface);color:var(--text);font:12px var(--f-ui);padding:6px;border-radius:var(--r-1)}
+.book-dialog select:has(option[value="1"]:checked){color:var(--green-text);background:var(--green-soft)}
+.book-dialog.period-view{width:min(1700px,97vw)}
+.period-view .book-head{z-index:3}
+.scale-table{overflow:auto;max-height:60vh;border:1px solid var(--line-2)}
+.scale-group,.scale-table .scale-label{min-width:1170px}
+.scale-table .book-period{grid-template-columns:260px 150px 50px 95px;border-block:1px solid var(--line-2);margin-top:4px;padding:3px}
+.scale-table .current{background:var(--blue-soft);box-shadow:inset 3px 0 var(--accent)}
+.scale-table .scale-row{display:grid;grid-template-columns:60px 60px 100px repeat(21,minmax(0,1fr)) 60px;align-items:stretch;font:11px/1.25 var(--f-ui);color:var(--text);text-align:center;background:var(--surface);border:0;padding:0;gap:0;width:100%;border-radius:0}
+.scale-row>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:var(--s-1) 0;border-right:1px dotted var(--line-3);border-bottom:1px dotted var(--line-3)}
+.scale-table .scale-label{position:sticky;top:0;z-index:1}
+.scale-table .scale-label b{padding-block:8px}
+.scale-table .scale-on button.scale-row{background:var(--blue-soft)}
+.scale-table .scale-row:hover:not(.scale-label,.scale-total){filter:none}
+.scale-group:not(.scale-on) .scale-total b:not(:first-child){color:transparent}
+.scale-table .book-period button:last-child{font-size:var(--t-1)}
+.start-picker{margin-top:14px}
+.change-form{display:grid;gap:var(--s-3);padding-top:14px}
+.change-form label{display:grid;gap:var(--s-1)}
+.change-form label:nth-child(3),.change-form p{grid-column:1/-1}
+.change-form button{grid-column:2}
+.change-form :disabled,.gang-hours button:disabled{opacity:.55;cursor:default}
+.book-warning{background:var(--amber-soft);color:var(--amber-text);font-size:var(--t-3);padding:6px 10px;margin-block:6px;justify-content:space-between}
+.book-summary{display:grid;min-width:0}
+.book-summary .book-card h4{background:var(--surface-2);text-align:center;border-bottom:1px solid var(--line-3)}
+.book-summary .book-card>div{border:0}
+.book-summary .book-card>div b{color:var(--blue-text)}
+.book-summary .book-card>div b[class]{min-width:42px;text-align:center;padding:0 3px;border-radius:3px}
+.book-summary .book-card>div b.at-goal{color:var(--green-text);background:var(--green-soft)}
+.book-summary .book-card>div b.near-goal{color:var(--amber-text);background:var(--amber-soft)}
+.book-summary .book-card>div b.under-goal{color:var(--red-text);background:var(--red-soft)}
+.book-dialog p{color:var(--text-2);font:13px/1.5 var(--f-ui)}
+.book-summary .book-card>div{font-size:var(--t-1);padding:4px 6px;gap:2px}
+.book-summary .book-card h4{font-size:10px;white-space:nowrap;padding:5px 2px}
+.book-summary{grid-template-columns:1fr 1.24fr .74fr;gap:var(--s-1)}
+.phrase-panel .period-strip{display:grid;grid-template-columns:minmax(180px,20%) minmax(320px,33%) 1fr;gap:10px}
+.phrase-panel .period-strip .period-list{min-width:0;max-width:100%;margin:0}
+.phrase-panel .period-strip .period-line{min-height:94px;flex-basis:100%}
+.gang-hours{margin:6px 0 9px}
+.gang-hours button{min-height:28px}
+.phrase-panel .excel-panel .excel-blocks.vos-sheet{
+ min-width:var(--matrix-min,1320px);grid-template-columns:var(--tracks,64px 35px 72px 112px repeat(7,minmax(0,1fr)) 54px repeat(12,minmax(0,1fr)) 54px 66px);
+ --row-height:30px;--focus-height:38px
+}
+.phrase-panel .vos-sheet .sheet-band{grid-column:1/5}
+.phrase-panel .vos-sheet .excel-block:first-of-type .excel-block-heading{grid-column:5/13}
+.phrase-panel .vos-sheet .excel-block:last-of-type .excel-block-heading{grid-column:13/27}
+.phrase-panel .excel-content .vos-sheet .excel-block .excel-cells[data-block=moves]{grid-column:5/12}
+.phrase-panel .excel-content .vos-sheet .excel-block .excel-cells[data-block=stops]{grid-column:13/25}
+.phrase-panel .vos-sheet .sheet-label[data-field=REQ] span{display:none}
+.phrase-panel .vos-sheet .sheet-label[data-field=REQ]{justify-content:center}
+.phrase-panel .vos-sheet [data-field=CRANE]{left:99px}
+.phrase-panel .vos-sheet [data-field=DRIVER]{position:sticky;left:171px;z-index:3;}
+.phrase-panel .vos-sheet .sheet-label[data-field=REQ],.vos-sheet .req-select{position:sticky;left:64px;z-index:3}
+.phrase-panel .vos-sheet .req-select{
+  grid-area:3/2/9/3;writing-mode:vertical-rl;transform:rotate(180deg);width:100%;height:100%;min-width:0;min-height:0;appearance:none;cursor:pointer;
+  border:0;border-inline:1px solid var(--line-2);text-align:center;padding:0
+}
+.phrase-panel .vos-sheet .req-select:hover{box-shadow:inset 0 0 0 2px var(--blue)}
+.vos-sheet .req-select option{writing-mode:horizontal-tb}
+.phrase-panel .vos-sheet .sheet-label[data-field=REQ]::after{content:"▾";color:var(--blue-text);font:10px/1 var(--f-ui)}
+.vos-sheet [data-field=DRIVER] select,.vos-sheet [data-field=CHANGE] button{width:100%;min-width:0;height:100%;padding:0 3px;font:600 11px var(--f-ui);border:0;background:transparent;color:inherit;text-align:center;cursor:pointer}
+.phrase-panel .sheet-scroll{scroll-padding-left:283px}
+@media(max-width:1450px){
+ .phrase-panel .period-strip{grid-template-columns:minmax(174px,18%) minmax(300px,34%) 1fr}
+}
+@media(min-width:1200px) and (max-width:1630px){
+
+ .phrase-panel .vos-sheet [data-field=CRANE]{left:90px}
+ .phrase-panel .vos-sheet [data-field=DRIVER]{left:153px}
+ .phrase-panel .vos-sheet [data-field=CHANGE] button{padding:0 1px}
+ .phrase-panel .vos-sheet [data-field=CHANGE] button.change-set :is(b,small){font-size:9.5px;letter-spacing:0}
+ .phrase-panel .vos-sheet .excel-block .excel-block-heading button[data-copy-block]:not(.copy-success){padding-inline:6px}
+ .phrase-panel .vos-sheet .sheet-label[data-field=REQ],.phrase-panel .vos-sheet .req-select{left:58px}
+ .phrase-panel .vos-sheet .sheet-label[role=button] strong{padding-inline:2px!important}
+ .phrase-panel .vos-sheet .sheet-value select{font-size:10px;padding:0}
+}
+@media(min-width:1200px) and (max-width:1300px){
+ .sheet-copy-bar{display:flex;gap:6px;padding:5px 0}
+ .sheet-copy-bar button[data-copy-block]{display:flex;align-items:center;justify-content:center;gap:5px;flex:1;padding:6px;}
+}
+@media(max-width:1150px){
+ .phrase-panel .period-strip{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+ .phrase-panel .period-strip .mph-panel{grid-column:1/-1}
+ .book-main{grid-template-columns:1fr}
+}
+@media(max-width:680px){
+ .phrase-panel .period-strip{display:flex;flex-direction:column;align-items:stretch}
+ .phrase-panel .period-strip .mph-panel{flex:auto}
+ .book-metrics{grid-template-columns:1fr}
+ .book-nav #terno-selector{overflow:auto;flex-wrap:nowrap;min-width:0;width:100%}
+ .book-nav #terno-selector button[data-gang]{white-space:nowrap}
+ .phrase-panel .vos-sheet [data-field=DRIVER],.phrase-panel .vos-sheet [data-field=CRANE],.phrase-panel .vos-sheet .sheet-band{position:static}
+ .phrase-panel .sheet-scroll{scroll-padding-left:99px}
+ .book-period{grid-template-columns:1fr 126px}
+ .book-period span{display:none}
+}
+
+/* Operação por navio */
+#sidebar-context .port-link{width:100%;text-align:left;font-size:var(--t-3)}
+#sidebar-context .port-link strong{overflow-wrap:anywhere}
+.book-nav{align-items:flex-end;}
+.book-nav #terno-selector button[data-gang]{display:grid;gap:3px;min-width:88px;background:var(--surface);border-color:var(--line-2);color:var(--text)}
+.book-nav #terno-selector button.port-unused[aria-pressed=false]{background:transparent;color:var(--text-2);border-color:transparent}
+.book-nav #terno-selector button small{color:inherit;font-size:var(--t-1);font-weight:500;line-height:1.2}
+.port-hatches,.req-confirm{padding:12px 14px;border-radius:var(--r-2);background:var(--surface-2);color:var(--text);font-size:var(--t-3)}
+.req-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:var(--amber-text);background:var(--amber-soft)}
+.req-confirm span{flex:1 1 250px}
+.req-confirm button{border:1px solid var(--amber);border-radius:var(--r-2);padding:7px 10px;background:var(--surface);color:var(--amber-text)}
+
+@media(max-width:800px){
+ body[data-view=ships]{--nav:60px}
+ body[data-view=ships] #nav-backdrop{top:60px}
+}
+
+/* Períodos empilhados. Apenas o período em edição contém campos do VOS. */
+@media(min-width:1151px){.phrase-panel .period-strip{grid-template-columns:minmax(360px,39%) minmax(0,1fr)}}
+@media(min-width:681px) and (max-width:1150px){.phrase-panel .period-strip{grid-template-columns:1fr}}
+/* Uma única régua para o editor, as prévias e as colunas fixas. */
+.period-stack{
+ min-width:0;--hour-w:64px;--req-w:35px;--crane-w:72px;--driver-w:112px;
+ --gut-w:54px;--total-w:54px;--change-w:66px;--matrix-min:1320px;
+ --crane-x:calc(var(--hour-w) + var(--req-w));--driver-x:calc(var(--crane-x) + var(--crane-w));
+ --tracks:var(--hour-w) var(--req-w) var(--crane-w) var(--driver-w) repeat(7,minmax(0,1fr)) var(--gut-w) repeat(12,minmax(0,1fr)) var(--total-w) var(--change-w);
+}
+.period-stack .period-head{display:flex;align-items:center;}
+.period-stack .period-line{padding:0;border:0;background:transparent;flex:1;display:flex;align-items:center;text-align:left;color:inherit;}
+.period-stack .period-line strong{min-width:0}
+.period-stack .period-line span{margin-left:auto}
+.period-stack .period-line small{font-size:var(--t-1);white-space:nowrap}
+.period-stack .period-line small:before{display:none}
+.period-stack .period-line em{border-radius:var(--r-1);}
+.period-stack button{cursor:pointer}
+.period-stack .period-fold{font:600 16px/1 var(--f-ui);border-radius:var(--r-1);}
+.period-stack .period-plus{border:1px dashed var(--line-3);border-radius:var(--r-2);width:100%;}
+.period-stack .period-closed:not(.period-closing)>:not(:first-child){display:none!important}
+.period-closed .period-head{border-radius:var(--r-2)}
+.period-preview{overflow:auto;border:1px solid var(--line);border-top:0;scrollbar-width:thin}
+.period-matrix{display:grid;grid-template-columns:var(--tracks);min-width:var(--matrix-min);color:var(--text-2);text-align:center}
+.period-matrix .period-hour{grid-column:1/-1;display:grid;grid-template-columns:var(--tracks);border:0;padding:0;font:inherit;}
+.period-matrix :is(span,b,strong){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--line);border-bottom:1px solid var(--line);}
+.period-matrix b,.period-matrix strong{background:var(--surface-3);}
+.period-matrix .period-req{grid-row:2/8;grid-column:2;writing-mode:vertical-rl;transform:rotate(180deg);z-index:1;border:none;}
+.period-hour span:first-child,.period-matrix>b:first-child{position:sticky;left:0;font-weight:600;z-index:2}
+.period-stack .sheet-scroll{border-radius:0 0 var(--r-2) var(--r-2)}
+@media(max-width:1630px){
+ .period-stack{--hour-w:58px;--req-w:34px;--crane-w:63px;--driver-w:94px;--gut-w:42px;--total-w:46px;--change-w:60px;--matrix-min:1100px}
+}
+.period-stack :is(.sheet-scroll,.period-preview){scroll-padding-left:calc(var(--driver-x) + var(--driver-w));overflow-anchor:none}
+.phrase-panel .period-stack :is(.req-select,.period-req,.sheet-label[data-field=REQ],b[data-field=REQ]){position:sticky;left:var(--hour-w);z-index:3}
+@media(min-width:681px){
+ .phrase-panel .period-stack :is(.sheet-label,.sheet-value,.period-matrix>b,.period-hour span):is([data-field=CRANE],[data-col=CRANE]){position:sticky;left:var(--crane-x);z-index:3}
+ .phrase-panel .period-stack :is(.sheet-label,.sheet-value,.period-matrix>b,.period-hour span):is([data-field=DRIVER],[data-col=DRIVER]){position:sticky;left:var(--driver-x);z-index:3}
+ .period-matrix>strong:first-of-type{position:sticky;left:0;z-index:2}
+}
+@media(max-width:680px){
+ .period-stack :is(.sheet-scroll,.period-preview){scroll-padding-left:var(--crane-x)}
+}
+@media(max-width:880px){.period-stack .period-line span{display:none}.period-stack .period-line em{margin-left:auto}}
+
+
+.period-stack .period-head .period-line{padding:0;min-height:26px}
+.period-head .period-jump,.sheet-remarks .period-jump{font:600 11px var(--f-ui);cursor:pointer;background:transparent;color:inherit;border:1px solid var(--line-3);border-radius:var(--r-1);padding:4px 7px}
+.sheet-remarks .period-jump{margin:0 auto 0 6px;}
+.period-jump[hidden]{display:none!important}
+@media(max-width:580px){.period-stack .period-line small,.period-stack .period-line em{display:none}.period-stack .period-line time{font-size:10px}.sheet-remarks{flex-wrap:wrap}}
+
+
+.period-stack .period-head{flex-wrap:wrap}
+.period-stack .period-head :is(.period-delete,.period-move){display:grid;place-items:center;width:28px;height:26px;border:0;border-radius:var(--r-1);color:var(--text-3);background:transparent;padding:0}
+.period-stack .period-delete:hover,.period-stack .period-delete:focus-visible{background:var(--red-soft);color:var(--red-text)}
+.period-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:7px;flex:1 0 100%;font:12px var(--f-ui);background:var(--surface-2);color:var(--red-text);padding:8px 10px;border:1px solid var(--red-line);border-radius:var(--r-1)}
+.period-confirm span{flex:1 1 270px}
+.period-confirm button{font:600 12px var(--f-ui);color:var(--text);border:1px solid var(--line-2);background:var(--surface);border-radius:var(--r-1);padding:6px 10px}
+.period-confirm button.period-erase{color:var(--on-strong);background:var(--red-solid);border-color:var(--red)}
+@media(max-width:600px){.period-head .period-line{min-width:140px}}
+
+
+
+
+.gang-hours [hidden]{display:none!important}
+.gang-hours:has(.gang-options:not([open])) input[type=datetime-local]:valid:not(:focus){cursor:text}
+
+/* Períodos: o cabeçalho das colunas só aparece quando há horas abertas. */
+.scale-table:not(:has(.scale-group>div:not(.book-period):not([hidden])))>.scale-label{display:none}
+/* Alteração de guindaste: explicação ao vivo e próximos passos */
+.change-form{grid-template-columns:repeat(3,minmax(0,1fr))}
+.change-form>:is(.change-crane,.change-preview),.change-form>label:nth-of-type(1),.change-form>label:nth-of-type(2){grid-column:1/-1}
+.change-form>button{grid-column:3}
+.change-crane{margin:0;font-size:var(--t-3);color:var(--text-2)}
+.change-crane b{color:var(--text)}
+.change-preview{display:grid;gap:var(--s-1);font-size:var(--t-3);line-height:1.45;color:var(--text);background:var(--surface-3);border-left:3px solid var(--blue);border-radius:0 var(--r-2) var(--r-2) 0;padding:9px 12px}
+.change-preview:empty{display:none}
+.change-preview small{color:var(--text-2);font-size:var(--t-2)}
+.change-preview.bad{background:var(--red-soft);border-left-color:var(--red);color:var(--red-text)}
+.change-next{display:grid;gap:var(--s-3);padding-top:14px;min-width:min(440px,80vw)}
+.change-saved{margin:0;font-weight:600;color:var(--green-text)}
+.change-steps{display:grid;gap:var(--s-2)}
+.change-steps>div{font-size:var(--t-3);line-height:1.4}
+.change-steps .todo button{width:100%;text-align:left;padding:9px 12px;border:1px solid var(--line-2);border-radius:var(--r-2);font:600 13px/1.35 var(--f-ui);cursor:pointer}
+.change-steps .done{color:var(--green-text)}
+.change-steps .note{color:var(--amber-text);background:var(--amber-soft);padding:var(--s-2) var(--s-3);border-radius:var(--r-2)}
+.change-next .change-finish{justify-self:end;color:var(--on-strong);border:0;border-radius:var(--r-2);padding:var(--s-2) var(--s-4);font:600 13px var(--f-ui);cursor:pointer}
+.vos-sheet [data-field=CHANGE] button.change-empty{color:var(--text-3);font-size:var(--t-4);font-weight:400}
+.vos-sheet [data-field=CHANGE] button.change-empty:hover{color:var(--blue-text)}
+.vos-sheet [data-field=CHANGE] button.change-set{display:grid;align-content:center;gap:0;line-height:1.15}
+.vos-sheet [data-field=CHANGE] button.change-set b{font-size:10.5px;letter-spacing:.04em}
+.vos-sheet [data-field=CHANGE] button.change-set small{font-size:10.5px;font-weight:500;opacity:.8}
+.vos-sheet [data-field=CHANGE] button.change-saiu{color:var(--red-text)}
+.vos-sheet [data-field=CHANGE] button.change-entrou{color:var(--green-text)}
+.vos-sheet [data-field=CHANGE] button.change-troca{color:var(--blue-text)}
+/* Campo preenchido automaticamente no Resumo */
+.book-card label{position:relative}
+.book-auto{position:absolute;right:8px;top:50%;transform:translateY(-50%);font:600 9.5px/1.4 var(--f-ui);letter-spacing:.08em;padding:1px 5px;pointer-events:none}
+.book-auto.on-date{right:34px}
+
+/* Mudar a data do período */
+.period-stack .period-head .period-move:hover,.period-stack .period-head .period-move:focus-visible{background:var(--blue-soft);color:var(--blue-text)}
+.period-move-box{color:var(--text);border-color:var(--line-2);gap:10px;padding:var(--s-3)}
+.period-move-box>strong{flex:1 0 100%;font-size:var(--t-3)}
+.period-move-fields{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;flex:1 0 100%}
+.period-move-fields label{display:grid;gap:var(--s-1);font-weight:600;color:var(--text-2)}
+.period-move-fields .period-move-all{display:flex;align-items:center;gap:7px;min-height:32px;font-weight:500;color:var(--text)}
+.period-move-fields :is(input[type=date],select){height:32px;padding:0 9px;border:1px solid var(--line-2);border-radius:var(--r-1);background:var(--field);color:var(--text);font:500 13px var(--f-ui)}
+.period-move-box small{flex:1 1 270px;font:500 12px/1.45 var(--f-ui);color:var(--text-2)}
+.period-confirm button.period-go{color:var(--on-strong);background:var(--blue-solid);border-color:var(--blue-solid)}

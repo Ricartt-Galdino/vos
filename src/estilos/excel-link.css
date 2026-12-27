@@ -1,0 +1,49 @@
+.deck-bar .xl-write,.xl-work .xl-primary{color:var(--on-strong);background:var(--green-solid);border-color:var(--green)}
+.deck-bar .xl-write:hover,.xl-work .xl-primary:hover{background:var(--green-solid);color:var(--on-strong)}
+.deck-bar .xl-turnover{border-left:1px solid var(--line-2);border-radius:0;margin-left:3px}
+.xl-work{padding:0;width:min(580px,94vw);max-height:90dvh;border:0;border-radius:var(--r-4);box-shadow:var(--shadow-3);color:var(--text);font:14px/1.45 var(--f-ui);overflow:hidden}
+.xl-work[open]{display:flex;flex-direction:column}
+.xl-work::backdrop{background:#112d4566}
+.xl-head,.xl-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 22px}
+.xl-head{justify-content:space-between;border-bottom:1px solid var(--line)}
+.xl-head>div{flex:1;min-width:0}
+.xl-work h2{margin:0;font-size:19px;color:var(--text)}
+.xl-work small{display:block;font-size:var(--t-2);color:var(--text-2);margin-top:3px}
+.xl-body{display:flex;flex-direction:column;gap:var(--s-3);overflow:auto;padding:20px 22px}
+.xl-body>*,.xl-work small{overflow-wrap:anywhere;flex-shrink:0}
+.xl-work .xl-body p{margin:0;color:var(--text-2);font:400 14px/1.45 var(--f-ui);}
+.xl-body button,.xl-head button,.xl-actions button{font:600 13px var(--f-ui);cursor:pointer;background:var(--surface);color:var(--text);border-radius:var(--r-2);border:1px solid var(--line-2);padding:9px 12px;min-width:0}
+.xl-work button:hover{border-color:var(--blue);background:var(--surface-2)}
+.xl-head button{font-size:var(--t-6);line-height:1;padding:6px 10px}
+.xl-work summary{font-weight:600;cursor:pointer;padding:6px 0}
+.xl-actions{justify-content:flex-end;border-top:1px solid var(--line);background:var(--surface-2)}
+.xl-actions:empty,.xl-msg:empty{display:none}
+.xl-msg{background:var(--amber-soft);color:var(--amber-text);margin:0 22px 12px;border-radius:var(--r-2);padding:10px}
+.xl-choices,.xl-difference{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.xl-choices button{padding:15px}
+.xl-choices strong{font-size:15px}
+.xl-choices small{line-height:1.5;font-weight:400}
+.xl-file{padding:12px 14px;}
+html body:not(#_) dialog .xl-file button.xl-place{display:inline-flex;align-items:center;gap:var(--s-2);width:auto;min-height:32px;margin:8px 0 0 -8px;padding:0 var(--s-2);border:0;border-radius:var(--r-2);background:none;box-shadow:none;color:var(--blue-text);font:600 13px/1 var(--f-ui)}
+html body:not(#_) dialog .xl-file button.xl-place:hover{background:var(--blue-soft)}
+.xl-place::before{content:"";flex:none;width:17px;height:17px;background:currentColor;-webkit-mask:var(--pasta) center/contain no-repeat;mask:var(--pasta) center/contain no-repeat;--pasta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linejoin='round'%3E%3Cpath d='M3 6a2 2 0 0 1 2-2h4l2.5 3H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E")}
+.xl-difference>strong,.xl-difference>small{grid-column:1/-1}
+.xl-difference>small{margin-top:-9px}
+.xl-difference label{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-2);font-size:var(--t-3);padding:9px;display:flex;align-items:flex-start;gap:6px;cursor:pointer}
+.xl-difference label:has(:checked){background:var(--green-soft);border-color:var(--blue)}
+.xl-difference label:has(:disabled){cursor:not-allowed}
+.xl-difference span{display:block;white-space:pre-wrap;margin-top:4px;max-height:110px;overflow:auto;min-width:0}
+.xl-lines>div{padding:var(--s-2) 0;border-bottom:1px solid var(--line);font-size:var(--t-3)}
+.xl-work button.xl-alert{text-align:left;font-weight:500;color:var(--amber-text);background:var(--amber-soft);border-color:var(--amber-line);line-height:1.5}
+.n4-drop-hint{position:fixed;z-index:9999;inset:16px;display:grid;place-items:center;pointer-events:none;font-size:18px;font-weight:600;}
+@media(max-width:550px){
+ .xl-choices,.xl-difference{grid-template-columns:minmax(0,1fr)}
+ .xl-head,.xl-actions,.xl-body{padding:14px}
+ .deck-bar .deck-time{margin-left:0}
+ .xl-actions button{flex:auto}
+}
+
+
+body .n4-drop-hint{align-content:center;gap:var(--s-2);padding:var(--s-4);text-align:center}
+body .n4-drop-hint strong{color:var(--accent);font-size:clamp(20px,2vw,30px);overflow-wrap:anywhere;max-width:100%}
+body .n4-drop-hint small{color:var(--text-2);font:500 14px/1.4 var(--f-ui)}

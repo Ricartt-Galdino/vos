@@ -4,22 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VOS · Relatório operacional</title>
-  <script src="ui.js"></script>
-  <link rel="stylesheet" href="fonts.css">
-  <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="site.css">
-  <link rel="stylesheet" href="operation.css">
-  <link rel="stylesheet" href="sheet.css">
-  <link rel="stylesheet" href="statement.css">
-  <link rel="stylesheet" href="painel.css">
-  <link rel="stylesheet" href="excel-link.css">
-  <link rel="stylesheet" href="safety.css">
-  <link rel="stylesheet" href="motion.css">
-  <link rel="stylesheet" href="theme.css">
-  <link rel="stylesheet" href="interface.css">
-  <link rel="stylesheet" href="ships.css">
-  <link rel="stylesheet" href="audit.css">
-  <link rel="stylesheet" href="ia.css">
+  <script src="src/interface/ui.js"></script>
+  <link rel="stylesheet" href="src/estilos/fonts.css">
+  <link rel="stylesheet" href="src/estilos/tokens.css">
+  <link rel="stylesheet" href="src/estilos/site.css">
+  <link rel="stylesheet" href="src/estilos/operation.css">
+  <link rel="stylesheet" href="src/estilos/sheet.css">
+  <link rel="stylesheet" href="src/estilos/statement.css">
+  <link rel="stylesheet" href="src/estilos/painel.css">
+  <link rel="stylesheet" href="src/estilos/excel-link.css">
+  <link rel="stylesheet" href="src/estilos/safety.css">
+  <link rel="stylesheet" href="src/estilos/motion.css">
+  <link rel="stylesheet" href="src/estilos/theme.css">
+  <link rel="stylesheet" href="src/estilos/interface.css">
+  <link rel="stylesheet" href="src/estilos/ships.css">
+  <link rel="stylesheet" href="src/estilos/audit.css">
+  <link rel="stylesheet" href="src/estilos/ia.css">
+  <link rel="stylesheet" href="src/estilos/historia.css">
 </head>
 <body>
   <header><button id="nav-toggle" type="button" title="Abrir ou recolher menu" aria-label="Abrir ou recolher menu" aria-expanded="true" aria-controls="main-sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button><b class="logo">VOS<span>2.0</span></b><span>CONTROLE OPERACIONAL</span><div id="global-context-controls" aria-label="Contexto global"></div><small>● Ambiente local</small></header>
@@ -90,38 +91,53 @@
     </section>
     <footer><span>VOS · Relatório operacional</span></footer>
   </main>
-  <script src="safety.js"></script>
-  <script src="excel-row.js"></script>
-  <script src="phrases.js"></script>
-  <script src="navigation.js"></script><script src="auto-vos.js"></script>
-  <script src="analysis.js"></script>
-  <script src="analysis-view.js"></script>
-  <script src="launch.js"></script>
-  <script src="vos-workbook.js"></script>
-  <script src="import-operation.js"></script>
-  <script src="learning.js"></script>
-  <script src="assistant.js"></script>
-  <script src="ia.js"></script>
-  <script src="n4-moves.js"></script>
-  <script src="automatic.js"></script>
-  <script src="crane-work.js"></script>
-  <script src="sheet.js"></script>
-  <script src="gang-hours.js"></script>
-  <script src="mph.js"></script>
-  <script src="statement.js"></script>
-  <script src="period-move.js"></script>
-  <script src="periods.js"></script>
-  <script src="export-vos.js"></script>
-  <script src="painel.js"></script>
-  <script src="excel-sync.js"></script>
-  <script src="excel-link.js"></script>
-  <script src="jbs.js"></script>
-  <script src="hour-alert.js"></script>
-  <script src="shortcuts.js"></script>
-  <script src="undo.js"></script>
-  <script src="na-hora.js"></script>
-  <script src="complete.js"></script>
-  <script src="motion.js"></script>
+  <script src="src/dados/esquema.js"></script>
+  <script src="src/dados/safety.js"></script>
+  <script src="src/util/comum.js"></script>
+  <script src="src/estado/estado.js"></script>
+  <script src="src/util/periodo.js"></script>
+  <script src="src/regras/ocorrencias.js"></script>
+  <script src="src/dados/valores.js"></script>
+  <script src="src/regras/produtividade.js"></script>
+  <script src="src/dados/ternos.js"></script>
+  <script src="src/dados/frota.js"></script>
+  <script src="src/regras/navio.js"></script>
+  <script src="src/dados/registros.js"></script>
+  <script src="src/interface/excel-row.js"></script>
+  <script src="src/interface/phrases.js"></script>
+  <script src="src/interface/navigation.js"></script>
+  <script src="src/interface/auto-vos.js"></script>
+  <script src="src/regras/conferencia.js"></script>
+  <script src="src/regras/analysis.js"></script>
+  <script src="src/interface/historia.js"></script>
+  <script src="src/interface/analysis-view.js"></script>
+  <script src="src/interface/launch.js"></script>
+  <script src="src/integracoes/excel/vos-workbook.js"></script>
+  <script src="src/integracoes/excel/import-operation.js"></script>
+  <script src="src/interface/learning.js"></script>
+  <script src="src/interface/assistant.js"></script>
+  <script src="src/ia/ia.js"></script>
+  <script src="src/integracoes/n4/n4-moves.js"></script>
+  <script src="src/integracoes/n4/automatic.js"></script>
+  <script src="src/interface/grade.js"></script>
+  <script src="src/interface/sheet.js"></script>
+  <script src="src/interface/gang-hours.js"></script>
+  <script src="src/interface/mph.js"></script>
+  <script src="src/interface/statement.js"></script>
+  <script src="src/interface/period-move.js"></script>
+  <script src="src/interface/periods.js"></script>
+  <script src="src/integracoes/excel/export-vos.js"></script>
+  <script src="src/interface/painel.js"></script>
+  <script src="src/integracoes/excel/excel-sync.js"></script>
+  <script src="src/integracoes/excel/excel-link.js"></script>
+  <script src="src/integracoes/praticagem/jbs.js"></script>
+  <script src="src/interface/hour-alert.js"></script>
+  <script src="src/interface/shortcuts.js"></script>
+  <script src="src/interface/undo.js"></script>
+  <script src="src/interface/na-hora.js"></script>
+  <script src="src/interface/complete.js"></script>
+  <script src="src/interface/escrever.js"></script>
+  <script src="src/interface/motion.js"></script>
 </body>
 </html>
 

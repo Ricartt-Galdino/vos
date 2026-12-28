@@ -336,7 +336,8 @@
       if(Per.decode(k)?.id!==ship.id)continue;
       for(const e of list||[])if(Number.isFinite(e.t)){first=Math.min(first,e.t);last=Math.max(last,e.t);}
     }
-    if(first<Infinity){out.C14=[iso(first),'N4'];out.C15=[iso(last),'N4'];}
+    // Last Move só depois do LAST CNTR: antes disso é só o último movimento até agora.
+    if(first<Infinity){out.C14=[iso(first),'N4'];if(window.vosNavio.ended(ship,Reg.records(ship)))out.C15=[iso(last),'N4'];}
     return out;
   }
   function autoFill(ship){
@@ -348,6 +349,7 @@
       if(shipKeys.includes(k))patch[k]=value;else patch.vos[k]=value;
       owned[k]={value,source};changed=true;
     }
+    if(ship.vos?.C15&&!window.vosNavio.lastMove(ship,Reg.records(ship))){patch.vos.C15='';delete owned.C15;changed=true;}
     if(!changed)return ship;
     patch.vos.auto=owned;
     return window.vosEstado.updateShip(ship.id,patch)?currentShip():ship;

@@ -14,7 +14,7 @@
   // ---------- A história: por onde cada guindaste passou e o que fez ----------
   // Bays da hora na ordem em que aconteceram. O N4 traz o minuto; sem ele, vale a ordem da frase.
   function visits(r,eq,resolve,before){
-    const events=(r.n4||[]).filter(e=>e.eq===eq&&e.bay).sort((a,b)=>a.t-b.t);
+    const events=[...(r.n4||[]),...(r.n4second||[])].filter(e=>e.eq===eq&&e.bay).sort((a,b)=>a.t-b.t);
     if(events.length){
       const runs=[];
       const add=(bay,a,b,n)=>{const p=runs.at(-1);if(p?.bay===bay){p.b=b;p.n+=n;}else runs.push({bay,a,b,n});};

@@ -59,9 +59,9 @@
   function adjust(key){
     const base=mphData(key)||{},r=A.decode(key);
     if(!r)return base;
-    const data=read(r),time=A.stamp(r);
-    const first=Object.hasOwn(data,'first')?data.first:base.first;
-    const last=Object.hasOwn(data,'last')?data.last:base.last;
+    const time=A.stamp(r);
+    // O mesmo FIRST e LAST da tela e do Excel: o digitado, o do N4 (só FIRST) ou o da planilha.
+    const {first,last}=times(r,base);
     const change=Number.isFinite(base.changeMinute)?base.change:'',when=base.changeMinute;
     if(!change&&(base.manualTime||first==null&&last==null))return base;
     let lead=first>=time&&first<time+3600000?Math.round((first-time)/60000)%60:0;

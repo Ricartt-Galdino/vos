@@ -1,0 +1,70 @@
+/* Importar N4: mesma linguagem leve da tabela de Lançamentos (28/12/2026). */
+
+/* Janela do tamanho do conteúdo, com o voltar e a barra de aplicar sempre à mão */
+html body:not(#_) dialog.deck-import{height:fit-content;margin:4vh auto auto;max-height:92vh;padding:0 20px;background:var(--surface)}
+html body:not(#_) dialog.deck-import>button{display:block;width:calc(100% + 40px);margin:0 -20px;padding:12px 20px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--surface);text-align:left}
+html body:not(#_) dialog.deck-import>button:hover{background:var(--surface-2)}
+html body:not(#_) dialog.deck-import>button:focus-visible{outline-offset:-3px}
+html body:not(#_) .deck-import #automatic-view{padding:16px 0 20px}
+html body:not(#_) #automatic-view .af-head>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+html body:not(#_) #automatic-view .af-ship{font-size:var(--t-3);font-weight:600;color:var(--text-2)}
+
+/* Antes do arquivo: a área de soltar é a tela */
+html body:not(#_) #automatic-view .af-file:not(.af-loaded){flex-direction:column;justify-content:center;gap:16px;min-height:230px;padding:32px 20px;text-align:center;background:var(--surface-2);border-color:var(--line-3)}
+html body:not(#_) #automatic-view .af-file:not(.af-loaded)>div{max-width:440px}
+html body:not(#_) #automatic-view .af-file:not(.af-loaded) strong{display:block;margin-bottom:4px;font-size:15px}
+html body:not(#_) #automatic-view .af-file.over{border-color:var(--blue-solid);background:var(--blue-soft)}
+/* Depois: só uma linha com a viagem */
+html body:not(#_) #automatic-view .af-file.af-loaded{padding:0;border:0;background:none;box-shadow:none}
+
+/* Troca de guindaste */
+html body:not(#_) #automatic-view .af-swaps{display:grid;gap:12px;padding:14px 16px;border-color:var(--blue-line,var(--line-2));background:var(--blue-soft)}
+html body:not(#_) #automatic-view .af-swap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px}
+html body:not(#_) #automatic-view .af-swap>div:first-child{flex:1 1 300px}
+html body:not(#_) #automatic-view .af-swap-answers{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+html body:not(#_) #automatic-view .af-swap-answers label{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+html body:not(#_) #automatic-view .af-swap-answers input{min-height:34px;padding:4px 8px;border:1px solid var(--line-2);border-radius:var(--r-2);background:var(--surface);color:var(--text);font:600 13px var(--f-ui)}
+html body:not(#_) #automatic-view .af-swap-answers .af-reset{border:0;background:none;color:var(--blue-text);text-decoration:underline;text-underline-offset:2px}
+html body:not(#_) #automatic-view .af-swap-note{padding:3px 9px;border-radius:var(--r-2);background:var(--blue-soft);color:var(--blue-text);font-size:var(--t-2);font-weight:600}
+
+/* Equipamentos e terno */
+html body:not(#_) #automatic-view .af-choose{background:var(--surface-2);border-color:var(--line)}
+html body:not(#_) #automatic-view .af-picker button{border:1px solid var(--line-2);background:var(--surface);color:var(--text)}
+html body:not(#_) #automatic-view .af-picker button[aria-pressed=true]{border-color:var(--blue-solid);background:var(--blue-soft);color:var(--blue-text)}
+
+/* Conferência das horas */
+html body:not(#_) #automatic-view .af-box:has(>.af-grid){padding:4px 0 0;overflow:clip}
+html body:not(#_) #automatic-view .af-box:has(>.af-grid)>:not(.af-grid){margin-inline:16px}
+html body:not(#_) #automatic-view .af-box:has(>.af-grid)>.af-inline{margin-block:0 10px}
+html body:not(#_) #automatic-view .af-grid{margin-top:4px}
+html body:not(#_) #automatic-view .af-row{padding:9px 16px}
+html body:not(#_) #automatic-view .af-row.af-labels{padding-block:7px;border-block:1px solid var(--line);border-radius:0;background:var(--surface-2)}
+html body:not(#_) #automatic-view .af-labels span{color:var(--text-2)}
+html body:not(#_) #automatic-view .af-labels+.af-row{border-top:0}
+html body:not(#_) .deck-import .af-row.af-labels{position:static}
+html body:not(#_) #automatic-view .af-count{font-size:15px}
+html body:not(#_) #automatic-view .af-count.af-zero{color:var(--text-3);font-weight:500}
+html body:not(#_) #automatic-view .af-actions{gap:6px 16px}
+html body:not(#_) #automatic-view .af-actions .af-warn{flex:0 1 auto;margin:0;padding:3px 9px;font-size:var(--t-2);font-weight:600}
+html body:not(#_) #automatic-view .af-actions .af-output:empty{display:none}
+
+/* Aplicar */
+html body:not(#_) #automatic-view .af-bottom{margin-top:14px;border-color:var(--line-2);box-shadow:0 4px 16px rgba(15,23,32,.1)}
+html body:not(#_) .deck-import #automatic-view .af-bottom{bottom:12px}
+
+@media(max-width:700px){
+  html body:not(#_) dialog.deck-import{padding-inline:14px}
+  html body:not(#_) dialog.deck-import>button{width:calc(100% + 28px);margin-inline:-14px;padding-inline:14px}
+  html body:not(#_) #automatic-view .af-file:not(.af-loaded){min-height:200px;padding:24px 16px}
+  html body:not(#_) #automatic-view .af-bottom{gap:8px;padding:10px 14px}
+  html body:not(#_) #automatic-view .af-bottom button{width:100%}
+}
+/* Mudou de terno: escolha do destino e atalho para apontar uma mudança que o VOS não viu */
+html body:not(#_) #automatic-view .af-swap-answers select{min-height:34px;width:auto;min-width:150px}
+html body:not(#_) #automatic-view .af-link select.af-shift{flex:0 1 220px;margin:0;color:var(--text-2)}
+html body:not(#_) #automatic-view .af-pair .af-link{flex-direction:row}
+html body:not(#_) #automatic-view .af-pair .af-link>div{display:grid;flex:0 1 230px}
+/* Um guindaste só: terno, "Mudou de terno?" e o horário, nessa ordem */
+html body:not(#_) #automatic-view .af-cranes:not(.af-pair) .af-link>select:not(.af-shift){order:2;flex:0 1 240px;margin:0}
+html body:not(#_) #automatic-view .af-cranes:not(.af-pair) .af-link>select.af-shift{order:1;margin-right:auto}
+html body:not(#_) #automatic-view .af-cranes:not(.af-pair) .af-link>select:last-child:not(.af-shift){margin-right:auto}

@@ -73,7 +73,7 @@
     guidance.replaceChildren();
     const own=records.filter(x=>x.gang===r.gang);
     let latest=0;
-    for(const row of own)for(const e of row.n4)if(e.t>latest)latest=e.t;
+    for(const row of own)for(const e of [...row.n4,...row.n4second])if(e.t>latest)latest=e.t;
     if(!latest)return;
     guidance.append(el('span','Último movimento N4 · '+Per.dateLabel(latest)+' '+hhmm(latest)));
     if(!r.n4.length||r.n4.some(e=>e.eq!==r.equipment))return;
@@ -247,7 +247,8 @@
     form.oninput=check;form.onchange=check;check();
   }
   function pending(model,gang){
-    const from=model.options.fullCheck?0:model.handover||0;
+    // O que veio da planilha já está no Excel: não precisa ser colado de novo.
+    const from=model.handover||0;
     const rows=model.current.filter(r=>r.gang===gang&&r.time>=from);
     const items=A.groups(model.pending.filter(i=>i.r.current&&i.r.gang===gang))
       .map(([i,...more])=>({r:i.r,label:i.message+(more.length?' · '+(more.length+1)+' horas':''),field:i.field,code:i.code}));
@@ -386,7 +387,7 @@
     for(const [code,min] of Object.entries(r.row.minutes)){
       const seg=el('i');seg.style.width=Math.min(100,min/60*100)+'%';seg.title=code+' · '+min+' min';bar.append(seg);
     }
-    balance.append(el('strong',r.moves+' mov.'),bar,el('span',total+' min registrados'));
+    balance.append(el('strong',r.moves+(r.mph.load2||0)+(r.mph.disch2||0)+' mov.'),bar,el('span',total+' min registrados'));
     if(total>60)balance.append(el('span','Excesso de '+(total-60)+' min','pa-warning'));
     if(duration>unique.size)balance.append(el('span','Sobreposição · '+(duration-unique.size)+' min','pa-warning'));
     if(total>=60&&r.moves)balance.append(el('span','Confira a produção de '+r.moves+' movimentos.','pa-warning'));

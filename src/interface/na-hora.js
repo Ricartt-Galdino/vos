@@ -1,6 +1,6 @@
 // Na hora do lançamento: escreve sozinho o translado que ficou evidente e pergunta, ali
-// mesmo, só o que o VOS não tem como saber. Nunca mexe em hora de outra equipe: o que
-// veio antes de assumir o navio não entra em model.issues.
+// mesmo, só o que o VOS não tem como saber. Nunca escreve nem pergunta em hora anterior à
+// abertura da planilha: essas ficam só na lista do que falta (regra 6).
 (()=>{
   'use strict';
   const Fro=window.vosFrota;
@@ -26,7 +26,7 @@
     const slot=slotOf(key),ship=shipOf(key);if(!slot||!ship)return null;
     A.invalidate();
     const model=A.throughHour(ship,slot),r=model.records.find(x=>x.key===key);
-    return r?{ship,r,issues:model.issues.filter(i=>!i.checked)}:null;
+    return r?{ship,r,issues:model.issues.filter(i=>!i.checked&&i.r.time>=(model.handover||0))}:null;
   }
   // A hora pode já não ser a que está na tela quando a pessoa toca no aviso.
   function write(key,change){

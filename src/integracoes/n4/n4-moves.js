@@ -47,7 +47,12 @@
     const id=code.replace(/^S0*(\d)$/,'STS0$1').replace(/^M0*(\d)$/,'MHC0$1');
     return id&&Val.equipmentOptions.includes(id)?id:'';
   }
-  function prepare(ship,records,map,epoch,visit,aliases=new Map(),assignments){
+  // Carga e descarga da hora, separando as do guindaste que entrou na TROCA.
+  function tally(g){
+    const n=(code,second)=>g.events.filter(x=>x.code===code&&(!!g.swap&&x.eq===g.swap.second)===second).length;
+    return Object.assign(g,{load:n('LOAD',false),disch:n('DISCH',false),load2:n('LOAD',true),disch2:n('DISCH',true)});
+  }
+  function prepare(ship,records,map,epoch,visit,aliases=new Map(),assignments,swaps=new Map(),cuts=new Map()){
     const plan=P.snapshot(),data=plan.data,groups=new Map(),skipped=[],seen=new Map(),byGkey=new Map();
     const savedKeys=new Map(),touched=new Set();
     let duplicates=0,knownVisit=tidy(visit);
@@ -97,32 +102,37 @@
         continue;
       }
       const time=Math.floor(t/hour)*hour;
-      const possible=[];
+      let possible=[];
+      const link=assignments?.get(crane),choice=typeof link==='function'?link(t):link;
       for(let gang=1;gang<=5;gang++){
         const r=Per.period(ship.id,gang,time),key=Per.keyOf(r);
         const assigned=Val.equipmentFor({id:ship.id,gang,equipment:ship.equipment?.[gang-1]||''},key);
-        const choice=assignments?.get(crane);
-        if(choice?choice===gang:assigned===eq)possible.push({...r,key});
+        if(choice?choice===gang:assigned===eq||swaps.get(key)?.second===eq)possible.push({...r,key,assigned});
       }
+      // Guindaste em dois ternos na mesma hora: o horário do SAIU, do ENTROU ou da TROCA diz de qual é.
+      if(possible.length>1)possible=possible.filter(p=>{
+        const cut=cuts.get(p.key),swap=swaps.get(p.key),min=(t-time)/60000;
+        if(swap)return swap.second===eq?min>=swap.minute:min<swap.minute;
+        return cut?.eq!==eq||(cut.change==='SAIU'?min<cut.minute:min>=cut.minute);
+      });
       if(possible.length!==1){reason(eq+' · '+Per.dateLabel(t)+' '+clock(t)+' · '+(possible.length?'mais de um terno':'sem terno correspondente'));continue;}
       const r=possible[0];
       seen.set(event.id,event);
       if(gkey)byGkey.set(gkey,event);
       if(!groups.has(r.key)){
         const saved=data.events[r.key]||[],values=data.values[r.key]||{};
-        const count=c=>saved.filter(x=>x.code===c).length;
-        const conflict=['LOAD','DISCH'].some(c=>values[c]!=null?(!saved.length||Number(values[c])!==count(c)):count(c)>0)||saved.some(x=>x.eq!==eq);
-        groups.set(r.key,{r,eq,events:[...saved],conflict,values,added:0});
+        // Hora com TROCA: os valores da grade são só do guindaste que está na coluna CRANE.
+        const swap=swaps.get(r.key),lead=swap?.first||eq,pair=swap?[swap.first,swap.second]:[eq];
+        const count=c=>saved.filter(x=>x.code===c&&(!swap||x.eq===r.assigned)).length;
+        const conflict=['LOAD','DISCH'].some(c=>values[c]!=null?(!saved.length||Number(values[c])!==count(c)):count(c)>0)||saved.some(x=>!pair.includes(x.eq));
+        groups.set(r.key,{r,eq:lead,swap,events:[...saved],conflict,values,added:0});
       }
       const g=groups.get(r.key);
-      if(g.eq!==eq)throw Error(P.name(r)+' · dois equipamentos no mesmo terno. Confira os vínculos.');
+      if(g.eq!==eq&&g.swap?.second!==eq)throw Error(P.name(r)+' · dois equipamentos no mesmo terno. Confira os vínculos.');
       g.events.push(event);g.added++;
     }
     if(!knownVisit&&visits.size>1)throw Error('Há mais de uma viagem no arquivo. Separe por viagem antes de importar.');
-    for(const g of groups.values()){
-      g.load=g.events.filter(x=>x.code==='LOAD').length;
-      g.disch=g.events.length-g.load;
-    }
+    for(const g of groups.values())tally(g);
     return {plan,touched,groups:[...groups.values()].sort((a,b)=>a.r.time-b.r.time||a.r.gang-b.r.gang),duplicates,skipped,visit:knownVisit||[...visits][0]};
   }
   function apply(result,selected){
@@ -332,5 +342,5 @@
   }
   const fixes=ship=>readFixes()[ship]||[];
   window.vosN4Fix={move,undo,fixes};
-  window.vosMoves={open,summary,prepare,apply,parseDate,fields,craneCode,suggestion};
+  window.vosMoves={tally,open,summary,prepare,apply,parseDate,fields,craneCode,suggestion};
 })();

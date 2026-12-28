@@ -276,6 +276,10 @@
       const counted=field==='OTH'&&(preview?.basis||bases[key])?.mph?.outside>0;
       if(duration===null&&!value&&total.codes[field]&&!counted)missingTimes.push(field);
     }
+    // Zero que não responde a nenhuma frase nem cancela um cálculo: fica guardado, mas a tela o deixa em branco.
+    const said=units(text,total),phraseOf={HCM:'HCT',HLL:'HLT'};
+    const mutedZeros=['GBM','HCM','HLL',...timeFields].filter(field=>(values[field]??minutes[field])===0&&
+      !total.codes[field]&&!total.codes[phraseOf[field]]&&!said[field]&&!/[1-9]/.test(String(automatic[field]??'')));
     const divergences=['HCM','HLL'].filter(field=>overrides[key]?.[field]!==undefined&&Number(values[field])!==Number(automatic[field]||0)&&Number(automatic[field]||0)>0);
     const totalMinutes=Object.values(minutes).reduce((sum,value)=>sum+value,0);
     const equipment=preview?preview.basis.equipment:equipmentFor(context,key);
@@ -292,7 +296,7 @@
     if(automatic.inferred&&hasData)issues.push('Hora sem guindaste · tempos calculados com o '+window.vosComum.equipment(automatic.inferred)+' da hora vizinha. Escolha o guindaste.');
     const state=!hasData?'empty':issues.length?'review':!Object.keys(values).length&&!Object.keys(minutes).length?'draft':'ready';
     const details=inspect?{automatic,manual:{...overrides[key]},savedEquipment:bases[key]?.equipment,fromExcel:preview?Object.keys(preview.values||{}):[...counts,...timeFields].filter(field=>isSource(key,field))}:null;
-    return {values,minutes,missingPhrases,missingTimes,invalid,divergences,totalMinutes,equipmentMismatch,equipment,hasData,issues,state,...details};
+    return {values,minutes,mutedZeros,missingPhrases,missingTimes,invalid,divergences,totalMinutes,equipmentMismatch,equipment,hasData,issues,state,...details};
   }
   function clearTimes(key) {
     const row = overrides[key] || {};
@@ -322,5 +326,5 @@
   prepareImports();
   window.vosValores={ratesKey,rowKey,basisKey,equipmentKey,fields,counts,timeFields,descriptions,rates,overrides,bases,equipmentOptions,
     read,same,accept,persist,basis,kind,hatchRate,format,normalizeTime,timeMinutes,equipmentFor,shownEquipment,setEquipment,nextHourKey,
-    units,importStart,startUnits,originOf,isSource,calculateValues,rowValue,snapshot,clearTimes,restoreTimes,mphData:key=>bases[key]?.mph};
+    units,importStart,startUnits,originOf,isSource,calculateValues,rowValue,snapshot,clearTimes,restoreTimes,mphData:key=>bases[key]?.mph,importStartOf:key=>bases[key]?.importStart};
 })();

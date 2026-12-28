@@ -35,7 +35,8 @@
     sideContext.replaceChildren();
     const ships=(fleet?.ships||[]).slice(0,fleet?.count).filter(s=>s.name.trim());
     if(!ships.length)return;
-    const heading=document.createElement('small');heading.textContent='EM OPERAÇÃO';sideContext.append(heading);
+    const heading=document.createElement('small'),total=document.createElement('b');
+    total.textContent=String(ships.length);heading.append('EM OPERAÇÃO ',total);sideContext.append(heading);
     for(const ship of ships.sort((a,b)=>(Number(b.berth)||0)-(Number(a.berth)||0))){
       const b=document.createElement('button'),label=document.createElement('small'),name=document.createElement('strong');
       b.className='port-link';b.dataset.shipId=ship.id;b.dataset.short=(ship.berth||ship.name.trim()).slice(0,2);b.title=ship.name+(ship.berth?' · Berço '+window.vosBerth.label(ship.berth):'');
@@ -43,17 +44,27 @@
       b.classList.toggle('selected',active);
       label.textContent=ship.berth?'Berço '+window.vosBerth.label(ship.berth):'Sem berço';
       name.textContent=ship.name;b.append(label,name);
-      if(active&&!analysisShip){
-        const info=document.createElement('span');
-        info.textContent=gangLabel(activeContext.gang)+(activeContext.equipment?' · '+activeContext.equipment:'');
-        b.append(info);
+      const {started,list}=Reg.inUse(ship),gang=active&&!analysisShip?Number(activeContext.gang):0;
+      const cranes=document.createElement('span');cranes.className='port-cranes';
+      for(const c of list){
+        const chip=document.createElement('i');chip.textContent=window.vosComum.equipment(c.equipment);chip.title=gangLabel(c.gang);
+        chip.style.setProperty('--tone','var(--terno-'+c.gang+')');chip.classList.toggle('on',c.gang===gang);cranes.append(chip);
       }
+      if(!list.length)cranes.textContent=started?'Nenhum guindaste em uso':'Sem lançamentos';
+      const now=document.createElement('span');now.className='port-now';now.textContent=active?'Ativo':'';
+      b.append(cranes,now);
+      if(gang){const open=document.createElement('em');open.textContent=gangLabel(gang);label.prepend(open,' · ');}
+      if(list.length)b.title+=' · '+list.map(c=>gangLabel(c.gang)+': '+window.vosComum.equipment(c.equipment)).join(', ');
       b.onclick=()=>window.vosEstado.resumeShip(ship);sideContext.append(b);
     }
   }
   window.addEventListener('vos-ship-removed',e=>{if(activeContext?.id===e.detail.id)activeContext=null;renderShipShortcuts();});
   window.addEventListener('vos-context',event=>{activeContext=event.detail;renderShipShortcuts();});
   window.addEventListener('vos-fleet-updated',event=>renderShipShortcuts(event.detail));
+  // Vários avisos chegam no mesmo lançamento: redesenha uma vez só.
+  let queued=false;
+  const refreshSoon=()=>{if(queued)return;queued=true;setTimeout(()=>{queued=false;if(!sideContext.contains(document.activeElement))renderShipShortcuts();});};
+  for(const name of ['vos-progress-updated','vos-records-synced','vos-external-row'])window.addEventListener(name,refreshSoon);
   window.addEventListener('vos-equipment-updated',()=>renderShipShortcuts());
   window.addEventListener('vos-analysis-ship',event=>{
     if(analysisShip===event.detail)return;

@@ -55,8 +55,30 @@
       if(!/^0+(:0+)?$/.test(v)&&!site.invalid.includes(code)&&site.values[code]==null&&site.minutes[code]==null)values[code]=v;
     const cells=Ter.read(row).cells||{};
     const driver=row.mph?.driver&&!Object.hasOwn(cells,row.key)&&!Ter.driverAt(row)?row.mph.driver:'';
-    const phrases=text.trim()?'':row.text;
-    return Object.keys(values).length||driver||phrases?{values,driver,text:phrases}:null;
+    const phrases=text.trim()?'':row.text,change=changeOf(row,site);
+    return Object.keys(values).length||driver||phrases||change?{values,driver,text:phrases,change}:null;
+  }
+  // TROCA, SAIU ou ENTROU que só está no Excel. Com contêineres diferentes dos dois lados não entra:
+  // os do 2º guindaste já podem estar somados na hora do site.
+  function changeOf(row,site){
+    const mph=row.mph||{},own=Val.mphData(row.key)||{};
+    if(!mph.change||own.change||!Number.isFinite(mph.changeMinute)||!row.equipment||mph.change==='TROCA'&&!mph.second)return null;
+    if(['LOAD','DISCH'].some(c=>site.values[c]!=null&&site.values[c]!==Number(row.values[c]||0))){row.issues=[mph.change+' só no Excel, com contêineres diferentes. Confira a hora'];return null;}
+    const {change,changeMinute,second='',share=1,load2=0,disch2=0}=mph;
+    return {change,changeMinute,second,share,load2,disch2,manualTime:false,outside:0,gut:undefined};
+  }
+  // FIRST e LAST CNTR que só estão no Excel, quando as horas do terno já estavam no site.
+  // LAST anterior a uma hora já lançada no site está velho e não entra.
+  function limitsOf(list,kept,bases){
+    const r=list[0],own=Ter.read(r),group=JSON.stringify([r.id,r.gang]).slice(0,-1)+',',out={};
+    for(const which of ['first','last']){
+      const time=list.map(x=>x.mph?.[which]).find(Number.isFinite);
+      if(time==null||Object.hasOwn(own,which)||which==='first'&&Ter.n4Times(r)?.first!=null)continue;
+      if(Object.entries(bases).some(([k,b])=>k.startsWith(group)&&Number.isFinite(b?.mph?.[which])))continue;
+      if(which==='last'&&[...kept.keys()].some(t=>t>=time))continue;
+      out[which]=time;
+    }
+    return Object.keys(out).length?out:null;
   }
   // Valores que o Excel tem diferentes dos que já estão no site. Fica o do site.
   function differs(row,site){
@@ -71,6 +93,7 @@
     const text=fill.text||texts[key]||'',total=Oco.summarizeOccurrences(text);
     const basis={...(bases[key]||{...excel.importBasis(site.equipment),imported:undefined})};
     if(fill.driver)basis.mph={...basis.mph,driver:fill.driver};
+    if(fill.change)basis.mph={...basis.mph,...fill.change};
     const shown={...fill.values};
     for(const [code,v] of Object.entries(site.values))shown[code]??=String(v);
     for(const [code,v] of Object.entries(site.minutes))shown[code]??=Val.format(v);
@@ -162,7 +185,7 @@
         const row={...item,id:ship.id,time,...period(time),issues:[...item.issues]};
         row.key=Per.keyOf(row);row.skip=Boolean(occupied(row.key));
         list.push(row);rows.push(row);
-        // Célula que não deu para ler: a hora entra sem ela e o aviso fica em Fechar VOS.
+        // Célula que não deu para ler: a hora entra sem ela e o aviso fica em Conferir VOS.
         if(item.bad?.length)(ship.vos.unread ||= {})[row.key]=item.bad;
         if(row.skip){
           const context={id:ship.id,gang,equipment:kept.get(time)||''},own=texts[row.key]||'';
@@ -200,6 +223,16 @@
         preview.set(row.key,staged);
       }
       if(!list.length)continue;
+      const limits=limitsOf(list,kept,bases);
+      if(limits){
+        const row=list[0];
+        if(!preview.has(row.key)){
+          const own=texts[row.key]||'',context={id:ship.id,gang,equipment:kept.get(row.time)||''};
+          row.fill={values:{},driver:'',text:''};row.skip=false;
+          preview.set(row.key,complete(row,Val.snapshot(context,row.key,own,Oco.summarizeOccurrences(own),true),context,data));
+        }
+        bases[row.key].mph={...bases[row.key].mph,...limits};
+      }
       if(list.some(r=>!r.skip)){
         ship.gangs=Math.max(ship.gangs,gang);
         preserveUntil(Infinity);
@@ -387,7 +420,7 @@
     if(other)lines.push(plural(other,'hora tem','horas têm')+' valores diferentes no Excel. Ficou o do site.');
     if(slot?.guessed&&book.groups.length&&!existed)lines.push('A planilha não tem data. Usei '+Per.dateLabel(slot.start)+' no 1º período.');
     else if(slot?.moved!=null)lines.push('O FIRST CNTR não combina com o navio. Usei '+Per.dateLabel(slot.start)+' no 1º período.');
-    if(unread)lines.push(plural(unread,'campo ilegível ficou','campos ilegíveis ficaram')+' em Fechar VOS.');
+    if(unread)lines.push(plural(unread,'campo ilegível ficou','campos ilegíveis ficaram')+' em Conferir VOS.');
     if(book.warnings.length)lines.push(plural(book.warnings.length,'linha só tinha campo ilegível e não entrou','linhas só tinham campos ilegíveis e não entraram')+'.');
     const actions=[['Desfazer',()=>revert(done)],['Ajustar',async()=>{if(await revert(done,true))showPreview(job,()=>settle(job));}]];
     const toast=say(ship.name+' aberto',lines,actions);

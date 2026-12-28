@@ -151,6 +151,10 @@
         if(count!==(values[field]||0))warn('n4-count',field+' · '+(values[field]||0)+' na grade e '+count+' no N4. Confira se a importação está completa.','',field);
       }
     }
+    if(r.n4second.length)for(const [field,own] of [['LOAD','load2'],['DISCH','disch2']]){
+      const count=r.n4second.filter(e=>e.code===field).length;
+      if(count!==(r.mph[own]||0))warn('n4-count',field+' do 2º guindaste · '+(r.mph[own]||0)+' na TROCA e '+count+' no N4. Confira a troca.','',field);
+    }
     if(allowed.size){
       for(const bay of new Set([...r.places,...r.routes.flatMap(m=>[m.from,m.to])]))if(!allowed.has(bay))
         warn('bay-map','Bay '+bay+' fora da lista informada para o navio.');

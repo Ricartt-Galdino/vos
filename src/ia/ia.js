@@ -323,7 +323,7 @@
     acoes.append(btn('Concluir',()=>dialog.close(),'av-primary'));
   }
 
-  // Botão único de Fechar VOS (analysis-view.js).
+  // Botão único de Conferir VOS (analysis-view.js).
   function varredura(ship){
     const b=btn('Arrumar tudo com IA',()=>{
       const pendentes=analisar(ship).pending;

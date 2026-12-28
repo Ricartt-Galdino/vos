@@ -261,8 +261,8 @@
       inputs.set(code,input);
       input.dataset.field=code;
       const heading=grid.querySelector('.sheet-label[data-field="'+code+'"]');
-      input.addEventListener('focus',()=>{heading.classList.add('editing');extras.column(code);follow(input);});
-      input.addEventListener('blur',()=>{heading.classList.remove('editing');extras.column(null);setTimeout(release,0);});
+      input.addEventListener('focus',()=>{heading.classList.add('editing');follow(input);});
+      input.addEventListener('blur',()=>{heading.classList.remove('editing');setTimeout(release,0);});
       input.addEventListener('paste',event=>pasteBlock(event,code));
       input.addEventListener('keydown',event=>{
         if(gridKeys(event,input,code))return;
@@ -588,7 +588,7 @@
           const link=()=>picker.setAttribute('list',code==='CRANE'?'sheet-crane-list':'sheet-driver-list'),unlink=()=>picker.removeAttribute('list');
           picker.addEventListener('pointerdown',unlink);picker.addEventListener('blur',unlink);
           picker.addEventListener('beforeinput',link);
-          picker.addEventListener('keydown',event=>{if(event.altKey?event.key==='ArrowDown':event.key.length===1&&!event.ctrlKey&&!event.metaKey)link();});
+          picker.addEventListener('keydown',event=>{if(event.altKey?event.key==='ArrowDown':event.key?.length===1&&!event.ctrlKey&&!event.metaKey)link();});
           picker.addEventListener('dblclick',()=>{link();picker.select();try{picker.showPicker?.();}catch{}});
           picker.placeholder='—';picker.maxLength=64;picker.dataset.picker=code;
           picker.addEventListener('focus',()=>{picker.dataset.before=picker.value;picker.select();});
@@ -624,7 +624,7 @@
       for(const [code,v] of [['LOAD',adjust.load2],['DISCH',adjust.disch2]])if(v)summary[code]=(summary[code]||0)+v;
       for(const code of fields){
         const value=r.values[code]??r.minutes[code];
-        if(value!=null)summary[code]=(summary[code]||0)+value;
+        if(value!=null&&!r.mutedZeros.includes(code))summary[code]=(summary[code]||0)+value;
       }
       return {adjust,deficit,qty,gut};
     });
@@ -719,11 +719,12 @@
           const input=inputs.get(code);
           input.classList.toggle('below-target',deficit&&['LOAD','DISCH','GBM','HCM'].includes(code)&&value!=null);
           input.classList.toggle('sheet-missing',missing);
+          input.toggleAttribute('data-zero-mudo',r.mutedZeros.includes(code));
           if(missing)input.title='Informe o tempo de '+code+' em minutos';
           continue;
         }
         cell.classList.toggle('is-active',selected);
-        // Origem e zero são só leitura visual: canto azul = digitado, zero esmaecido.
+        // A origem fica só no atributo, sem marca na tela; o zero aparece esmaecido.
         const origin=data&&value!=null?Val.originOf(slotKey,code):'';
         if((cell.dataset.origin||'')!==origin)cell.dataset.origin=origin;
         cell.toggleAttribute('data-zero',data?value===0:code==='TOTAL'&&r.hasData&&!qty);
@@ -735,7 +736,10 @@
           const picker=cell.firstChild;
           if(document.activeElement!==picker)picker.value=shown==='—'?'':shown;
           picker.setAttribute('aria-label','Guindaste em '+r.label);
-        }else if(cell.textContent!==String(shown))cell.textContent=shown;
+        }else{
+          const visible=r.mutedZeros.includes(code)?'':String(shown);
+          if(cell.textContent!==visible)cell.textContent=visible;
+        }
         const help=missing?'Falta tempo':r.invalid.includes(code)?'Valor inválido':r.missingPhrases.includes(code)?'Falta frase':shown;
         const title=code==='CRANE'?'Alterar o guindaste só em '+r.label:
           r.label+' · '+(code==='TOTAL'?'Total de paradas':Val.descriptions[code]||code)+(help!==''?' · '+help:'');

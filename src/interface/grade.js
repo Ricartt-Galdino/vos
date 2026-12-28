@@ -134,11 +134,7 @@
       event.preventDefault();g.select(...to);return true;
     }
 
-    // ---- Coluna ativa ----
-    function column(code){
-      for(const cells of rows)for(const [k,cell] of cells)cell.classList.toggle('coluna-ativa',k===code);
-    }
-    return {fill,down,keys,column};
+    return {fill,down,keys};
   }
   window.vosGrade={attach};
 })();

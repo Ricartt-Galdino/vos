@@ -106,7 +106,7 @@
     put(main,'C9',ship.side);
     for(const [i,k] of ['line','voyage','service'].entries())put(main,'C'+(5+i),ship.vos?.[k]);
     for(let n=12;n<=17;n++){
-      const ref='C'+n,value=ship.vos?.[ref];
+      const ref='C'+n,value=n===15?Nav.lastMove(ship,rows):ship.vos?.[ref];
       if(value)put(main,ref,(Date.parse(value+'Z')-epoch)/day,false,value.replace('T',' '));
     }
     if(ship.loa)put(main,'C10',Number(String(ship.loa).replace(',','.'))||String(ship.loa));
@@ -123,7 +123,11 @@
         const r=Per.period(ship.id,gang,t);
         return Nav.requested(r,false,ship)&&!group.some(x=>x.time>=t&&x.time<t+6*hour);
       });
-      if(!group.length&&!empty.length&&gang!==1)continue;
+      // FIRST e LAST CNTR como estão na tela, mesmo que o terno ainda não tenha hora lançada.
+      const excelTime=key=>group.find(r=>Number.isFinite(r.mph[key]))?.mph[key];
+      const chosen=gang<=Math.max(1,ship.gangs||1)||group.length?Ter.times({id:ship.id,gang},{first:excelTime('first'),last:excelTime('last')}):{};
+      const timed=Number.isFinite(chosen.first)||Number.isFinite(chosen.last);
+      if(!group.length&&!empty.length&&!timed&&gang!==1)continue;
       const g=gangs[gang-1];messages(g);
       const blocks=new Set(),enabled=[];
       for(const t of empty){
@@ -176,13 +180,11 @@
           }else{notes.add(tag+' · Confira TROCA e os movimentos do segundo guindaste no Excel.');hold(g,...['AH','AI','AJ','AK','AL'].map(c=>c+j));}
         }
       }
-      if((enabled.length||blocks.size||gang===1)&&g.shift!==shift){
+      if((enabled.length||blocks.size||timed||gang===1)&&g.shift!==shift){
         if(g.used||g.formula.has('D19')||!activate||(!g.shift&&g.occupied.has('D19')))throw Error('A escala inicial de '+g.name+' não coincide. Confira a escala e a opção para preparar períodos vazios.');
         put(g,'D19',label(shift),true);
       }
-      if(!enabled.length)continue;
-      const excelTime=key=>group.find(r=>Number.isFinite(r.mph[key]))?.mph[key];
-      const chosen=Ter.times(group[0],{first:excelTime('first'),last:excelTime('last')});
+      if(!enabled.length&&!timed)continue;
       for(const [key,ref] of [['first','G7'],['last','G8']]){
         const t=chosen[key];
         if(Number.isFinite(t)&&t>=start&&t<=start+96*hour)

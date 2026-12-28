@@ -1,4 +1,4 @@
-// VOS · Regras do navio inteiro: períodos requisitados e o que falta para fechar.
+// VOS · Regras do navio inteiro: períodos requisitados e o que falta.
 (() => {
   'use strict';
   const A=window.vosPeriodo,H=window.vosTernos,{clock}=window.vosComum;
@@ -23,7 +23,25 @@
     }
     return list.filter(Number.isFinite);
   }
-  // O que as regras por hora (analysis.js) não enxergam. Alimenta a lista única de Fechar VOS.
+  // Last Move que o VOS copiou do N4, sem ninguém digitar.
+  const copied=vos=>!!vos?.C15&&vos.auto?.C15?.source==='N4'&&vos.auto.C15.value===vos.C15;
+  // O Last Move que vale: a cópia do N4 só entra depois que o navio encerra.
+  const lastMove=(ship,records)=>copied(ship.vos)&&!ended(ship,records)?'':ship.vos?.C15||'';
+  // Navio encerrado: LAST CNTR em todos os ternos que trabalharam, desatracação, envio para conferência
+  // ou Last Move informado. O Last Move que o VOS copia do N4 é só o último movimento até agora: não encerra.
+  function ended(ship,records){
+    const vos=ship.vos||{};
+    if(vos.C17||ship.review)return true;
+    const gangs=new Map();
+    for(const p of records)if(p.row.values.LOAD||p.row.values.DISCH||p.mph.load2||p.mph.disch2){
+      if(!gangs.has(p.gang))gangs.set(p.gang,[]);gangs.get(p.gang).push(p);
+    }
+    if(gangs.size&&[...gangs.values()].every(list=>H.times(list[0],{last:list.at(-1).mph.last}).last))return true;
+    if(!vos.C15||copied(vos))return false;
+    const latest=Math.max(...[1,2,3,4,5].map(gang=>H.n4Times({id:ship.id,gang})?.last??-Infinity));
+    return !Number.isFinite(latest)||String(vos.C15).slice(0,16)!==new Date(latest).toISOString().slice(0,16);
+  }
+  // O que as regras por hora (analysis.js) não enxergam. Alimenta a lista única de Conferir VOS.
   // own: [registro, regra, nível, mensagem]; vessel: dados do navio que faltam ou não batem.
   function review(ship,records,origin=ship.vos?.start??(records.length?start(records[0]):0)){
     const own=[],vessel=[],vos=ship.vos||{},groups=new Map();
@@ -32,7 +50,7 @@
     const gaps=Object.entries(fields).filter(([k])=>!(ship[k]||vos[k])).map(([,v])=>v);
     if(gaps.length)vessel.push('Dados do navio em branco · '+gaps.join(', '));
     // Com o navio ainda operando, saída em branco e previsto maior que o feito são o normal.
-    const over=Boolean(vos.C15||vos.C17||ship.review);
+    const over=ended(ship,records);
     const times=['Pilot (pier)','Berthed','First Move','Last Move','Pilot (bar)','Unberthed'].filter((_,i)=>!vos['C'+(12+i)]&&(over||i<3));
     if(times.length)vessel.push('Horários do navio em branco · '+times.join(', '));
     const order=[vos.C13,vos.C14,vos.C15,vos.C17].filter(Boolean);
@@ -86,5 +104,5 @@
     }
     return {own,vessel};
   }
-  window.vosNavio={noName,key,start,requested,shifts,slots,review};
+  window.vosNavio={noName,key,start,requested,shifts,slots,ended,lastMove,review};
 })();

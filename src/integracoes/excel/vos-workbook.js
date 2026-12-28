@@ -174,7 +174,9 @@
           issues.push('troca dentro da hora para '+second+' — confira os totais e o equipamento seguinte');
           lastEquipment=valid(second)?second:'';
         }
-        if(!text&&!Object.keys(values).length&&!second){
+        // Hora só com SAIU ou ENTROU, sem contêiner nem frase, também é lançamento.
+        const moved=equipment&&['SAIU','ENTROU'].includes(str(c['AH'+n]).toUpperCase())&&typeof c['AI'+n]==='number';
+        if(!text&&!Object.keys(values).length&&!second&&!moved){
           if(issues.length)notes.push('Linha '+n+' · '+issues.join(', '));
           continue;
         }
@@ -209,6 +211,9 @@
     }
     const start=[1,7,13,19].includes(shift)?shift:0;
     const first=timestamp(c.G7,epoch);
+    // Sem FIRST e sem data no navio, o LAST CNTR diz o dia: ele fica no período do último contêiner.
+    const last=first==null&&reference==null?timestamp(c.G8,epoch):null,end=last!=null&&rows.filter(r=>+r.values.LOAD>0||+r.values.DISCH>0).at(-1);
+    if(end)return {gang,rows,notes,shift:start,date:firstDate(last-60000,start,end.block),fromGang:true};
     return {gang,rows,notes,shift:start,date:firstDate(first??reference,start,first!=null?rows[0]?.block:0),fromGang:first!=null};
   }
   async function read(file,moves=false,blank=false){

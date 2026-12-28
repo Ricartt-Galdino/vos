@@ -1,0 +1,58 @@
+/* Lançamentos em cartões soltos: topo, períodos e observações. Aprovado em 28/12/2026.
+   A tabela é a do modelo que o usuário escolheu, sem linha de grupos e sem cor nos tempos. */
+@media screen and (min-width:801px){
+  html body:not(#_):not(#_) main .phrase-panel{--cartao:0 1px 2px rgba(15,23,32,.07),0 0 0 1px var(--line);padding:0 0 14px;background:none;box-shadow:none}
+  html[data-theme=dark] body:not(#_):not(#_) main .phrase-panel{--cartao:0 1px 2px rgba(0,0,0,.25)}
+
+  /* Barra do navio e dos ternos */
+  html body:not(#_):not(#_) .phrase-panel>:is(.vos-breadcrumb,.book-nav){margin:0;min-height:48px;border-bottom:1px solid var(--line);background:var(--surface);box-shadow:none}
+  html body:not(#_):not(#_) .phrase-panel>.vos-breadcrumb{border-radius:var(--r-4) 0 0 0}
+  html body:not(#_):not(#_) .phrase-panel>.book-nav{gap:4px;border-radius:0 var(--r-4) 0 0}
+  html body:not(#_):not(#_) .phrase-panel .book-nav #terno-selector{gap:4px;align-items:center}
+  html body:not(#_):not(#_) .phrase-panel .book-nav :is(#terno-selector button[data-gang]:not([hidden]),button:first-child){
+    display:inline-flex;flex-direction:row;align-items:center;align-self:center;gap:7px;height:32px;min-height:0;min-width:0;margin:0;padding:0 13px;border-radius:var(--r-3);font-size:var(--t-3)!important}
+  html body:not(#_):not(#_) .phrase-panel .book-nav #terno-selector button[data-gang] small{margin:0;font-size:12px!important}
+  html body:not(#_):not(#_) .phrase-panel .book-nav :is(#terno-selector button,button:first-child)::after{content:none}
+  html body:not(#_):not(#_) .phrase-panel.book-open .book-nav>button:first-child{background:var(--terno-cheio)!important;color:var(--on-solid)!important}
+  html body:not(#_):not(#_) .phrase-panel .book-nav .xl-link.linked{border-radius:var(--r-full)!important;background:var(--green-soft)}
+  html body:not(#_):not(#_) .phrase-panel .book-nav .xl-link.pending{border-radius:var(--r-full)!important;background:var(--amber-soft)}
+
+  /* Resto do cartão do topo */
+  html body:not(#_):not(#_) .phrase-panel:not(.book-open){--pin-fundo:var(--surface)}
+  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>:is(.gang-hours,.deck-panel,.period-strip){padding-inline:14px;border-radius:0;background:var(--surface);box-shadow:none}
+  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>.period-strip{gap:12px;padding-bottom:14px;margin-bottom:8px;background:var(--bg)}
+  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>.period-strip::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:0 0 var(--r-4) var(--r-4);background:var(--surface)}
+  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>.period-strip::after{background:linear-gradient(var(--bg),transparent)}
+  html body:not(#_):not(#_) .phrase-panel .period-strip .book-summary{gap:10px;border:0;border-radius:0;overflow:visible;background:none}
+  html body:not(#_):not(#_) .phrase-panel .period-strip .book-summary .book-card{border:1px solid var(--line);border-radius:var(--r-4);background:var(--surface-2)}
+  html body:not(#_):not(#_) .phrase-panel .period-strip .mph-panel{border-color:var(--line);border-radius:var(--r-4)}
+
+  /* Períodos: o cartão contorna, a tabela continua a mesma */
+  html body:not(#_):not(#_) .period-stack section:is(.period-active,.period-past){margin-bottom:8px;border-radius:var(--r-4);overflow:clip;background:var(--surface);box-shadow:var(--cartao)}
+  html body:not(#_):not(#_) .phrase-panel .period-stack .period-head{padding-inline:10px;border:0;border-radius:0}
+  html body:not(#_):not(#_) .phrase-panel .period-stack .period-past .period-head:not(:hover){background:var(--surface)}
+  html body:not(#_):not(#_) .phrase-panel .period-stack :is(.sheet-scroll,.period-preview){border-width:1px 0 0;border-radius:0}
+  html body:not(#_):not(#_) .phrase-panel .period-stack .period-line em{border-radius:var(--r-full)}
+
+  /* Observações ficam no fundo da página, como no tema escuro */
+  html body:not(#_):not(#_) .phrase-panel :is(.excel-panel,.period-stack,.period-tools-bar),html body:not(#_):not(#_) .phrase-panel>.sheet-remarks{background-color:transparent}
+}
+/* Sem a faixa presa no topo (tela estreita ou baixa), o cartão segue sem vãos */
+@media screen and (min-width:801px) and (max-width:1200px),screen and (min-width:801px) and (max-height:619px){
+  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>.period-strip{position:relative;z-index:0}
+}
+@media screen and (min-width:801px) and (max-width:1200px){
+  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>:is(.gang-hours,.deck-panel){margin:0;padding-block:8px}
+  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>.period-strip{margin-top:0}
+}
+
+/* ---------- Tabela leve ----------
+   Fundo branco, fios bem claros, linhas mais altas. Nomes, colunas e o vermelho e verde das siglas não mudam. */
+html body:not(#_):not(#_) .phrase-panel .period-stack{--cell:#fff;--cell-alt:#f8fafc;--cell-calc:#f8fafc;--cell-sum:#f1f5f9;--head:#f1f5f9;--head-on:#f8fafc;--line:#edf1f5;--line-2:#e2e8f0;--grupo:#e2e8f0;--red-text:#cf1742;--green-text:#047857}
+html[data-theme=dark] body:not(#_):not(#_) .phrase-panel .period-stack{--cell:#18212c;--cell-alt:#1b2531;--cell-calc:#1e2936;--cell-sum:#233040;--head:#1f2b39;--head-on:#223044;--line:#222e3b;--line-2:#2a3746;--grupo:#304052;--red-text:#ff9b9b;--green-text:#5fd18b}
+html body:not(#_):not(#_) .phrase-panel .period-stack .period-active .period-head{box-shadow:none}
+html body:not(#_):not(#_) .phrase-panel .excel-panel .period-stack .excel-blocks.vos-sheet{--row-height:30px;grid-template-rows:0 28px var(--hour-tracks) 34px}
+html body:not(#_):not(#_) .phrase-panel .period-stack .period-matrix{grid-template-rows:28px repeat(6,30px) 34px}
+html body:not(#_):not(#_) .phrase-panel .period-stack .period-hour span[data-col=DRIVER]{line-height:29px}
+html body:not(#_):not(#_) .phrase-panel .period-stack .period-head{min-height:42px}
+html body:not(#_):not(#_) .phrase-panel .period-stack .period-hour span[data-zero]:not(.below-target){color:var(--text-3)}

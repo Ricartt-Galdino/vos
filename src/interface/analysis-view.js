@@ -201,26 +201,32 @@
       };
     });
   }
-  const back=button('← Voltar a Fechar VOS','av-quiet',()=>{
+  const back=button('← Voltar a Conferir VOS','av-quiet',()=>{
     if(returning&&Per.shiftKey(returning)!==Per.shiftKey(schedule()))
       records.switchHour(returning.date,returning.shift,returning.hour);
     window.vosEstado.showView('analysis');window.scrollTo({top:0});
   });
   back.hidden=true;
   $('hourly-save').before(back);back.id='av-back';
-  function openRow(ship,r,issue){
-    returning=schedule();
+  function openRow(ship,r,issue){returning=schedule();goTo(ship,r,issue);}
+  function goTo(ship,r,issue){
     records.open(ship,r,issue?.field,issue?.code);
     // FIRST e LAST CNTR ficam acima da grade, não na linha da hora.
     if(issue?.rule==='cntr')window.gangHours.bar.querySelectorAll('input[type=datetime-local]')[/^(Falta o )?LAST/.test(issue.message)?1:0]?.focus();
   }
-  // Fechar VOS: o que falta em cima, Baixar VOS, e o resto recolhido.
+  // Conferir VOS: o que falta em cima, Baixar VOS, e o resto recolhido.
   const opened=new Set();
   document.addEventListener('click',e=>{const menu=page.querySelector('.av-mais[open]');if(menu&&!menu.contains(e.target))menu.open=false;});
   function fold(key,cls,title,...items){
     const box=tag('details','av-card av-fold '+cls);box.open=opened.has(key);
     box.addEventListener('toggle',()=>{box.open?opened.add(key):opened.delete(key);});
     box.append(tag('summary','',title),...items);return box;
+  }
+  // Critérios do navio com estes itens conferidos, ou de volta à lista se já estavam.
+  function marked(options,items){
+    const checked={...options.checked};
+    for(const item of items){if(items[0].checked)delete checked[item.id];else checked[item.id]=true;}
+    return {...options,checked};
   }
   // Grava na planilha do navio. Sem planilha, gera uma.
   async function deliver(ship){
@@ -231,8 +237,9 @@
   function render(ship,all){
     // Horas com operador neste navio: lidas uma vez por desenho, não uma vez por pergunta.
     let operatedRows;
+    const edited=new Set();
     const operated=()=>operatedRows??=Reg.records(ship).filter(r=>r.driver);
-    const {todo,notes,checked,inherited,options}=all,missing=engine.groups(todo);
+    const {todo,notes,checked,options}=all,missing=engine.groups(todo);
     // Montado antes de limpar a tela: medir com a página vazia faria a rolagem voltar ao topo.
     const story=window.vosHistoria?.card(ship,{last:all.last,todo,open:(r,issue)=>openRow(ship,r,issue)});
     page.replaceChildren();
@@ -242,7 +249,7 @@
       refresh();
     };
     const hero=tag('div','av-hero'),title=tag('div','av-title'),file=tag('small','av-file');
-    title.append(tag('div','av-kicker','Fechar VOS'),tag('h1','',ship.name),
+    title.append(tag('div','av-kicker','Conferir VOS'),tag('h1','',ship.name),
       tag('small','',[ship.berth?'Berço '+window.vosBerth.label(ship.berth):'',all.hours?plural(all.hours,'hora lançada','horas lançadas')+' até '+Per.dateLabel(all.until).slice(0,5)+' · '+Per.label(all.until):''].filter(Boolean).join(' · ')),file);
     const get=button('Baixar VOS','av-primary av-export',()=>deliver(ship));get.title='Ctrl+S';get.disabled=!all.hours;
     const show=link=>{
@@ -265,7 +272,7 @@
     const tone=!all.hours?'empty':!missing.length?'ok':todo.some(i=>i.level==='error')?'error':'warn';
     const state=tag('div','av-state');state.dataset.tone=tone;
     state.append(icon(tone==='empty'?'list':tone),tag('span','',!all.hours?'Ainda sem lançamentos':
-      missing.length?(missing.length===1?'Falta 1 coisa':'Faltam '+missing.length+' coisas')+' para fechar':inherited.length?'Sua parte está certa. Pode baixar o VOS.':'Tudo certo. Pode baixar o VOS.'));
+      missing.length?(missing.length===1?'Falta 1 coisa':'Faltam '+missing.length+' coisas'):'Tudo certo. Pode baixar o VOS.'));
     hero.append(icon('audit'),title,actions,state);
     page.append(hero,message);
 
@@ -273,16 +280,6 @@
     if(missing.length){
       const panel=tag('section','av-card av-pending');
       panel.append(heading('O que falta','Todos os ternos e períodos'),lines(todo,tag('div','av-list')));
-      // Navio importado antes de existir essa marca: dá para assumir agora.
-      if(ship.imported&&!all.handover){
-        const take=tag('div','av-foreign');
-        take.append(tag('span','','Isso foi lançado por outra equipe?'),button('Não cobrar o que veio antes','av-quiet av-take',()=>{
-          const last=Reg.records(ship).at(-1);
-          if(last&&confirm('Tudo o que está lançado em '+ship.name+' até '+Per.dateLabel(last.time)+' · '+Per.label(last.time)+' sai da lista. Os lançamentos não mudam e você pode voltar atrás no fim desta tela.'))
-            saveReview({...options,handover:last.time+3600000});
-        }));
-        panel.append(take);
-      }
       page.append(panel);
     }
     // Correções de guindaste feitas no N4: mostra a última e permite desfazer.
@@ -332,55 +329,17 @@
             data.texts[r.key]=records.groupSameCodes(value);
             window.vosAssistant.commit(plan);
           }catch(err){Est.notify(err.message);return;}
-          opened.add('before');
           refresh();
         }
         const available=[...page.querySelectorAll('.av-prior-edit')];
         const next=nextKeys.map(k=>available.find(n=>n.dataset.slot===k)).find(Boolean);
-        const target=next||page.querySelector('.av-inherited>summary')||picker;
+        const target=next||page.querySelector('.av-pending .av-open')||picker;
         target.focus({preventScroll:true});
         target.scrollIntoView?.({block:'nearest'});
         if(next)next.setSelectionRange(0,0);
         Est.notify(field.value===r.text?'Hora conferida':'Lançamento salvo · Conferência atualizada');
       };
       return field;
-    }
-    // O que a equipe anterior deixou: recolhido, para consulta.
-    if(all.handover&&(inherited.length||options.fullCheck)){
-      const since=Per.dateLabel(all.handover).slice(0,5)+' às '+Per.label(all.handover).slice(0,2)+'h',rows=tag('div');
-      const slots=new Map(),drivers=[];
-      for(const issue of inherited){
-        if(issue.rule==='driver'){drivers.push(issue);continue;}
-        const {r}=issue,key=JSON.stringify([r.gang,r.time]);
-        if(!slots.has(key))slots.set(key,[]);
-        slots.get(key).push(issue);
-      }
-      if(drivers.length){
-        const operators=tag('details','av-prior-drivers');
-        operators.append(tag('summary','','Operadores · '+plural(drivers.length,'hora','horas')));
-        for(const group of engine.groups(drivers))operators.append(card(group));
-        rows.append(operators);
-      }
-      for(const items of [...slots.values()].sort((a,b)=>a[0].r.time-b[0].r.time||a[0].r.gang-b[0].r.gang)){
-        const {r}=items[0],line=tag('div','av-inherited-row av-prior-hour');
-        const place=tag('div','av-prior-place');
-        place.append(tag('b','',gang(r.gang)+' · '+eq(r.equipment)),tag('small','',Per.dateLabel(r.time).slice(0,5)+' · '+Per.label(r.time)));
-        const copy=tag('div','av-prior-copy');
-        for(const msg of new Set(items.map(i=>i.message)))copy.append(tag('div','',msg));
-        if(r.text?.trim())copy.prepend(priorEditor(r,place));
-        const actions=tag('div','av-hours');
-        for(const i of items){
-          const label=i.rule==='cntr'?'Abrir horários':i.field||i.code||'Abrir hora';
-          if([...actions.children].some(b=>b.textContent===label))continue;
-          const jump=button(label,'av-hour',()=>openRow(ship,r,i));
-          jump.title='Abrir '+label+' · '+Per.label(r.time);actions.append(jump);
-        }
-        line.append(place,copy,actions);rows.append(line);
-      }
-      const count=plural(slots.size,'horário','horários')+(drivers.length?' · '+plural(drivers.length,'hora sem operador','horas sem operador'):'');
-      page.append(fold('before','av-inherited',options.fullCheck?'Conferindo o navio desde o início':'Antes de você assumir · '+count,
-        tag('small','',options.fullCheck?'Inclui o que outras equipes lançaram antes de '+since+'.':'Lançado por outra equipe antes de '+since+'. Não conta como falta sua.'),rows,
-        button(options.fullCheck?'Cobrar só a partir de '+since:'Conferir desde o início','av-quiet av-full',()=>saveReview({...options,fullCheck:!options.fullCheck}))));
     }
     if(checked.length)page.append(fold('checked','av-checked','Já conferidos · '+engine.groups(checked).length,lines(checked,tag('div','av-list'))));
     // Com a planilha vinculada quem grava é o Baixar VOS: colar bloco a bloco não se aplica.
@@ -392,11 +351,13 @@
       const copy=tag('div','av-copy'),info=tag('div','av-location'),crews=new Set(items.map(i=>i.r.gang));
       const place=many?(crews.size===1?gang(r.gang)+' · ':'')+plural(items.length,'hora','horas'):
         gang(r.gang)+' · '+Per.dateLabel(r.time).slice(0,5)+' · '+Per.label(r.time)+(r.equipment?' · '+eq(r.equipment):'');
-      info.append(icon(tone),tag('span','',place));copy.append(info,tag('h5','',title));
+      info.append(icon(tone),tag('span','',place));if(items.every(i=>i.before))info.append(tag('small','av-origem','veio da planilha'));copy.append(info,tag('h5','',title));
       const ask={'ship-name':askName,'start-guess':askStart}[issue.rule];
       if(ask){copy.append(tag('p','',text),ask());line.append(copy);return line;}
       if(issue.rule==='driver'&&!issue.checked){copy.append(askDriver(items));line.append(copy);return line;}
       if(text)copy.append(tag('p','',text));
+      // Frase que veio da planilha: dá para corrigir aqui mesmo, uma vez por hora.
+      if(issue.before&&!issue.checked&&!many&&r.text?.trim()&&!edited.has(r.key)){edited.add(r.key);copy.append(priorEditor(r,info));}
       if(many){
         const hours=tag('div','av-hours');
         for(const item of items){
@@ -423,11 +384,7 @@
         copy.append(trace);
       }
       const buttons=tag('div','av-actions');
-      if(issue.level==='warn')buttons.append(button(issue.checked?'Voltar para a lista':'Está certo assim','av-dismiss',()=>{
-        const marks={...options.checked};
-        for(const item of items){if(issue.checked)delete marks[item.id];else marks[item.id]=true;}
-        saveReview({...options,checked:marks});
-      }));
+      if(issue.level==='warn')buttons.append(button(issue.checked?'Voltar para a lista':'Está certo assim','av-dismiss',()=>saveReview(marked(options,items))));
       if(!many&&issue.fix&&window.vosN4Fix)buttons.append(button('Passar para '+issue.fix.label,'av-fix',()=>{
         try{window.vosN4Fix.move(issue.fix);refresh();}catch(e){alert(e.message);}
       }));
@@ -503,7 +460,7 @@
   }
   function openSummary(ship){returning=schedule();window.vosEstado.resumeShip(ship);window.vosStatement.openMain();}
   function manual(ship,all,saveReview){
-    const {options}=all,mine=rows=>rows.filter(r=>options.fullCheck||!all.handover||r.time>=all.handover);
+    const {options}=all,mine=rows=>rows.filter(r=>!all.handover||r.time>=all.handover);
     const read=()=>engine.analyze(ship,{date:all.last.date,shift:all.last.shift,hour:0},true),model=read();
     const check=window.vosLaunch.checklist(mine(model.records)),done=options.finished===model.finalId&&!check.blocked;
     const bar=tag('div','av-final'),finish=button(done?'Reabrir conferência':'Concluir conferência','av-quiet',()=>{
@@ -538,13 +495,14 @@
     const ship=shipById(page.hidden?ctx?.id:selectedId)||shipById(picker.value)||ships[0];
     if(!ship){
       badge.hidden=true;
-      if(!page.hidden)page.replaceChildren(heading('Fechar VOS','Cadastre um navio para conferir a operação.'),button('Ir para Navios','av-primary',()=>$('nav-ships').click()));
+      if(!page.hidden)page.replaceChildren(heading('Conferir VOS','Cadastre um navio para conferir a operação.'),button('Ir para Navios','av-primary',()=>$('nav-ships').click()));
       return;
     }
     // O número do menu é o mesmo da tela: o que falta no navio inteiro.
     const all=engine.whole(ship),total=engine.groups(all.todo).length;
     badge.textContent=total;badge.hidden=!total;
     badge.title=ship.name+' · '+plural(total,'coisa','coisas')+' para resolver';
+    window.dispatchEvent(new CustomEvent('vos-falta',{detail:{ship,all}}));
     if(!page.hidden){
       picker.value=selectedId=ship.id;
       window.dispatchEvent(new CustomEvent('vos-analysis-ship',{detail:ship.id}));
@@ -581,5 +539,7 @@
   $('phrase-shifts').addEventListener('click',()=>{if(!page.hidden)refresh();});
   // A primeira análise roda antes de gang-hours.js carregar; refaz com os operadores.
   window.addEventListener('load',()=>{engine.invalidate();refresh();});
+  // A mesma lista, para o painel da tela de lançamento (pendencias.js).
+  window.vosFechar={guide,icon,goTo,marked,refresh};
   refresh();
 })();

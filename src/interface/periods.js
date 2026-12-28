@@ -15,10 +15,12 @@
   const stamp=p=>Date.parse(p.date+'T00:00:00Z')+p.shift*3600000;
   const {slot:period,read}=window.vosComum;
   const storage='vos-periods-v1:';
-  function sum(rows){
+  function sum(rows,ctx,time){
     const stats={load:0,disch:0,delay:0,hours:0};
-    for(const row of rows){
-      stats.load+=row.values.LOAD||0;stats.disch+=row.values.DISCH||0;
+    for(const [hour,row] of rows.entries()){
+      // Na TROCA, os contêineres do 2º guindaste contam no período, como na linha do total.
+      const swap=Val.mphData(Per.keyOf({id:ctx.id,gang:ctx.gang,...period(time),hour}));
+      stats.load+=(row.values.LOAD||0)+(Number(swap?.load2)||0);stats.disch+=(row.values.DISCH||0)+(Number(swap?.disch2)||0);
       for(const code of E.copyFields.stops)stats.delay+=row.minutes[code]||0;
       if(row.hasData)stats.hours++;
     }
@@ -60,7 +62,7 @@
         const k=JSON.stringify([ctx.id,ctx.gang,date,shift,i]),text=texts[k]||'';
         return Val.snapshot(ctx,k,text,Oco.summarizeOccurrences(text),true);
       });
-      items.set(t,sum(rows));
+      items.set(t,sum(rows,ctx,t));
     }
     cache={key,time,raw,items,others};return cache;
   }
@@ -117,10 +119,11 @@
         CHANGE:adjust.change||'',GUT:gut?Val.format(gut):'',TOTAL:r.hasData?Val.format(qty):''};
       for(const k of fields){
         const missing=r.invalid.includes(k)||r.missingTimes.includes(k);
-        const cell=el('span',text[k]??(missing?'!':fmt(k,r.values[k]??r.minutes[k])));
+        const cell=el('span',text[k]??(missing?'!':r.mutedZeros.includes(k)?'':fmt(k,r.values[k]??r.minutes[k])));
         if(missing||r.missingPhrases?.includes(k))cell.classList.add('is-issue');
         else if(deficit&&['LOAD','DISCH','GBM','HCM'].includes(k)&&r.values[k]!=null)cell.classList.add('below-target');
         if((r.values[k]??r.minutes[k])!=null&&Val.originOf(slotKey,k)==='manual')cell.dataset.origin='manual';
+        if((r.values[k]??r.minutes[k])===0)cell.dataset.zero='';
         if(k==='CHANGE'&&adjust.change){
           const at=window.vosPeriodSheet.changeTime(slot.shift+hour,adjust.changeMinute);
           cell.classList.add('change-set','change-'+adjust.change.toLowerCase());
@@ -346,7 +349,7 @@
     }
     const key=storage+JSON.stringify([ctx.id,ctx.gang]),now=stamp(window.vosEstado.schedule());
     const history=previous(ctx,now,key);
-    const items=new Map(history.items);items.set(now,sum(states));
+    const items=new Map(history.items);items.set(now,sum(states,ctx,now));
     const times=[...items.keys()].sort((a,b)=>a-b);
     window.gangHours.render(ctx);
     window.vosMph.render(ctx,times,items,now,history.others.map(p=>({...p,adjust:Ter.adjust(p.key)})));

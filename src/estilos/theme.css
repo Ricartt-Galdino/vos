@@ -215,9 +215,6 @@ body:not(#_) .av-empty{color:var(--text-3)}
 body:not(#_) #automatic-view h1{font-family:var(--f-titulo);font-weight:650;letter-spacing:-.02em}
 body:not(#_) #automatic-view .af-box{background:var(--surface);border-color:var(--line-2);border-radius:var(--r-4)}
 body:not(#_) #automatic-view .af-file{border-style:dashed;border-width:1.5px}
-body:not(#_) #automatic-view .af-help strong{font-family:var(--f-ui);letter-spacing:0;color:var(--text)}
-body:not(#_) #automatic-view .af-help>div{border-left:2px solid var(--line-2)}
-body:not(#_) #automatic-view .af-help span{color:var(--text-3)}
 body:not(#_) #automatic-view .af-row.af-labels{background:var(--chrome-2);color:var(--on-strong)}
 body:not(#_) #automatic-view .af-day{color:var(--text);background:var(--surface-2);font-family:var(--f-ui);letter-spacing:0}
 body:not(#_) #automatic-view .af-row:not(.af-labels):hover{background:var(--surface-2)}

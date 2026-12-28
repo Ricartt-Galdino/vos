@@ -310,7 +310,7 @@
       }else info.append(cell(records.length?'Há lançamentos em períodos não requisitados.':'Sem movimentos registrados','port-empty'));
       const enter=card.querySelector('.ship-enter');enter.hidden=!!last;
       enter.firstChild.textContent=records.length?'Acessar operação':'Iniciar operação';
-      const summary=card.querySelector('.port-summary');summary.hidden=!records.length;summary.textContent=ship.review?'Fechar VOS':'Resumo';
+      const summary=card.querySelector('.port-summary');summary.hidden=!records.length;summary.textContent=ship.review?'Conferir VOS':'Resumo';
       card.querySelector('.port-review').textContent=ship.review?'Retomar operação':'Enviar para conferência';
       card.querySelector('.port-finish').hidden=!ship.review;
     }

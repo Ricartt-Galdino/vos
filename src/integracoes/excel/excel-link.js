@@ -476,13 +476,13 @@
     for(const gang of [...last.keys()].sort()){
       const r=last.get(gang),eq=r.mph.second||r.row.equipment;
       const bay=places[eq]?.bay;
-      const evt=model.records.filter(x=>x.gang===gang).flatMap(x=>x.n4).filter(e=>e.eq===eq&&e.bay).sort((a,b)=>b.t-a.t)[0];
+      const evt=model.records.filter(x=>x.gang===gang).flatMap(x=>[...x.n4,...x.n4second]).filter(e=>e.eq===eq&&e.bay).sort((a,b)=>b.t-a.t)[0];
       const place=bay?'Bay '+bay:evt?'Última bay N4 '+Fro.bayFor(ship.id)(evt.bay)+' às '+clock(evt.t):'Bay a conferir';
       lines.push(P.name(r)+' · '+(eq||'Sem equipamento')+' · '+(r.driver||'Sem operador')+' · '+place);
     }
     lines.push('Tampas abertas · '+(open.join(' · ')||'nenhuma registrada')+(hatch.unknown||hatch.shortages.length?' · conferir histórico':''));
     const gaps=P.movementGaps(model.records,ship.id);
-    // A mesma lista de Fechar VOS.
+    // A mesma lista de Conferir VOS.
     const issues=A.groups(A.whole(ship).todo).map(([i,...more])=>[i.r,i.message+(more.length?' · '+(more.length+1)+' horas':''),i]);
     for(const g of gaps)issues.push([g.r,'Conferir intervalo N4 · '+clock(g.a)+' – '+clock(g.b)]);
     return {lines,issues};

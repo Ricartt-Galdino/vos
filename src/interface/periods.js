@@ -160,6 +160,7 @@
     let filled=!!requests[requestKey]||!!windows?.[ctx.gang];
     delete requests[requestKey];
     if(windows)delete windows[ctx.gang];
+    if(analysis?.pausas)analysis.pausas=window.vosIntervalos.forget(analysis.pausas,ctx.gang,t,t+6*hourMs);
     delete slots[t];
     for(let hour=0;hour<6;hour++){
       const key=Per.keyOf({...ctx,...p,hour});

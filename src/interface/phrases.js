@@ -171,6 +171,7 @@
       for(const button of $('phrase-hours').querySelectorAll('button')){
         const state=states[Number(button.dataset.hour)];button.dataset.state=state.state;button.classList.toggle('hour-filled',state.hasData);
         button.title=state.label+' · '+state.statusLabel+(state.issues.length?' · '+state.issues.join(' · '):'');button.setAttribute('aria-label',button.title);
+        if(state.hasData)button.title+='\nDois cliques: movimentações da hora';
         let badge=button.querySelector('.hour-state');if(!badge){badge=document.createElement('small');badge.className='hour-state';button.append(badge);}badge.textContent=state.statusLabel;
       }
     }

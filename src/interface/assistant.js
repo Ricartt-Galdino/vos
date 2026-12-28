@@ -110,7 +110,7 @@
     localStorage.setItem(gapKey(id),JSON.stringify(values));
   }
   function movementGaps(records,id){
-    const result=[],resolve=Fro.bayFor(id),last=new Map(),budget=new Map();
+    const result=[],resolve=Fro.bayFor(id),seen=Fro.prefs(id).pausas||{},last=new Map(),budget=new Map();
     for(const r of records){
       if(!r.equipment||!r.n4?.length||r.n4.some(e=>e.eq!==r.equipment)){
         last.delete(r.gang);continue;
@@ -122,6 +122,8 @@
         if(!prev||prev.move.eq!==move.eq||r.time-prev.r.time>hour)continue;
         const start=Math.floor(prev.move.t/minute)*minute,end=Math.floor(move.t/minute)*minute;
         if(move.t-prev.move.t<threshold)continue;
+        // Já conferido na janela de movimentações da hora.
+        if(seen[JSON.stringify([r.gang,move.eq,start,end])]?.done)continue;
         const rows=prev.r===r?[r]:[prev.r,r],cuts=[];
         const times=new Map();
         for(const row of rows){
@@ -571,5 +573,5 @@
   commands.append(btn('Registrar intervalo',()=>stopDialog(),'pa-primary'),
     next,extras);
   window.vosEstado.notify=notify;
-  window.vosAssistant={nextPending,gapDefault,gapMinutes,saveGapMinutes,movementGaps,stopDialog,guide,intervals,intervalPlan,split,commit,snapshot,period,ship,label,show,body,status,actions,dialog,error,refresh,settle,name,notify};
+  window.vosAssistant={stops,nextPending,gapDefault,gapMinutes,saveGapMinutes,movementGaps,stopDialog,guide,intervals,intervalPlan,split,commit,snapshot,period,ship,label,show,body,status,actions,dialog,error,refresh,settle,name,notify};
 })();

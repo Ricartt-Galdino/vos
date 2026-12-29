@@ -1,26 +1,59 @@
 /* Painel "O que falta" ao lado da grade (pendencias.js). A página encolhe: nada fica coberto. */
-.falta{position:fixed;top:var(--nav);right:0;bottom:0;width:300px;z-index:32;display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line-2);color:var(--text)}
-body.com-falta main{margin-right:300px}
-.falta-topo{display:flex;align-items:center;justify-content:space-between;padding:var(--s-3) var(--s-3) var(--s-3) var(--s-4);border-bottom:1px solid var(--line)}
+.falta{position:fixed;top:var(--nav);right:0;bottom:0;width:320px;z-index:32;display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line-2);color:var(--text)}
+body.com-falta main{margin-right:320px}
+.falta-topo{display:flex;align-items:center;justify-content:space-between;padding:var(--s-2) var(--s-3) var(--s-2) var(--s-4);border-bottom:1px solid var(--line)}
 .falta-topo h2{margin:0;font-size:var(--t-5);font-weight:600}
+.falta-topo .falta-com-erro{color:var(--red-text)}
+.falta-planilha{display:block;font-size:var(--t-2);color:var(--text-3)}
 .falta .falta-fechar{width:32px;height:32px;padding:0;border:0;border-radius:var(--r-2);background:none;color:var(--text-3);font-size:var(--t-6);line-height:1}
 .falta .falta-fechar:hover{background:var(--surface-3)}
-.falta-lista{flex:1;min-height:0;overflow-y:auto;padding:var(--s-3);display:flex;flex-direction:column;gap:var(--s-2)}
+.falta-lista{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:var(--s-2);display:flex;flex-direction:column;gap:var(--s-2)}
 .falta-item{flex:none;border:1px solid var(--line-2);border-radius:var(--r-3);background:var(--surface)}
 .falta-item.falta-error{border-color:var(--red-line);background:var(--red-soft)}
 .falta-item.falta-atual{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
-.falta .falta-abrir{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s-1);width:100%;padding:var(--s-3);border:0;border-radius:var(--r-3);background:none;color:var(--text);text-align:left;font:inherit;font-size:var(--t-3);line-height:1.4}
+.falta .falta-abrir{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;padding:var(--s-2) 10px 6px;border:0;border-radius:var(--r-3);background:none;color:var(--text);text-align:left;font:inherit;font-size:var(--t-3);line-height:1.35}
 html body:not(#_) .falta .falta-abrir:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px;box-shadow:none}
 .falta .falta-abrir:hover{background:var(--cell-hover)}
-.falta .falta-abrir b{font-size:var(--t-4);font-weight:600}
+.falta-diz{line-height:1.4}
+.falta-diz b{margin-right:3px;font-size:var(--t-4);font-weight:600}
 .falta-onde{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2);font-size:var(--t-2);color:var(--text-2)}
 .falta-onde .av-icon{flex:none;width:14px;height:14px;color:var(--amber-text)}
 .falta-error .falta-onde .av-icon{color:var(--red-text)}
 .falta-onde svg{display:block;width:14px;height:14px}
 .falta-texto{color:var(--text-2);overflow-wrap:anywhere}
-.falta-acoes{display:flex;flex-wrap:wrap;gap:var(--s-2);padding:0 var(--s-3) var(--s-3)}
-.falta .falta-acoes button{padding:5px 10px;border:1px solid var(--line-2);border-radius:var(--r-2);background:var(--surface);color:var(--text-2);font-size:var(--t-2);font-weight:500}
-.falta .falta-acoes button:hover{background:var(--surface-3)}
+.falta-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:0 10px var(--s-2)}
+html body:not(#_) .falta .falta-acoes button{min-height:28px;padding:4px 9px;border:1px solid var(--line-2);border-radius:var(--r-2);background:var(--surface);color:var(--text-2);font-size:var(--t-2);font-weight:500}
+html body:not(#_) .falta .falta-acoes button:hover{background:var(--surface-3)}
+html body:not(#_) .falta .falta-acoes button.falta-resolver{border-color:var(--blue-solid);background:var(--blue-solid);color:var(--on-solid);font-weight:600}
+html body:not(#_) .falta .falta-acoes button.falta-resolver:hover{background:var(--blue-hover)}
+html body:not(#_) .falta .falta-acoes button.falta-resolver:disabled{opacity:.5;cursor:default}
+html body:not(#_) .falta .falta-acoes button.falta-resolver[aria-expanded=true]{background:var(--surface);color:var(--blue-text)}
+html body:not(#_) .falta .falta-acoes button.falta-certo{border-color:transparent;background:none;color:var(--text-3);padding-inline:5px}
+html body:not(#_) .falta .falta-acoes button.falta-certo:hover{background:var(--surface-3);color:var(--text)}
+/* O que abre dentro do cartão: prévia do translado, horas da bay, saldo inicial. */
+.falta-detalhe{margin:0;border-top:1px solid var(--line);padding-top:var(--s-2);font-size:var(--t-3);color:var(--text)}
+.falta-detalhe .falta-detalhe{margin-top:0}
+.falta-detalhe>:is(p,label,fieldset){margin:0 10px var(--s-2)}
+.falta-frase{padding:6px 8px;border-radius:var(--r-2);background:var(--surface-2);font-size:var(--t-2);line-height:1.4;font-weight:400;white-space:pre-line}
+html body:not(#_) .falta :is(.falta-porque,.falta-opcoes legend){font-weight:400}
+.falta-porque{font-size:var(--t-2);line-height:1.4;color:var(--text-2)}
+.falta-campo{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2);font-size:var(--t-2);color:var(--text-2)}
+.falta .falta-campo input{flex:none;width:64px;height:30px;padding:0 8px;border:1px solid var(--line-2);border-radius:var(--r-2);background:var(--surface);color:var(--text);font:inherit;font-size:var(--t-3)}
+.falta .falta-campo input:disabled{color:var(--text-3)}
+.falta-marca,.falta-opcoes label{display:flex;align-items:center;gap:6px;font-size:var(--t-2);color:var(--text-2)}
+.falta :is(.falta-marca,.falta-opcoes) input{flex:none;width:15px;height:15px;margin:0}
+.falta-opcoes{display:flex;flex-direction:column;gap:4px;padding:0;border:0}
+.falta-opcoes legend{padding:0 0 4px;font-size:var(--t-2);color:var(--text-2)}
+.falta-alerta{font-size:var(--t-2);color:var(--amber-text)}
+.falta-alerta:empty{display:none}
+.falta .falta-passo{display:grid;grid-template-columns:auto 1fr;gap:0 var(--s-2);width:100%;padding:5px 10px;border:0;border-radius:0;background:none;color:var(--text);text-align:left;font:inherit;font-size:var(--t-2);line-height:1.4}
+.falta .falta-passo:hover{background:var(--cell-hover)}
+.falta-passo b{font-weight:600;font-variant-numeric:tabular-nums}
+.falta-passo span{color:var(--text-3)}
+.falta .falta-curto{grid-template-columns:auto 1fr auto}.falta .falta-curto em{grid-column:auto}
+.falta-passo em{grid-column:1/-1;font-style:normal;color:var(--text-2)}
+.falta-detalhe small{display:block;padding:6px 10px 2px;font-size:var(--t-2);font-weight:600;color:var(--text-3)}
+.falta-passo+.falta-acoes,.falta-detalhe>div+.falta-acoes{padding-top:6px}
 .falta-vazio{margin:var(--s-3);font-size:var(--t-3);font-weight:400;color:var(--text-2)}
 .falta-ajuda{padding:var(--s-2) var(--s-4);border-top:1px solid var(--line);font-size:var(--t-1);color:var(--text-3)}
 /* Tela estreita: embaixo, para a grade não perder largura. */

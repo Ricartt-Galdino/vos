@@ -212,7 +212,11 @@
       const issue=flag(involved[0],options.historyComplete&&!hatch.unknown?'error':'warn','shortage',
         'Bay '+bay+' · '+closed+' fechadas para '+available+' abertas até essa hora. Confira o saldo inicial e as aberturas.','HCT','',[...involved,...history],true);
       if(issue){
-        issue.clues=clues;issue.stock={kind:'hatch',bay,moved:closed,available};
+        issue.clues=clues;
+        // Aberturas e fechamentos da bay até aqui, para mostrar onde cada um foi lançado.
+        issue.trail=hatch.events.filter(e=>e.bay===bay&&e.time<=time).map(e=>({r:activeRecords.find(r=>r.time===e.time&&r.gang===e.gang),action:e.action,quantity:e.quantity})).filter(e=>e.r);
+        const total=sum(issue.trail.filter(e=>e.action==='opened'),e=>e.quantity);
+        issue.stock={kind:'hatch',bay,moved:closed,available,opened:total};
         if(!opened&&!options.initial?.[bay])issue.hint='Nenhuma abertura da bay '+bay+' antes. Se a tampa já estava aberta ao assumir o navio, informe o saldo inicial em Critérios.';
       }
     }
@@ -258,6 +262,24 @@
     }
     return suspects;
   }
+  // Em que hora a tampa deve ter fechado: depois do último contêiner no porão e antes do que veio em seguida.
+  // É estimativa, só para sugerir; sem N4, vale o translado lançado que tira o guindaste da bay.
+  function fechamento({records,operational,suspects},bay,since){
+    const usable=r=>r&&r.time>=since&&r.equipment&&r.mph?.change!=='TROCA';
+    const moves=records.flatMap(r=>[...(r.n4||[]),...(r.n4second||[])].filter(e=>e.bay&&!suspects?.has(e.id))
+      .map(e=>({t:e.t,eq:e.eq,gang:r.gang,bay:operational(e.bay),hold:e.tier>=2&&e.tier<80,deck:e.tier>=80}))).sort((a,b)=>a.t-b.t);
+    const last=moves.filter(e=>e.bay===bay&&e.hold&&e.t>=since).at(-1);
+    if(last){
+      const next=moves.find(e=>e.t>last.t&&(e.eq===last.eq||e.bay===bay&&e.deck)),end=next?next.t:last.t+1;
+      const hours=records.filter(r=>r.gang===last.gang&&usable(r)&&r.time+hourMs>last.t&&r.time<end)
+        .map(r=>({r,share:Math.min(end,r.time+hourMs)-Math.max(last.t,r.time)})).sort((a,b)=>b.share-a.share||a.r.time-b.r.time).slice(0,3).map(h=>h.r);
+      if(!hours.length)return null;
+      return {hours,why:'N4: último contêiner no porão às '+clock(last.t)+(!next?', e o guindaste não moveu mais.':
+        next.bay===bay?'; às '+clock(next.t)+' já era no convés.':'; às '+clock(next.t)+' já estava na bay '+next.bay+'.')};
+    }
+    const away=records.filter(r=>usable(r)&&r.routes.some(m=>m.from===bay)).sort((a,b)=>a.time-b.time).at(-1);
+    return away?{hours:[away],why:'Nesta hora o guindaste saiu da bay '+bay+' para a '+away.routes.find(m=>m.from===bay).to+'.'}:null;
+  }
   // Bays divididas entre ternos e tampas que ficaram abertas no encerramento.
   function tampasAbertas(ctx){
     const {final,current,activeRecords,overview,hatch,flag}=ctx;
@@ -266,7 +288,9 @@
       if(new Set(involved.map(r=>r.gang)).size>1)overview.shared.push(bay.bay);
       if(final&&bay.open){
         const target=involved.at(-1)||current[0];
-        flag(target,'warn','open-end','Bay '+bay.bay+' · saldo de '+bay.open+' em aberto no encerramento.','HCT','',involved);
+        const left=flag(target,'warn','open-end','Bay '+bay.bay+' · saldo de '+bay.open+' em aberto no encerramento.','HCT','',involved);
+        const openings=involved.filter(r=>r.total.openBays.includes(bay.bay));
+        if(left){left.stock={kind:'open',bay:bay.bay,open:bay.open};left.close=fechamento(ctx,bay.bay,openings.length?Math.max(...openings.map(r=>r.time)):-Infinity);}
       }
     }
   }
@@ -350,7 +374,7 @@
         if(path.length){
           // Com N4 não há dedução: só falta conferir se cada mudança de bay foi lançada,
           // nesta hora ou na anterior.
-          const roads=[...r.routes,...(last?.record?.routes||[])],missing=[];
+          const roads=[...r.routes,...(last?.record?.routes||[])],missing=[],routes=[];
           const linked=(from,to)=>{
             const seenBays=new Set([from]);
             for(const bay of seenBays)for(const m of roads)if(m.from===bay)seenBays.add(m.to);
@@ -358,9 +382,13 @@
           };
           const walk=[...(last?[{bay:last.bay}]:[]),...path];
           walk.slice(1).forEach((p,i)=>{
-            if(p.bay!==walk[i].bay&&!linked(walk[i].bay,p.bay))missing.push(walk[i].bay+' → '+p.bay+' às '+clock(p.start));
+            if(p.bay===walk[i].bay||linked(walk[i].bay,p.bay))return;
+            missing.push(walk[i].bay+' → '+p.bay+' às '+clock(p.start));routes.push([walk[i].bay,p.bay]);
           });
-          if(missing.length)flag(r,'warn','missing-move',eq+' · o N4 mostra bay '+missing.join(', ')+'. Faltou lançar o translado?','CMO','',links);
+          if(missing.length){
+            const lost=flag(r,'warn','missing-move',eq+' · o N4 mostra bay '+missing.join(', ')+'. Faltou lançar o translado?','CMO','',links);
+            if(lost)lost.routes=routes;
+          }
           const known=new Set([...walk.map(p=>p.bay),...r.n4.filter(e=>e.bay).map(e=>operational(e.bay)),...roads.flatMap(m=>[m.from,m.to])]),outside=[...used].filter(b=>!known.has(b));
           if(outside.length&&!missing.length)flag(r,'warn','missing-move',eq+' · bay '+path.map(p=>p.bay).join(' / ')+' → '+outside.join(' / ')+'. Possível translado sem CMO.','CMO','',links);
           const end=path.at(-1).bay,leaving=r.routes.find(m=>m.from===end&&!path.some(p=>p.bay===m.to));

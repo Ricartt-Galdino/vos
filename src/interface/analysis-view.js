@@ -46,6 +46,11 @@
     el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>';
     return el;
   };
+  // O guindaste já aparece na linha do lugar: a mensagem não repete.
+  const plain=i=>{
+    const own=i.r.equipment+' · ',text=i.r.equipment&&i.message.startsWith(own)?i.message.slice(own.length):i.message;
+    return text.charAt(0).toUpperCase()+text.slice(1);
+  };
   // Só apresentação: a regra, o nível e a mensagem continuam vindo da análise.
   // [título, orientação]; sem orientação, a própria mensagem explica o que fazer.
   const guides={
@@ -61,13 +66,13 @@
     'hatch-info':['Tampa sem ação, quantidade ou bay'],'route':['Translado sem origem ou destino'],'same-bay':['Translado para a mesma bay'],
     'heavy':['Excesso incompleto'],'heavy-total':['Excesso maior que os movimentos'],
     'gear':['Gearbox sem ação ou quantidade'],
-    'gear-bay':['Gearbox sem bay','Informe a bay de onde a gearbox desceu.'],'gear-missing':['Gearbox incompleta'],'gear-stock':['Saldo de gearbox insuficiente'],'gear-end':['Gearbox ainda em terra'],
+    'gear-bay':['Gearbox sem bay','Informe a bay de onde a gearbox desceu.'],'gear-missing':['Gearbox incompleta'],'gear-stock':i=>{const n=i.stock.moved-i.stock.available;return [(n===1?'Falta 1 gearbox':'Faltam '+n+' gearboxes')+' em terra','para este embarque'];},'gear-end':['Gearbox ainda em terra'],
     'dds':['Passagem de serviço sem DDS','Inclua o DDS na frase de passagem de serviço.'],'unlash':['Despeação sem bay','Informe a bay da despeação.'],
     'yard':['WCH incompleto'],'yard-load':['Carga menor que o previsto no WCH'],'overlap':['Intervalos sobrepostos'],
     'n4-crane':['Equipamento diferente do N4'],'n4-count':['Quantidade diferente do N4'],'n4-hold':['Porão sem abertura registrada'],'n4-wrong-crane':['N4 no guindaste errado'],
     'bay-map':['Bay fora da lista do navio'],'bay-share':['Bay com mais de um guindaste'],'productivity':['Produção acima da referência'],
-    'shortage':i=>['Divergência de tampas'+(/^Bay \d+/.test(i.message)?' · '+i.message.match(/^Bay \d+/)[0]:'')],'open-end':['Tampa aberta no encerramento'],
-    'crane-share':['Equipamento duplicado'],'continuity':['Sequência de translados inconsistente'],'missing-move':['Possível translado sem registro'],
+    'shortage':({stock:s})=>{const n=s.moved-s.available;return ['Bay '+s.bay+': fechou '+s.moved+', '+(!s.available?'nenhuma aberta':s.opened===s.available?'abriu '+s.available:'só havia '+s.available+(s.available===1?' aberta':' abertas'))+'.',n===1?'Falta 1 abertura':'Faltam '+n+' aberturas'];},'open-end':({stock:s,close:c})=>['Bay '+s.bay+': '+plural(s.open,'tampa','tampas')+' sem fechar',c?'Provável: '+Per.label(c.hours[0].time):'Falta lançar o fechamento'],
+    'crane-share':['Equipamento duplicado'],'continuity':['Sequência de translados inconsistente'],'missing-move':i=>['Faltou o translado?',plain(i).replace(/ (?:Possível translado sem CMO|Faltou lançar o translado\?)\.?$/,'').replace(/\.$/,'')],
     'weather':['Clima em parte dos ternos'],'shared-line':['Ocorrência repetida entre ternos'],'before-first':['Registro antes do primeiro contêiner'],
     'missing-hsc':['Sem passagem de serviço'],'repeat-hsc':['Passagem de serviço repetida'],'hsc-position':['Passagem de serviço na hora errada'],'hsc-no-move':['Passagem de serviço sem movimento'],
     'too-many':i=>[i.code+' acima de 70 na hora'],'cbr-out':['Guindaste quebrou e não voltou'],
@@ -77,7 +82,7 @@
   };
   function guide(issue){
     const g=guides[issue.rule],[title,text]=typeof g==='function'?g(issue):g||[issue.message];
-    return {title,text:text||(title===issue.message?'':issue.message)};
+    return {title,text:text||(title===issue.message?'':plain(issue))};
   }
   let selectedId='',debounce,returning=null;
   const shipById=id=>Fro.fleet().find(s=>s.id===id);

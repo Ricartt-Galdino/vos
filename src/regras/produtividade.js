@@ -1,5 +1,5 @@
 // VOS · Produtividade: MPH da hora, bruto do guindaste e do navio, e justificativa da baixa.
-// As contas são as da planilha VOS - BASE 4.0. Não mudar sem conferir com ela (regra 8).
+// As contas são as da planilha VOS - BASE 4.6. Não mudar sem conferir com ela (regra 8).
 (() => {
   'use strict';
   /** @type {CodigoParalisacao[]} */

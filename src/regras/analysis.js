@@ -6,7 +6,7 @@
   const regras=window.vosConferencia,{fleet,prefs,bayFor}=window.vosFrota;
   // Palpites: ajudam a revisar, mas não deixam o VOS errado. Vão para Observações, em
   // Conferir VOS, e não contam como pendência em lugar nenhum.
-  const soft=new Set(['drop','repeat','productivity','bay-share','weather','shared-line','yard-load','hsc-no-move','bay-map','n4-hold','detail','outside','before-first']);
+  const soft=new Set(['drop','repeat','productivity','bay-share','weather','shared-line','yard-load','hsc-no-move','bay-map','n4-hold','detail','outside']);
   function signature(data){
     const input=JSON.stringify(data);
     let a=2166136261,b=5381;
@@ -123,6 +123,8 @@
     regras.posicoes(ctx);
     regras.primeiroConteiner(ctx);
     regras.escalas(ctx);
+    regras.quebra(ctx);
+    regras.virada(ctx);
     regras.sequencia(ctx);
     regras.produtividade(ctx);
     issues.sort((a,b)=>Number(a.checked)-Number(b.checked)||Number(a.level==='warn')-Number(b.level==='warn')||a.r.time-b.r.time||a.r.gang-b.r.gang);
@@ -196,6 +198,17 @@
     cache.set(cacheKey,result);
     return result;
   }
+  // Está pronto para o servidor? Conta como erro o que o VOS marca como erro e o que a planilha marca com ✖,
+  // mesmo que a pessoa tenha respondido "Está certo assim": o Excel não sabe dessa resposta.
+  const excelErrors=new Set(['driver','not-requested','crane-share','cntr']);
+  function verdict(all){
+    const blocks=i=>i.level==='error'||excelErrors.has(i.rule);
+    const errors=groups([...all.todo,...all.checked].filter(blocks)).length;
+    const warnings=groups([...all.todo.filter(i=>!blocks(i)),...all.notes.filter(i=>i.rule==='blank')]).length+all.vessel.length;
+    return {state:!all.hours?'empty':!all.over?'open':errors?'error':warnings?'warn':'ok',errors,warnings,
+      yellow:groups(all.todo.filter(i=>i.level==='warn'&&blocks(i))).length,
+      kept:groups(all.checked.filter(blocks)).length};
+  }
   // Uma coisa a resolver pode aparecer em várias horas. Operador é uma pergunta por terno e
   // escala; os outros avisos iguais viram um grupo a partir de três horas.
   function groups(list){
@@ -216,5 +229,5 @@
     return [...slots.values()].sort((a,b)=>a.time-b.time);
   }
   const throughHour=(ship,schedule)=>analyze(ship,schedule,false,null,stamp(schedule));
-  window.vosAnalysis={noName:window.vosNavio.noName,analyze,whole,groups,periods,throughHour,stamp,label,dateLabel,shiftKey,keyOf,decodeKey:decode,reloadSettings:()=>{window.vosFrota.reload();bump();},invalidate:bump};
+  window.vosAnalysis={noName:window.vosNavio.noName,analyze,whole,verdict,groups,periods,throughHour,stamp,label,dateLabel,shiftKey,keyOf,decodeKey:decode,reloadSettings:()=>{window.vosFrota.reload();bump();},invalidate:bump};
 })();

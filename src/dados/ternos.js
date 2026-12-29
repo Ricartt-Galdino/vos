@@ -54,7 +54,7 @@
     const time=A.stamp(r),prefix=JSON.stringify([r.id,r.gang]).slice(0,-1)+',';
     return Object.entries(Val.overrides).some(([k,v])=>k.startsWith(prefix)&&(Number(v.LOAD)>0||Number(v.DISCH)>0)&&(A.stamp(A.decode(k))-time)*dt>0);
   }
-  // Minutos da hora em que o guindaste ficou fora do terno: as contas das colunas AN, AO e AM.
+  // Minutos da hora em que o guindaste ficou fora do terno: as contas das colunas AN, AO, BQ e AM.
   // Sempre calculados. O que veio gravado no arquivo pode estar velho (planilha salva sem abrir no Excel).
   function adjust(key){
     const base=mphData(key)||{},r=A.decode(key);
@@ -70,9 +70,13 @@
     if(tail&&containers(r,1))tail=0;
     if(change==='ENTROU')lead=when%60;
     if(change==='SAIU')tail=60-when;
-    if(change==='TROCA')tail=0;
+    // Coluna BQ: depois do LAST CNTR o 2º guindaste da TROCA só conta como fora se não foi para outra hora ou terno.
+    if(change==='TROCA'){
+      const v=Val.overrides[key]||{};
+      if(!base.second||!(Number(v.LOAD)>0||Number(v.DISCH)>0)||60-tail<=when||occupied(r,base.second,0)||occupied(r,base.second,1))tail=0;
+    }
     // FIRST e LAST CNTR não descontam se o guindaste vinha de outro terno ou foi para outro.
-    const fromFirst=lead&&change!=='ENTROU',toLast=tail&&change!=='SAIU';
+    const fromFirst=lead&&change!=='ENTROU',toLast=tail&&change!=='SAIU'&&change!=='TROCA';
     if(fromFirst||toLast){
       const eq=cranesAt(r.id,r.gang,time)[0]||base.equipment;
       if(!occupied(r,eq,0)){
@@ -83,7 +87,7 @@
     // Conta igual à guardada: devolve como estava, para não reabrir alerta já conferido.
     if(!change&&lead+tail===(base.outside||0))return base.gut==null?base:{...base,lead};
     const next={...base,outside:lead+tail,lead};
-    if(change)next.share=change==='TROCA'?Math.max(0,when-lead)/Math.max(1,60-lead):1;
+    if(change)next.share=change==='TROCA'?Math.max(0,when-lead)/Math.max(1,60-lead-tail):1;
     return next;
   }
   function driverAt(r){

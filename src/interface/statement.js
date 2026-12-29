@@ -72,11 +72,13 @@
     if(!row.equipment||!row.hasData||!adj.outside)return 0;
     if(adj.gut!=null&&adj.lead==null&&!adj.manualTime)return adj.gut;
     const busy=dt=>Ter.occupied(r,row.equipment,dt);
-    if(busy(0))return 0;
+    // Coluna BQ: na TROCA, o que sobra é o tempo do 2º guindaste depois do LAST CNTR, e é sempre GUT.
+    const swap=adj.second?adj.outside-(adj.lead||0):0;
+    if(busy(0))return swap;
     const time=Per.stamp(r),first=Ter.times(r,adj).first;
     const lead=adj.lead??(first>=time&&first<time+hour?Math.round((first-time)/60000):0);
     const before=Math.min(adj.outside,lead);
-    return (before&&!busy(-1)?before:0)+(adj.outside>before&&!adj.second&&!busy(1)?adj.outside-before:0);
+    return (before&&!busy(-1)?before:0)+(adj.second?swap:adj.outside>before&&!busy(1)?adj.outside-before:0);
   }
   // Resumo do navio com alterações não salvas: ao sair pelo botão, pergunta; ao
   // trocar de navio/terno, salva sozinho (ou avisa se algo impede).
@@ -179,7 +181,7 @@
   function field(name,input){
     const label=el('label',name);label.append(input);return label;
   }
-  // TROCA / SAIU / ENTROU segue as colunas AH:AL do VOS 4.0:
+  // TROCA / SAIU / ENTROU segue as colunas AH:AL do VOS:
   // ENTROU 00–59 min (antes fica fora do terno), SAIU e TROCA 01–60 min.
   // Na TROCA, LOAD/DISCH da grade são só do 1º guindaste; o 2º vai em AK/AL.
   const {equipment:pretty}=window.vosComum;

@@ -156,13 +156,14 @@
     }
     for(const s of input.changes||[])if(s.yes&&s.kind==='T'&&used.has(s.eq)&&!S.target(input,s))throw Error('Escolha para qual terno o '+equipment(s.eq)+' foi às '+clock(s.start)+'.');
     if(!used.size)throw Error('Vincule pelo menos um equipamento.');
-    const saved=P.snapshot().data,hours=swapHours(ship,input,saved),{cuts,swaps:arrivals}=S.plan(ship,input);
+    const saved=P.snapshot().data,hours=swapHours(ship,input,saved),{cuts,swaps:arrivals,leaves}=S.plan(ship,input);
     for(const [k,swap] of arrivals)hours.set(k,swap);
     for(const k of hours.keys())cuts.delete(k);
     const known=new Map(cuts);
     for(const [k,basis] of Object.entries(saved.bases))if(/^(SAIU|ENTROU)$/.test(basis?.mph?.change||'')&&stampKey(k)?.id===ship.id&&!known.has(k)&&!hours.has(k))
       known.set(k,{eq:current(ship,stampKey(k)),change:basis.mph.change,minute:basis.mph.changeMinute});
     const result=N.prepare(ship,input.records,input.map,input.epoch,'',aliases,assignments,hours,known);
+    result.leaves=leaves;
     const {data}=result.plan,groups=result.groups;
     // Hora importada antes também recebe o SAIU, o ENTROU ou a TROCA confirmados agora.
     for(const k of [...cuts.keys(),...arrivals.keys()])if(data.events[k]?.length)result.touched.add(k);
@@ -338,13 +339,16 @@
     return out;
   }
   // Restrict equipment substitutions to the chosen hours, keeping later assignments.
-  function linkHours(ship,d,chosen){
+  function linkHours(ship,d,chosen,leaves=[]){
     const slots=new Map();
     for(const g of chosen){
       const id=JSON.stringify([ship.id,g.r.gang]);
       if(!slots.has(id))slots.set(id,new Map());
       slots.get(id).set(g.r.time,g);
     }
+    // Quem mudou de terno na virada do turno deixa o terno antigo sem guindaste, mesmo sem SAIU.
+    const gone=leaves.filter(x=>chosen.some(g=>g.r.time===x.time&&g.r.gang!==x.gang&&[g.eq,g.swap?.second].includes(x.eq)));
+    for(const x of gone){const id=JSON.stringify([ship.id,x.gang]);if(!slots.has(id))slots.set(id,new Map());}
     for(const [id,items] of slots){
       const gang=JSON.parse(id)[1];
       const timeline=d.timeline[id]||{initial:ship.equipment?.[gang-1]||'',changes:[]};
@@ -369,6 +373,10 @@
         if(g.cut?.change!=='SAIU')continue;
         const next=Per.period(ship.id,gang,time+hour),k=Per.keyOf(next);
         if(!items.has(next.time)&&resolved(next.time)===g.eq&&!d.texts[k]?.trim()&&!Object.keys(d.values[k]||{}).length)changes.set(next.time,'');
+      }
+      for(const x of gone){
+        const k=Per.keyOf(Per.period(ship.id,gang,x.time));
+        if(x.gang===gang&&!items.has(x.time)&&resolved(x.time)===x.eq&&!d.texts[k]?.trim()&&!Object.keys(d.values[k]||{}).length)changes.set(x.time,'');
       }
       if(changes.size)d.timeline[id]={...timeline,changes:[...changes].sort((a,b)=>a[0]-b[0]).map(([time,equipment])=>({time,equipment}))};
     }
@@ -395,7 +403,7 @@
     const {ship,groups}=result,chosen=groups.filter(changed);
     if(!chosen.length)throw Error('Nenhuma alteração selecionada.');
     const plan=JSON.parse(JSON.stringify(result.plan)),d=plan.data;
-    linkHours(ship,d,chosen);
+    linkHours(ship,d,chosen,result.leaves);
     for(const g of chosen){
       const k=g.r.key,lines=phrases(g);
       if(g.added||g.swapped){
@@ -728,7 +736,8 @@
           to.onchange=()=>{s.gang=Number(to.value);render(true);};
           answers.append(label('Foi para',to));
         }
-        if(s.same)answers.append(time('Horário',s.out,[s.out,s.in]));
+        if(S.crosses(s))text.append(el('span','Foi na virada do turno: vai sem SAIU e ENTROU. Lance a passagem de serviço na 1ª hora do turno novo.'));
+        else if(s.same)answers.append(time('Horário',s.out,[s.out,s.in]));
         else answers.append(time('SAIU',s.out,[s.out]),time('ENTROU',s.in,[s.in]));
         answers.append(btn(s.kind==='T'?'Não mudou':'Ficou parado',()=>answer(false),'af-reset'));
       }else{

@@ -22,7 +22,8 @@
     const warn=(rule,msg,code,field)=>flag(r,'warn',rule,msg,code,field,[],false,sourceLine);
     const mistakes=new Set();
     if(r.data&&!window.vosNavio.requested(r,true,ship))warn('not-requested','Lançamento em período NOT REQUESTED. Confira o REQ.');
-    if(r.data&&equipment&&!window.vosTernos.driverAt(r))warn('driver','Falta informar o operador (DRIVER).');
+    const bare=window.vosNavio.onlyRemarks(r,ctx.activeRecords);
+    if(r.data&&equipment&&!bare&&!window.vosTernos.driverAt(r))warn('driver','Falta informar o operador (DRIVER).');
     for(const code of row.invalid)problem('invalid',code+' com valor inválido.',code,code);
     // Célula da planilha que a abertura não conseguiu ler. Some quando o campo é preenchido.
     for(const {code,text} of ship.vos?.unread?.[r.key]||[])
@@ -55,7 +56,10 @@
       problem('equipment','Movimento ou paralisação sem guindaste. Selecione o CRANE.','','equipment');
     if(row.totalMinutes+outside>60)
       problem('sum',row.totalMinutes+' min de paralisações'+(outside?' + '+outside+' min fora da operação':'')+' ultrapassam 60 min. Confira os tempos.');
-    if(r.data&&equipment&&!quantity&&!row.totalMinutes&&outside<60&&!row.missingTimes.length&&!row.invalid.length)
+    // Limite da planilha: 0 a 70 por hora.
+    for(const [code,n] of [...['LOAD','DISCH','HCM','HLL','GBM'].map(c=>[c,values[c]]),['LOAD',r.mph.load2],['DISCH',r.mph.disch2]])
+      if(n>70)problem('too-many',code+' com '+n+' em uma hora. A planilha aceita até 70.',code,code);
+    if(r.data&&equipment&&!bare&&!quantity&&!row.totalMinutes&&outside<60&&!row.missingTimes.length&&!row.invalid.length)
       warn('idle-crane',equipment+' sem movimentos nem tempo de paralisação. Confira o lançamento.');
     if(moves&&Object.values(minutes).some(n=>n>=60))warn('stopped',moves+' movimentos com uma parada de pelo menos 60 min.');
     if(r.data&&r.time>now)warn('future','Há lançamentos em um horário futuro de Brasília.');
@@ -445,8 +449,10 @@
       if(!first)continue;
       for(const r of rows){
         if(r===first)break;
-        if((r.equipment||r.row.totalMinutes)&&!r.row.minutes.HSC)
-          flag(r,'warn','before-first','Registro anterior ao primeiro contêiner ('+dateLabel(first.time)+' · '+label(first.time)+'). Confira o FIRST CNTR no Excel e mantenha o horário real da atividade.','','',[first]);
+        // Passagem de serviço em período com contêiner já é cobrada na hora certa.
+        const hsc=r.row.minutes.HSC>0&&rows.some(x=>shiftKey(x)===shiftKey(r)&&hasContainers(x));
+        if((r.equipment||r.row.totalMinutes)&&!hsc&&!window.vosNavio.onlyRemarks(r,rows))
+          flag(r,'error','before-first','O 1º contêiner do terno foi em '+dateLabel(first.time)+' · '+label(first.time)+'. Antes disso a planilha só aceita a frase, sem guindaste, quantidade nem tempo.','','equipment',[first]);
       }
     }
   }
@@ -485,6 +491,35 @@
       }
     }
   }
+  // Guindaste quebrou e outro seguiu no lugar, ou o terno parou ali: falta TROCA ou SAIU.
+  // Na virada do turno não se cobra: lá a planilha não usa SAIU nem ENTROU.
+  function quebra(ctx){
+    const {ship,activeRecords,flag}=ctx;
+    for(const r of activeRecords){
+      if(!(r.row.minutes.CBR>0)||!r.equipment||r.hour===5||['TROCA','SAIU'].includes(r.mph.change))continue;
+      const next=activeRecords.find(s=>s.gang===r.gang&&s.time>r.time);
+      const swapped=next&&shiftKey(next)===shiftKey(r)&&next.equipment&&next.equipment!==r.equipment;
+      const stopped=!next&&activeRecords.some(s=>s.time>r.time)&&!window.vosTernos.times(r,{last:r.mph.last}).last;
+      if(swapped||stopped)flag(r,'warn','cbr-out','O '+eqName(r.equipment)+' quebrou e '+(swapped?'o '+eqName(next.equipment)+' seguiu no lugar. Lance TROCA, ou SAIU se ninguém assumiu na hora.':'não voltou. Lance SAIU no horário em que parou.'),'CBR','CBR',next?[next]:[]);
+    }
+  }
+  // Virada de turno (colunas BK e BP da planilha): o guindaste que segue no navio não leva SAIU nem ENTROU,
+  // e translado ou passagem de serviço de quem muda de terno vai na 1ª hora do terno novo.
+  function virada(ctx){
+    const {activeRecords,flag}=ctx,at=groupBy(activeRecords,r=>r.time);
+    for(const r of activeRecords){
+      if(!r.equipment)continue;
+      const last=r.hour===5,change=r.mph.change;
+      if(!last&&r.hour)continue;
+      const near=(at.get(r.time+(last?hourMs:-hourMs))||[]).filter(s=>s.equipment===r.equipment||s.mph.second===r.equipment);
+      if(!near.length)continue;
+      if(change===(last?'SAIU':'ENTROU'))
+        flag(r,'error','shift-cut',change+' na virada do turno, mas o '+eqName(r.equipment)+' trabalhou na hora '+(last?'seguinte':'anterior')+'. Tire o '+change+' e use a passagem de serviço na 1ª hora do turno novo.','','equipment',near);
+      const code=['CMO','HSC'].find(c=>r.row.minutes[c]>0);
+      if(last&&code&&near.some(s=>s.gang!==r.gang)&&!activeRecords.some(s=>s.gang===r.gang&&s.equipment===r.equipment&&s.time>r.time&&s.time<=r.time+6*hourMs))
+        flag(r,'warn','late-move',code+' na última hora antes de o '+eqName(r.equipment)+' mudar de terno. A planilha espera no terno novo.',code,code,near);
+    }
+  }
   // Uma hora comparada com a anterior: troca de guindaste, texto repetido e queda.
   function sequencia(ctx){
     const {final,activeRecords,overview,flag}=ctx;
@@ -520,5 +555,5 @@
         gross:moves/count,net:options.discount?.length&&minutes>0&&list.every(r=>r.discount<=60)?moves*60/minutes:null});
     }
   }
-  window.vosConferencia={hora,tampas,baixaErrada,tampasAbertas,gearbox,posicoes,primeiroConteiner,escalas,sequencia,produtividade};
+  window.vosConferencia={hora,tampas,baixaErrada,tampasAbertas,gearbox,posicoes,primeiroConteiner,escalas,quebra,virada,sequencia,produtividade};
 })();

@@ -159,3 +159,26 @@ html body:not(#_) #analysis-view .av-more .av-sub{gap:3px;background:var(--surfa
   html body:not(#_) #analysis-view .av-item .av-location b+span{flex-basis:100%;margin-left:0}
   html body:not(#_) #analysis-view .av-matrix .av-grid{grid-template-columns:92px repeat(6,104px);min-width:0}
 }
+
+/* Pronto para o servidor? */
+html body:not(#_) #analysis-view .av-ready{display:flex;align-items:center;gap:14px;padding:14px 22px}
+html body:not(#_) #analysis-view .av-ready>.av-icon{flex:none;color:var(--text-3)}
+html body:not(#_) #analysis-view .av-ready>.av-icon svg{width:28px;height:28px}
+html body:not(#_) #analysis-view .av-ready-copy{flex:1;min-width:0;display:grid;gap:2px}
+html body:not(#_) #analysis-view .av-ready-copy small{font-size:12.5px;color:var(--text-3)}
+html body:not(#_) #analysis-view .av-ready-copy strong{font:600 18px/1.3 var(--f-titulo);color:var(--text)}
+html body:not(#_) #analysis-view .av-ready-copy span{font-size:13px;line-height:1.4;color:var(--text-2)}
+html body:not(#_) #analysis-view .av-ready-counts{flex:none;display:flex;gap:22px}
+html body:not(#_) #analysis-view .av-ready-counts div{display:grid;justify-items:center;min-width:44px}
+html body:not(#_) #analysis-view .av-ready-counts b{font:600 22px/1.2 var(--f-titulo);font-variant-numeric:tabular-nums;color:var(--text)}
+html body:not(#_) #analysis-view .av-ready-counts small{font-size:12.5px;color:var(--text-3)}
+html body:not(#_) #analysis-view .av-ready-counts .av-zero b{color:var(--text-3)}
+@media(max-width:640px){
+  html body:not(#_) #analysis-view .av-ready{flex-wrap:wrap;padding:var(--s-4)}
+  html body:not(#_) #analysis-view .av-ready-counts{flex-basis:100%;padding-left:42px;gap:28px}
+  html body:not(#_) #analysis-view .av-ready-counts div{display:flex;align-items:baseline;gap:6px;min-width:0}
+}
+html body:not(#_) #analysis-view .av-ready[data-state=error]{border-color:var(--red-line)}
+html body:not(#_) #analysis-view .av-ready[data-state=error]>.av-icon,html body:not(#_) #analysis-view .av-ready div[data-kind=error]:not(.av-zero) b{color:var(--red-text)}
+html body:not(#_) #analysis-view .av-ready[data-state=warn]>.av-icon,html body:not(#_) #analysis-view .av-ready div[data-kind=warn]:not(.av-zero) b{color:var(--amber-text)}
+html body:not(#_) #analysis-view .av-ready[data-state=ok]>.av-icon{color:var(--green-text)}

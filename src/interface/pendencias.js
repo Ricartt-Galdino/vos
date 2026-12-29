@@ -27,7 +27,7 @@
     chosen=issue.id;from=null;paint();
     if(['ship-name','start-guess'].includes(issue.rule)){Est.showView('analysis');return;}
     document.activeElement?.blur?.();
-    if(issue.rule==='ship-times'){
+    if(window.vosNavio.summaryRules.includes(issue.rule)){
       window.vosStatement.openMain();
       document.querySelector('.book-form input[type=datetime-local]')?.focus();return;
     }
@@ -41,7 +41,7 @@
     const open=btn('',()=>go(ship,r,issue),'falta-abrir'),where=el('span','','falta-onde');
     const crews=new Set(items.map(i=>i.r.gang));
     const day=t=>Per.dateLabel(t).slice(0,5),oneDay=items.every(i=>day(i.r.time)===day(r.time));
-    where.append(F.icon(issue.level),el('span',many?[crews.size===1&&Est.gangLabel(r.gang),oneDay&&day(r.time),plural(items.length,'hora','horas')].filter(Boolean).join(' · '):place(r)));
+    where.append(F.icon(issue.level),el('span',window.vosNavio.summaryRules.includes(issue.rule)?'Navio':many?[crews.size===1&&Est.gangLabel(r.gang),oneDay&&day(r.time),plural(items.length,'hora','horas')].filter(Boolean).join(' · '):place(r)));
     if(items.every(i=>i.before))where.append(el('small','veio da planilha','av-origem'));
     open.append(where,el('b',name));if(text)open.append(el('span',text,'falta-texto'));
     box.append(open);

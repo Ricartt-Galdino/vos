@@ -148,7 +148,7 @@
   const crane=v=>str(v).toUpperCase().replace(/[\s-]/g,'').replace(/^(STS|MHC)(\d)$/,'$10$2');
   function parseGang({result:c,errors},gang,epoch,reference){
     for(const [index,col] of cols.entries())if(str(c[col+'14']).toUpperCase()!==codes[index])
-      fail('Layout diferente da base VOS 4.0 no '+gang+'° terno. Confira a coluna '+col+' ('+codes[index]+').');
+      fail('Layout diferente da base VOS no '+gang+'° terno. Confira a coluna '+col+' ('+codes[index]+').');
     const shift=Number(/^(\d{1,2})(?:\s*:?\s*00)?\s*[x×–-]/i.exec(str(c.D19))?.[1]||/^(\d{1,2})[x×]/i.exec(str(c.E19))?.[1]);
     const rows=[],notes=[];
     let lastEquipment='';
@@ -277,7 +277,7 @@
     return {ship,groups,warnings};
   }
   // Tipo do arquivo, para levar cada um à tela certa: 'backup' (.json), 'vos'
-  // (planilha VOS 4.0), 'sheet' (outro Excel, como o MoveEvent) ou 'unknown'.
+  // (planilha VOS), 'sheet' (outro Excel, como o MoveEvent) ou 'unknown'.
   async function kind(file){
     if(/\.json$/i.test(file?.name||''))return 'backup';
     if(!/\.(xlsx|xlsm)$/i.test(file?.name||''))return 'unknown';

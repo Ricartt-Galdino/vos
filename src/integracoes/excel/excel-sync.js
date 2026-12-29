@@ -108,6 +108,7 @@
       const want=values[id]??null,old=now[id]??null,prior=link.prior[id]??null;
       if(want===null&&(ref==='D19'||col(ref)==='G'&&block(ref)>=0))continue;
       if(want===null&&(held.has(id)||paused.has(name+'!'+block(ref))))continue;
+      if(ref==='D19'&&tab.follows)continue;
       if(tab.formula.has(ref)){
         if(!same(tab.values[ref],want))left.push(describe(link,tab,ref)+' tem uma fórmula no Excel. Não foi trocado.');
         delete owned[id];continue;

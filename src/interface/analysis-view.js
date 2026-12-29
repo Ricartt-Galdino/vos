@@ -70,6 +70,9 @@
     'crane-share':['Equipamento duplicado'],'continuity':['Sequência de translados inconsistente'],'missing-move':['Possível translado sem registro'],
     'weather':['Clima em parte dos ternos'],'shared-line':['Ocorrência repetida entre ternos'],'before-first':['Registro antes do primeiro contêiner'],
     'missing-hsc':['Sem passagem de serviço'],'repeat-hsc':['Passagem de serviço repetida'],'hsc-position':['Passagem de serviço na hora errada'],'hsc-no-move':['Passagem de serviço sem movimento'],
+    'too-many':i=>[i.code+' acima de 70 na hora'],'cbr-out':['Guindaste quebrou e não voltou'],
+    'ship-data':i=>['Dados do navio em branco','Falta preencher '+i.message.split(' · ')[1]+'.'],'ship-total':['Total diferente do previsto'],'ship-moves':['First / Last Move diferente dos ternos'],
+    'shift-cut':['SAIU ou ENTROU na virada do turno'],'late-move':['Lançamento que vai no terno novo'],
     'work-empty':['Hora ativa sem registro'],'gap':['Hora vazia entre registros'],'repeat':['Hora idêntica à anterior'],'drop':['Queda de produção sem ocorrência']
   };
   function guide(issue){
@@ -275,6 +278,7 @@
       missing.length?(missing.length===1?'Falta 1 coisa':'Faltam '+missing.length+' coisas'):'Tudo certo. Pode baixar o VOS.'));
     hero.append(icon('audit'),title,actions,state);
     page.append(hero,message);
+    if(all.hours)page.append(ready(engine.verdict(all)));
 
     const lines=(list,where)=>{for(const items of engine.groups(list))where.append(card(items));return where;};
     if(missing.length){
@@ -346,18 +350,18 @@
     if(all.last&&!window.vosLink?.peek(ship.id))page.append(fold('final','av-manual','Colagem manual no Excel',manual(ship,all,saveReview)));
 
     function card(items){
-      const issue=items[0],many=items.length>1,r=issue.r,{title,text}=guide(issue),tone=issue.checked?'ok':issue.level;
+      const issue=items[0],many=items.length>1,r=issue.r,{title,text}=guide(issue),tone=issue.checked?'ok':issue.level,ofShip=window.vosNavio.summaryRules.includes(issue.rule);
       const line=tag('article','av-item av-'+tone+(many?' av-group':''));line.dataset.rule=issue.rule;
       const copy=tag('div','av-copy'),info=tag('div','av-location'),crews=new Set(items.map(i=>i.r.gang));
-      const place=many?(crews.size===1?gang(r.gang)+' · ':'')+plural(items.length,'hora','horas'):
+      const place=ofShip?'Navio':many?(crews.size===1?gang(r.gang)+' · ':'')+plural(items.length,'hora','horas'):
         gang(r.gang)+' · '+Per.dateLabel(r.time).slice(0,5)+' · '+Per.label(r.time)+(r.equipment?' · '+eq(r.equipment):'');
-      info.append(icon(tone),tag('span','',place));if(items.every(i=>i.before))info.append(tag('small','av-origem','veio da planilha'));copy.append(info,tag('h5','',title));
+      info.append(icon(tone),tag('span','',place));if(!ofShip&&items.every(i=>i.before))info.append(tag('small','av-origem','veio da planilha'));copy.append(info,tag('h5','',title));
       const ask={'ship-name':askName,'start-guess':askStart}[issue.rule];
       if(ask){copy.append(tag('p','',text),ask());line.append(copy);return line;}
       if(issue.rule==='driver'&&!issue.checked){copy.append(askDriver(items));line.append(copy);return line;}
       if(text)copy.append(tag('p','',text));
       // Frase que veio da planilha: dá para corrigir aqui mesmo, uma vez por hora.
-      if(issue.before&&!issue.checked&&!many&&r.text?.trim()&&!edited.has(r.key)){edited.add(r.key);copy.append(priorEditor(r,info));}
+      if(issue.before&&!issue.checked&&!many&&!ofShip&&r.text?.trim()&&!edited.has(r.key)){edited.add(r.key);copy.append(priorEditor(r,info));}
       if(many){
         const hours=tag('div','av-hours');
         for(const item of items){
@@ -388,7 +392,7 @@
       if(!many&&issue.fix&&window.vosN4Fix)buttons.append(button('Passar para '+issue.fix.label,'av-fix',()=>{
         try{window.vosN4Fix.move(issue.fix);refresh();}catch(e){alert(e.message);}
       }));
-      buttons.append(button(issue.rule==='ship-times'?'Abrir resumo →':'Abrir →','av-open',()=>issue.rule==='ship-times'?openSummary(ship):openRow(ship,r,issue)));
+      buttons.append(button(ofShip?'Abrir resumo →':'Abrir →','av-open',()=>ofShip?openSummary(ship):openRow(ship,r,issue)));
       const side=tag('div','av-side');side.append(buttons);line.append(copy,side);return line;
     }
     // Planilha que veio sem nome ou sem data: responde aqui mesmo.
@@ -457,6 +461,24 @@
       }
       return form;
     }
+  }
+  // Pronto para o servidor? O mesmo critério da aba VERIFICAÇÃO, só para leitura: não impede de baixar.
+  function ready({state,errors,warnings,yellow,kept}){
+    const [title,text]={
+      open:['Em operação','A resposta sai quando o navio encerrar, com LAST CNTR em todos os ternos.'],
+      error:['Reprovado','A planilha bloqueia o PDF e o arquivamento enquanto houver erro. Dá para baixar e corrigir aos poucos.'],
+      warn:['Aprovado com avisos','Nenhum erro. Olhe os avisos antes de enviar.'],
+      ok:['Aprovado','Nada a corrigir.']
+    }[state];
+    const box=tag('section','av-card av-ready'),copy=tag('div','av-ready-copy'),counts=tag('div','av-ready-counts');
+    box.dataset.state=state;box.setAttribute('aria-label','Pronto para o servidor?');
+    copy.append(tag('small','','Pronto para o servidor?'),tag('strong','',title),
+      tag('span','',text+(yellow?' '+(yellow===1?'1 item amarelo':yellow+' itens amarelos')+' da lista também '+(yellow===1?'conta':'contam')+' como erro no Excel.':'')+(kept?' '+(kept===1?'1 erro':kept+' erros')+' você marcou como certo, mas o Excel ainda aponta.':'')));
+    for(const [kind,n,one,many] of [['error',errors,'erro','erros'],['warn',warnings,'aviso','avisos']]){
+      const item=tag('div');item.dataset.kind=kind;item.classList.toggle('av-zero',!n);
+      item.append(tag('b','',String(n)),tag('small','',n===1?one:many));counts.append(item);
+    }
+    box.append(icon({open:'list'}[state]||state),copy,counts);return box;
   }
   function openSummary(ship){returning=schedule();window.vosEstado.resumeShip(ship);window.vosStatement.openMain();}
   function manual(ship,all,saveReview){

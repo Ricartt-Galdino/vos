@@ -7,7 +7,7 @@
   const starts=[1,7,13,19],pad=n=>String(n%24).padStart(2,'0');
   const label=n=>pad(n)+'00 x '+pad(n+6)+'00';
   const {clock,compact:norm}=window.vosComum;
-  const messages=condition=>{if(!condition)throw Error('Estrutura incompatível. Use uma cópia do VOS 4.0 em .xlsm.');};
+  const messages=condition=>{if(!condition)throw Error('Estrutura incompatível. Use uma cópia do VOS em .xlsm.');};
   const firstLine=b=>19+b*9;
   const fields=['H','I',...W.cols,'AH','AI','AJ','AK','AL','AO'];
   const {records}=window.vosRegistros;
@@ -18,9 +18,10 @@
     const wb=await zip.xml('xl/workbook.xml',true),rels=await zip.xml('xl/_rels/workbook.xml.rels');
     const epoch=Date.parse(/^(1|true)$/i.test(W.nodes(wb.doc,'workbookPr')[0]?.getAttribute('date1904'))?'1904-01-01T00:00Z':'1899-12-30T00:00Z');
     const strings=zip.files.has('xl/sharedStrings.xml')?W.nodes(await zip.xml('xl/sharedStrings.xml'),'si').map(W.rich):[];
-    const sheets=new Map(),paths=new Map(W.nodes(rels,'Relationship').map(n=>[n.getAttribute('Id'),n.getAttribute('Target')]));
+    const sheets=new Map(),tabs=[],paths=new Map(W.nodes(rels,'Relationship').map(n=>[n.getAttribute('Id'),n.getAttribute('Target')]));
     for(const sheet of W.nodes(wb.doc,'sheet')){
       const name=norm(sheet.getAttribute('name'));
+      tabs.push({name:sheet.getAttribute('name'),target:paths.get([...sheet.attributes].find(a=>a.localName==='id')?.value)||''});
       if(![...names,'OPERATIONAL BREAKDOWN'].includes(name))continue;
       const target=paths.get([...sheet.attributes].find(a=>a.localName==='id')?.value)||'';
       const path=target.startsWith('/')?target.slice(1):'xl/'+target;
@@ -42,10 +43,12 @@
     const main=sheets.get('OPERATIONAL BREAKDOWN'),gangs=names.map(n=>sheets.get(n));
     messages(main&&gangs[0]);
     const anchors=[],dates=[];
+    // Na BASE 4.6 o período inicial dos outros ternos é uma fórmula que copia o da 1ST GANG.
+    for(const g of gangs.slice(1).filter(Boolean))g.follows=/<c\s[^>]*?\br="D19"[^>]*><f>(?:'|&apos;)1ST GANG(?:'|&apos;)!\$?D\$?19<\/f>/.test(g.raw);
     for(const g of gangs.filter(Boolean)){
       const v=g.values;
       messages(norm(v.H14)==='CRANE'&&W.codes.every((code,i)=>norm(v[W.cols[i]+'14'])===code));
-      g.shift=starts.find(n=>label(n)===norm(v.D19).replace('×','X').toLowerCase());
+      g.shift=starts.find(n=>label(n)===norm((g.follows?gangs[0]:g).values.D19).replace('×','X').toLowerCase());
       g.busy=new Set();
       let first;
       for(let b=0;b<16;b++){
@@ -69,7 +72,7 @@
     if(fresh){for(const g of gangs)if(g)g.used=false;anchors.length=0;dates.length=0;}
     if(new Set(anchors).size>1)throw Error('Os ternos preenchidos começam em escalas diferentes. Confira D19 no Excel.');
     const shift=anchors[0],date=fresh?undefined:dates[0]||W.firstDate(W.timestamp(main.values.C14,epoch),shift);
-    return {zip,wb,main,gangs,epoch,shift,date,fresh,ambiguous:new Set(dates).size>1};
+    return {zip,wb,tabs,strings,main,gangs,epoch,shift,date,fresh,ambiguous:new Set(dates).size>1};
   }
   function plan(book,ship,rows,date,shift,activate){
     const {main,gangs,epoch}=book;
@@ -149,12 +152,13 @@
         if(!blocks.has(b)&&norm(g.values[req])!=='REQUESTED')put(g,req,'REQUESTED',true);
         const j=n+diff%6,v=r.row;
         if(v.invalid.length){notes.add(tag+' · Valores inválidos ignorados: '+v.invalid.join(', '));hold(g,...v.invalid.filter(c=>W.codes.includes(c)).map(c=>W.cols[W.codes.indexOf(c)]+j));}
-        if(!v.equipment||!r.driver)notes.add(tag+' · Confira guindaste e operador.');
+        const bare=Nav.onlyRemarks(r,group);
+        if(!bare&&(!v.equipment||!r.driver))notes.add(tag+' · Confira guindaste e operador.');
         if(g.occupied.has('H'+j)&&v.equipment&&norm(g.values['H'+j]).replace(/ /g,'')!==v.equipment){
           notes.add(tag+' · Guindaste diferente no Excel. Linha inteira preservada.');continue;
         }
         blocks.add(b);enabled.push(r);hours++;
-        put(g,'H'+j,v.equipment);put(g,'I'+j,r.driver);
+        if(!bare){put(g,'H'+j,v.equipment);put(g,'I'+j,r.driver);}
         for(const [i,code] of W.codes.entries()){
           const value=v.values[code]??(v.minutes[code]!=null?v.minutes[code]/1440:null);
           put(g,W.cols[i]+j,value,false,v.minutes[code]!=null?Val.format(v.minutes[code]):value);
@@ -180,7 +184,7 @@
           }else{notes.add(tag+' · Confira TROCA e os movimentos do segundo guindaste no Excel.');hold(g,...['AH','AI','AJ','AK','AL'].map(c=>c+j));}
         }
       }
-      if((enabled.length||blocks.size||timed||gang===1)&&g.shift!==shift){
+      if((enabled.length||blocks.size||timed||gang===1)&&g.shift!==shift&&!g.follows){
         if(g.used||g.formula.has('D19')||!activate||(!g.shift&&g.occupied.has('D19')))throw Error('A escala inicial de '+g.name+' não coincide. Confira a escala e a opção para preparar períodos vazios.');
         put(g,'D19',label(shift),true);
       }
@@ -229,11 +233,32 @@
     messages(!pending.size);
     return source;
   }
+  // Resultado das fórmulas e dos gráficos já gravado, para aparecer mesmo no Modo de Exibição Protegido.
+  // Se algo não puder ser calculado, o arquivo sai como antes e o Excel calcula ao abrir.
+  async function results(book,parts){
+    try{
+      const known=new Map([book.main,...book.gangs].filter(Boolean).map(s=>[s.path,s.raw])),raws=new Map(),paths=new Map(),charts=new Map(),names=new Map();
+      for(const {name,target} of book.tabs){
+        const path=target.startsWith('/')?target.slice(1):'xl/'+target;
+        if(!path.startsWith('xl/worksheets/'))continue;
+        paths.set(name,path);raws.set(name,parts.get(path)??known.get(path)??(await book.zip.xml(path,true)).raw);
+      }
+      for(const n of W.nodes(book.wb.doc,'definedName')){
+        const local=n.getAttribute('localSheetId');
+        names.set((local===null?'':book.tabs[+local]?.name+'!')+n.getAttribute('name'),n.textContent);
+      }
+      for(const path of book.zip.files.keys())if(/^xl\/charts\/chart\d+\.xml$/.test(path))charts.set(path,(await book.zip.xml(path,true)).raw);
+      const done=window.vosCalculo.atualiza(raws,book.strings,names,charts);
+      for(const [name,raw] of done.sheets)if(raw!==raws.get(name))parts.set(paths.get(name),raw);
+      for(const [path,raw] of done.graficos)if(raw!==charts.get(path))parts.set(path,raw);
+    }catch(e){console.warn('VOS · totais não gravados no arquivo; o Excel calcula ao abrir.',e);}
+  }
   async function build(book,preview){
     const parts=new Map();
     for(const [sheet,writes] of preview.changes)parts.set(sheet.path,patch(sheet,writes));
     const workbook=book.wb.raw.replace(/<calcPr\b([^>]*?)\/>/,(_,attrs)=>
       '<calcPr'+attrs.replace(/\s+(?:fullCalcOnLoad|forceFullCalc|calcMode)="[^"]*"/g,'')+' calcMode="auto" fullCalcOnLoad="1"/>');
+    await results(book,parts);
     parts.set('xl/workbook.xml',workbook);
     return book.zip.rewrite(parts);
   }

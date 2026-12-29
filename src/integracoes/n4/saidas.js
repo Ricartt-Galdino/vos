@@ -26,6 +26,8 @@
     return {id:kind+eq+'@'+b.t,kind,eq,stop:a.t,start:b.t,from:a.bay,bay:b.bay,same,
       out:{time:floor(a.t),minute:same?at:Math.max(1,Math.ceil((a.t-floor(a.t))/minute))},in:{time:floor(b.t),minute:same?at:inside(b.t)},...more};
   }
+  // Na virada de turno a planilha não aceita SAIU na última hora nem ENTROU na primeira: lá vai a passagem de serviço.
+  const crosses=s=>s.in.time-s.out.time===hour&&new Date(s.in.time).getUTCHours()%6===1;
   const recorded=(ship,gang,time,change)=>{const mph=gang&&Val.mphData(keyAt(ship,gang,time));return mph?.change===change?mph.changeMinute:undefined;};
   function find(ship,input){
     const all=history(ship,input),before=new Map((input.changes||[]).map(s=>[s.id,s])),list=(input.changes||[]).filter(s=>s.manual);
@@ -63,6 +65,7 @@
         // Nem quem teve outro guindaste no lugar.
         if(swaps.some(s=>s.first===eq&&s.start>a.t&&s.start<b.t)||list.some(s=>s.kind==='T'&&s.follow===eq&&s.yes!==false&&s.start>a.t&&s.start<b.t))continue;
         const gang=a.gang||Number(own.gang)||0,s=item('P',eq,a,b);
+        if(crosses(s))continue;
         if(gang){
           let told=false;
           for(let t=s.out.time;t<=s.in.time;t+=hour)told||=stops.test(texts[keyAt(ship,gang,t)]||'');
@@ -87,18 +90,20 @@
   const origin=(ship,input,eq)=>history(ship,input).get(eq)?.find(m=>m.gang)?.gang||'';
   // O que as respostas viram na planilha: SAIU e ENTROU por hora e, se o outro ainda trabalhou nela, TROCA.
   function plan(ship,input){
-    const cuts=new Map(),swaps=new Map(),all=history(ship,input);
+    const cuts=new Map(),swaps=new Map(),leaves=[],all=history(ship,input);
     const put=(gang,at,eq,change)=>{const k=keyAt(ship,gang,at.time);if(!cuts.has(k))cuts.set(k,{eq,change,minute:at.minute});};
     for(const s of input.changes||[]){
       if(!s.yes||!crane(input,s.eq))continue;
       const from=gangAt(input,s.eq,s.stop),to=s.kind==='T'?gangAt(input,s.eq,s.start):from;
       if(!from||!to||s.kind==='T'&&from===to)continue;
-      if(s.out.minute<60)put(from,s.out,s.eq,'SAIU');
+      const turn=crosses(s);
+      if(turn&&from!==to)leaves.push({gang:from,eq:s.eq,time:s.in.time});
+      if(!turn&&s.out.minute<60)put(from,s.out,s.eq,'SAIU');
       const lead=s.kind==='T'&&s.follow&&all.get(s.follow)?.some(m=>m.t>=s.in.time&&m.t<s.start);
       if(lead)swaps.set(keyAt(ship,to,s.in.time),{first:s.follow,second:s.eq,minute:Math.max(1,s.in.minute)});
-      else if(s.in.minute>0)put(to,s.in,s.eq,'ENTROU');
+      else if(!turn&&s.in.minute>0)put(to,s.in,s.eq,'ENTROU');
     }
-    return {cuts,swaps};
+    return {cuts,swaps,leaves};
   }
   // Mudanças de bay ainda não importadas, para a pessoa apontar uma troca de terno que o VOS não viu.
   function places(ship,input,eq){
@@ -108,5 +113,5 @@
       return a&&b.gang==null&&a.bay&&b.bay&&a.bay!==b.bay&&!(input.changes||[]).some(s=>s.kind==='T'&&s.eq===eq&&s.start===b.t&&s.yes)?[item('T',eq,a,b,{manual:true,yes:true,gang:0})]:[];
     });
   }
-  window.vosSaidas={find,gangAt,target,origin,plan,places};
+  window.vosSaidas={find,crosses,gangAt,target,origin,plan,places};
 })();

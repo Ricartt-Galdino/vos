@@ -106,6 +106,9 @@
       const heading=el('b',k);
       heading.dataset.field=k;
       heading.title=Val.descriptions[k]||k;
+      // Mesma legenda e mesma altura da tabela em edição: a linha não pula ao trocar de período.
+      const note=live.querySelector('.sheet-label[data-field="'+k+'"] span[data-brief]');
+      if(note&&!['HORA','REQ','CRANE','DRIVER'].includes(k)){heading.dataset.brief=note.dataset.brief;heading.dataset.full=note.textContent;}
       grid.append(heading);
     }
     states.forEach((r,hour)=>{
@@ -484,7 +487,7 @@
         if(w&&w.top>=top){delta=n.getBoundingClientRect().top-w.top;break;}
       }
     }else{
-      const a=box.top,b=box.bottom,end=innerHeight-10;
+      const a=box.top,b=box.bottom,end=innerHeight-10-(window.vosEscrever?.height()||0);
       if(b>end)delta+=Math.min(b-end,a-top);else if(a<top)delta-=top-a;
     }
     if(Math.abs(delta)>=1)window.scrollBy({top:delta,behavior:'instant'});

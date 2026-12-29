@@ -51,8 +51,21 @@
 html body:not(#_):not(#_) .phrase-panel .period-stack{--cell:#fff;--cell-alt:#f8fafc;--cell-calc:#f8fafc;--cell-sum:#f1f5f9;--head:#f1f5f9;--head-on:#f8fafc;--line:#edf1f5;--line-2:#e2e8f0;--grupo:#e2e8f0;--red-text:#cf1742;--green-text:#047857}
 html[data-theme=dark] body:not(#_):not(#_) .phrase-panel .period-stack{--cell:#18212c;--cell-alt:#1b2531;--cell-calc:#1e2936;--cell-sum:#233040;--head:#1f2b39;--head-on:#223044;--line:#222e3b;--line-2:#2a3746;--grupo:#304052;--red-text:#ff9b9b;--green-text:#5fd18b}
 html body:not(#_):not(#_) .phrase-panel .period-stack .period-active .period-head{box-shadow:none}
-html body:not(#_):not(#_) .phrase-panel .excel-panel .period-stack .excel-blocks.vos-sheet{--row-height:30px;grid-template-rows:0 28px var(--hour-tracks) 34px}
-html body:not(#_):not(#_) .phrase-panel .period-stack .period-matrix{grid-template-rows:28px repeat(6,30px) 34px}
+html body:not(#_):not(#_) .phrase-panel .excel-panel .period-stack .excel-blocks.vos-sheet{--row-height:30px;grid-template-rows:0 44px var(--hour-tracks) 34px}
+html body:not(#_):not(#_) .phrase-panel .period-stack .period-matrix{grid-template-rows:44px repeat(6,30px) 34px}
 html body:not(#_):not(#_) .phrase-panel .period-stack .period-hour span[data-col=DRIVER]{line-height:29px}
 html body:not(#_):not(#_) .phrase-panel .period-stack .period-head{min-height:42px}
 html body:not(#_):not(#_) .phrase-panel .period-stack .period-hour span[data-zero]:not(.below-target){color:var(--text-3)}
+/* Legenda discreta embaixo de cada sigla, só na tabela em edição. HORA, REQ, CRANE e DRIVER dispensam. */
+html body:not(#_):not(#_) .phrase-panel .period-stack .vos-sheet .sheet-label:not([data-field=HORA],[data-field=REQ]){flex-direction:column;justify-content:flex-start;gap:2px;padding-top:6px}
+html body:not(#_):not(#_) .phrase-panel .period-stack .vos-sheet .sheet-label:is([data-field=CRANE],[data-field=DRIVER]){justify-content:center;padding-top:0}
+html body:not(#_):not(#_) .phrase-panel .period-stack .vos-sheet .sheet-label:not([data-field=HORA],[data-field=REQ],[data-field=CRANE],[data-field=DRIVER]) span[data-brief]{display:block!important;font-size:0!important;line-height:0!important}
+html body:not(#_):not(#_) .phrase-panel .period-stack .vos-sheet .sheet-label span[data-brief]::after{content:attr(data-brief);display:block;font:400 9.5px/1.1 var(--f-ui);color:var(--text-3);text-align:center;text-wrap:balance}
+html body:not(#_):not(#_) .phrase-panel .period-stack .period-matrix>b[data-brief]{flex-direction:column;justify-content:flex-start;gap:2px;padding-top:6px}
+html body:not(#_):not(#_) .phrase-panel .period-stack .period-matrix>b[data-brief]::after{content:attr(data-brief);display:block;font:400 9.5px/1.1 var(--f-ui);letter-spacing:0;color:var(--text-3);text-align:center;text-wrap:balance}
+/* Com espaço, a palavra vai inteira. */
+@media(min-width:1700px){
+  html body:not(#_):not(#_):not(.com-falta) .phrase-panel .period-stack .vos-sheet .sheet-label:not([data-field=HORA],[data-field=REQ],[data-field=CRANE],[data-field=DRIVER]) span[data-brief]{font:400 9.5px/1.1 var(--f-ui)!important;color:var(--text-3);text-align:center}
+  html body:not(#_):not(#_):not(.com-falta) .phrase-panel .period-stack .vos-sheet .sheet-label span[data-brief]::after{content:none}
+  html body:not(#_):not(#_):not(.com-falta) .phrase-panel .period-stack .period-matrix>b[data-brief]::after{content:attr(data-full)}
+}

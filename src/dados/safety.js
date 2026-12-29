@@ -228,12 +228,15 @@
       throw error;
     }
   }
-  async function restore(data,reason){
+  async function restore(data,reason,prints=[]){
     lastSignature=null;
     await checkpoint(reason);
     // Sem cópia automática (IndexedDB indisponível), baixa o estado atual antes de substituir.
     if(lastSignature===null&&Object.keys(collect()).length)download(collect(),'VOS-antes-de-restaurar-'+stamp()+'.json');
-    replaceAll(data);
+    // As anotações do Bloco nunca somem: as da cópia se juntam às de agora.
+    const Not=window.vosNotas,notes=Not?.juntar(data[Not.CHAVE],store.getItem(Not.CHAVE));
+    if(prints.length)await Not?.importar(prints);
+    replaceAll(notes?{...data,[Not.CHAVE]:notes}:data);
     rawSet.call(store,SCHEMA_KEY,String(Esq.VERSION));
     try{rawSet.call(store,RESTORED_KEY,String(Date.now()));}catch{}
     sessionStorage.setItem('vos-safety-restored',String(Date.now()));
@@ -250,7 +253,7 @@
     if(backup.sig&&backup.sig!==signature(backup.data))warnings.push('O conteúdo mudou depois que o backup foi baixado.');
     const broken=Esq.damaged(data);
     if(broken.length)warnings.push('Há registros danificados no arquivo: '+broken.join(', ')+'.');
-    return {data,warnings};
+    return {data,warnings,prints:Array.isArray(backup.prints)?backup.prints:[]};
   }
   // Outra aba restaurou um backup: esta ainda tem os dados antigos na memória e os gravaria por cima.
   window.addEventListener('storage',event=>{
@@ -260,16 +263,16 @@
     const d=new Date(t),p=n=>String(n).padStart(2,'0');
     return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+'h'+p(d.getMinutes());
   }
-  function download(data,name){
-    const blob=new Blob([JSON.stringify({format:'vos-backup-v1',schema:Esq.VERSION,sig:signature(data),created:new Date().toISOString(),ships:shipNames(data),data},null,1)],{type:'application/json'});
+  function download(data,name,prints=null){
+    const blob=new Blob([JSON.stringify({format:'vos-backup-v1',schema:Esq.VERSION,sig:signature(data),created:new Date().toISOString(),ships:shipNames(data),data,...(prints&&{prints})},null,1)],{type:'application/json'});
     const url=URL.createObjectURL(blob),link=document.createElement('a');
     link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),2000);
   }
-  function backupNow(){
+  function backupNow(prints=null){
     const data=collect();
     const ships=shipNames(data);
-    download(data,'VOS-backup-'+(ships[0]?ships[0].replace(/[^\w-]+/g,'_')+'-':'')+stamp()+'.json');
+    download(data,'VOS-backup-'+(ships[0]?ships[0].replace(/[^\w-]+/g,'_')+'-':'')+stamp()+'.json',prints);
     try{rawSet.call(store,BACKUP_KEY,String(Date.now()));}catch{}
     emit();
   }
@@ -336,6 +339,7 @@
     toast.append(text,row,close);
     toastHost.append(toast);
     if(!sticky)setTimeout(()=>toast.remove(),level==='error'||actions.length?14000:5000);
+    return ()=>toast.remove();
   }
 
   // Indicador de gravação no topo
@@ -404,17 +408,18 @@
     const take=async file=>{
       if(!file)return;
       try{
-        if(file.size>20e6)throw Error('Arquivo grande demais para um backup do VOS.');
+        if(file.size>300e6)throw Error('Arquivo grande demais para um backup do VOS.');
         let backupData;
         try{backupData=JSON.parse(await file.text());}catch{throw Error('O arquivo não é um backup válido (JSON ilegível).');}
-        const {data:ready,warnings}=openBackup(backupData);
-        confirmRestore(message,ready,'Restaurar o arquivo '+file.name+'?','Antes de restaurar arquivo',warnings);
+        const {data:ready,warnings,prints}=openBackup(backupData);
+        confirmRestore(message,ready,'Restaurar o arquivo '+file.name+'?','Antes de restaurar arquivo',warnings,prints);
       }catch(error){message.textContent=error.message;message.classList.add('safety-bad');}
     };
     input.onchange=()=>take(input.files[0]);
     if(incoming){const file=incoming;incoming=null;take(file);}
     backup.append(row,message);
     body.append(backup);
+    printsOf(backup,row,message);
 
     // 3. Cópias automáticas
     const autos=el('section',null,'safety-card');
@@ -484,7 +489,28 @@
     const target={storage:backup,snapshots:autos,problems}[focus];
     if(target)requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
   }
-  function confirmRestore(where,data,question,reason,warnings=[]){
+  // Prints do Bloco da operação: ficam fora do backup comum. Só aparece quando há algum.
+  async function printsOf(card,row,message){
+    const Not=window.vosNotas;let all,old;
+    try{all=await Not.prints.listar();old=await Not.antigos();}catch{return;}
+    if(!all.length||!card.isConnected)return;
+    const size=list=>kb(list.reduce((n,p)=>n+(p.blob?.size??p.tamanho),0)),count=n=>n+(n===1?' print':' prints');
+    card.append(el('p','O Bloco da operação tem '+count(all.length)+' ('+size(all)+'). O backup comum leva as anotações, mas não os prints.','safety-prints'));
+    row.append(button('Baixar com prints',async()=>{
+      try{backupNow(await Not.exportar());message.textContent='Backup com prints baixado. Guarde o arquivo em uma pasta segura.';}
+      catch(error){message.textContent='Não foi possível juntar os prints: '+error.message;message.classList.add('safety-bad');}
+    }));
+    if(!old.length)return;
+    const line=el('div',null,'safety-row'),ask=button('Apagar prints antigos…',()=>{
+      const sure=button('Apagar '+count(old.length),async()=>{
+        try{await Not.prints.apagar(old.map(p=>p.id));line.replaceChildren(el('span','Prints antigos apagados.'));}
+        catch(error){line.replaceChildren(el('span','Não foi possível apagar: '+error.message,'safety-bad'));}
+      },'danger');
+      line.replaceChildren(el('span',count(old.length)+', '+size(old)+', de anotações resolvidas há mais de 30 dias ou já apagadas. Não dá para desfazer.'),sure,button('Cancelar',()=>line.replaceChildren(ask)));
+    });
+    line.append(ask);card.append(line);
+  }
+  function confirmRestore(where,data,question,reason,warnings=[],prints=[]){
     const names=shipNames(data);
     const box=el('div',null,'safety-confirm');
     box.append(el('strong',question),
@@ -492,7 +518,7 @@
     for(const text of warnings)box.append(el('span','Atenção: '+text,'safety-bad'));
     const row=el('div',null,'safety-row');
     row.append(button('Restaurar e recarregar',async()=>{
-      try{await restore(data,reason);}
+      try{await restore(data,reason,prints);}
       catch(error){where.textContent='Não foi possível restaurar: '+error.message;where.classList.add('safety-bad');}
     },'danger'),button('Cancelar',()=>box.remove()));
     box.append(row);

@@ -406,15 +406,15 @@
       if(!drag?.moving)return;
       if(!drag.anchor.isConnected){clearRange();return;}
       const {x,y}=drag;
-      const top=window.vosPeriodView?.top()||0;
+      const top=window.vosPeriodView?.top()||0,end=innerHeight-(window.vosEscrever?.height()||0);
       const scroller=drag.anchor.closest('.sheet-scroll,.period-preview');
       const box=scroller.getBoundingClientRect();
       const dx=x>box.right-12?12:x<box.left+12?-12:0;
-      const dy=y>innerHeight-22?12:y<top+10?-12:0;
+      const dy=y>end-22?12:y<top+10?-12:0;
       const left=scroller.scrollLeft,scroll=window.scrollY;
       if(dx)scroller.scrollLeft+=dx;
       if(dy)window.scrollBy(0,dy);
-      const py=Math.max(top+1,Math.min(innerHeight-1,y));
+      const py=Math.max(top+1,Math.min(end-1,y));
       const node=document.elementFromPoint(Math.max(box.left+2,Math.min(box.right-2,x)),py);
       extend(point(range,node,py));
       if(left!==scroller.scrollLeft||scroll!==window.scrollY)edgeFrame=requestAnimationFrame(track);

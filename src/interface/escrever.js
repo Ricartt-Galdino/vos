@@ -1,7 +1,6 @@
-// Chegar nas Observações sem rolar a tela. Na tabela, número vai para a célula e letra
-// vai para o texto: o campo sobe para o rodapé da tela, já escrevendo. Esc volta para a
-// mesma célula. Clicar na tabela nunca abre o campo. O botão na barra do topo liga e desliga:
-// ligado, o campo fica no rodapé e mostra o texto de cada hora em que se clica.
+// Observações sempre à vista no rodapé, com o texto da hora em que se clica. Na tabela,
+// número vai para a célula e letra vai para o texto. Esc volta para a mesma célula.
+// Puxar a borda de cima aumenta o campo; dois cliques nela voltam ao tamanho padrão.
 (()=>{
   'use strict';
   const ta=document.getElementById('phrase-result'),box=ta?.closest('.phrase-editor'),panel=ta?.closest('.phrase-panel');
@@ -9,28 +8,24 @@
   const {tag:el,button:btn}=window.vosComum;
   // Guarda o lugar do campo na página enquanto ele está no rodapé.
   const hole=el('div','doca-vaga');hole.hidden=true;box.before(hole);
-  const head=el('div','doca-topo'),where=el('strong'),close=btn('doca-fechar','Esc · voltar à tabela',()=>fixed?pin(false):shut(true));
-  head.append(where,close);box.append(head);
-  const KEY='vos-observacoes-fixas';
-  const pill=btn('doca-botao','Observações',()=>pin(!fixed));pill.append(el('i','doca-chave'));
-  pill.setAttribute('role','switch');pill.title='Ligado: o texto da hora fica sempre à vista no rodapé. Para só escrever, digite uma letra na tabela';
-  pill.addEventListener('pointerdown',e=>e.preventDefault());
-  document.querySelector('.deck-bar .deck-update')?.before(pill);
-  let fixed=false,seen='',frame=0,docked=false,from=null,base='',timer=0;
+  const head=el('div','doca-topo'),where=el('strong'),grip=el('div','doca-puxar'),normal=btn('doca-normal','Tamanho padrão',()=>stretch(0));
+  grip.tabIndex=0;grip.setAttribute('role','separator');grip.setAttribute('aria-orientation','horizontal');grip.setAttribute('aria-label','Altura das observações');
+  grip.title='Puxe para cima para aumentar. Dois cliques voltam ao tamanho padrão';
+  head.append(where,grip,normal);box.append(head);
+  // tall: altura escolhida ao puxar; 0 é o tamanho padrão, que acompanha o texto.
+  const KEY='ui.observacoes-altura',LOW=62;
+  let tall=0,seen='',frame=0,docked=false,from=null,base='';
   const pad=n=>String(n%24).padStart(2,'0');
   const hour=()=>{const s=window.vosEstado.schedule();return pad(s.shift+s.hour)+'×'+pad(s.shift+s.hour+1);};
   const shown=()=>document.body.dataset.view==='phrases'&&!!window.vosEstado.context?.()&&!panel.classList.contains('book-open');
   const ready=()=>shown()&&!document.querySelector('dialog[open]');
   const touch=()=>!!window.matchMedia?.('(pointer: coarse)').matches;
-  const inView=(all=false)=>{
-    const r=(docked?hole:box).getBoundingClientRect();
-    return r.top>=(window.vosPeriodView?.top?.()??0)&&(all?r.bottom:r.top+44)<=innerHeight;
-  };
   function place(){
     const r=panel.getBoundingClientRect(),css=getComputedStyle(panel);
     const left=r.left+(parseFloat(css.paddingLeft)||0),right=innerWidth-r.right+(parseFloat(css.paddingRight)||0);
     const root=document.documentElement.style;
-    hole.style.height=box.offsetHeight+'px';
+    // A vaga cobre a faixa inteira: no fim da página nada fica escondido atrás dela.
+    hole.style.height=box.offsetHeight+28+'px';
     root.setProperty('--doca-esq',left+'px');root.setProperty('--doca-dir',right+'px');root.setProperty('--doca-alt',box.offsetHeight+'px');
   }
   function label(){
@@ -46,31 +41,49 @@
   }
   function dock(){
     if(docked)return;
-    hole.style.height=box.offsetHeight+'px';hole.hidden=false;docked=true;
+    hole.hidden=false;docked=true;
     box.classList.add('doca');document.body.classList.add('com-doca');place();label();
   }
-  // Ligado: o campo fica no rodapé até o lugar dele na página aparecer inteiro.
+  // No toque, o teclado do aparelho cobre o rodapé: enquanto escreve, o campo fica no lugar dele na página.
   function settle(){
-    if(!fixed)return;
-    const writing=document.activeElement===ta;
-    if(!shown()||touch()&&writing||!(docked&&writing)&&inView(true))undock();
+    if(!shown()||touch()&&document.activeElement===ta)undock();
     else{dock();place();label();}
   }
   function later(){
-    if(!fixed||frame)return;
+    if(frame)return;
     const run=()=>{frame=0;settle();};
     frame=typeof requestAnimationFrame==='function'?requestAnimationFrame(run):setTimeout(run,0);
   }
-  function pin(on,save=true){
-    fixed=on;pill.setAttribute('aria-checked',String(on));box.classList.toggle('fixa',on);
-    close.textContent=on?'Desligar':'Esc · voltar à tabela';
-    if(save)try{localStorage.setItem(KEY,on?'1':'0');}catch{}
-    if(on){
-      const row=document.querySelector('#phrase-hours [aria-pressed=true]')?.getBoundingClientRect();
-      settle();if(docked&&row&&row.top<innerHeight)showRow();
-    }
-    else if(docked)shut(false);
+  // Sempre sobra tela para a tabela, mesmo com a altura guardada em um monitor maior.
+  const limit=()=>Math.max(LOW,Math.round(innerHeight*.6));
+  function stretch(px,save=true){
+    tall=px>LOW+6?Math.min(Math.round(px),limit()):0;
+    fit();if(docked)place();
+    if(!save)return;
+    try{tall?localStorage.setItem(KEY,String(tall)):localStorage.removeItem(KEY);}catch{}
+    if(docked)showRow();
   }
+  function fit(){
+    box.classList.toggle('esticada',!!tall);normal.hidden=!tall;
+    document.documentElement.style.setProperty('--doca-campo',Math.min(tall,limit())+'px');
+    for(const [k,v] of [['min',LOW],['max',limit()],['now',tall?Math.min(tall,limit()):ta.offsetHeight||LOW]])grip.setAttribute('aria-value'+k,String(v));
+  }
+  head.addEventListener('pointerdown',e=>{
+    // Não tira o cursor da célula nem do texto.
+    e.preventDefault();
+    if(e.button||normal.contains(/** @type {Node} */(e.target)))return;
+    const y=e.clientY,h=ta.offsetHeight;let moved=false;
+    head.setPointerCapture?.(e.pointerId);
+    const move=m=>{if(!moved&&Math.abs(m.clientY-y)<4)return;moved=true;head.classList.add('puxando');stretch(h+y-m.clientY,false);};
+    const end=()=>{head.removeEventListener('pointermove',move);head.classList.remove('puxando');if(moved)stretch(tall);};
+    head.addEventListener('pointermove',move);head.addEventListener('lostpointercapture',end,{once:true});
+  });
+  head.addEventListener('dblclick',e=>{if(!normal.contains(/** @type {Node} */(e.target)))stretch(tall?0:innerHeight*.4);});
+  grip.addEventListener('keydown',e=>{
+    const step={ArrowUp:32,ArrowDown:-32}[e.key];
+    if(!step&&e.key!=='Home'||e.ctrlKey||e.altKey||e.metaKey)return;
+    e.preventDefault();e.stopPropagation();stretch(step?ta.offsetHeight+step:0);
+  });
   function origin(){
     const n=document.activeElement,cell=n?.closest?.('.vos-sheet .excel-cells label,.vos-sheet .sheet-value');
     if(n===ta)return;
@@ -78,10 +91,9 @@
   }
   function open(letter=''){
     if(!ready())return;
-    origin();clearTimeout(timer);
-    // No toque, o teclado do aparelho cobre o rodapé: vai até o campo, como antes.
-    if(touch()&&(docked||!inView())){undock();ta.focus({preventScroll:true});box.scrollIntoView?.({block:'center'});return;}
-    if(!inView())dock();
+    origin();
+    if(touch()){undock();ta.focus({preventScroll:true});box.scrollIntoView?.({block:'center'});return;}
+    dock();
     label();
     ta.focus({preventScroll:true});ta.setSelectionRange(ta.value.length,ta.value.length);
     base=ta.value;
@@ -111,17 +123,16 @@
     docked=false;box.classList.remove('doca');document.body.classList.remove('com-doca');hole.hidden=true;
   }
   function shut(back){
-    const at=from;from=null;ta.blur();clearTimeout(timer);if(fixed)settle();else undock();
+    const at=from;from=null;ta.blur();settle();
     if(!back)return;
     const {hour:h}=window.vosEstado.schedule();
     const picker=(at==='CRANE'||at==='DRIVER')&&document.querySelector('.sheet-value[data-row="'+h+'"][data-field="'+at+'"] input');
     if(picker){picker.focus({preventScroll:true});picker.select();}
     else window.vosPeriodSheet.select(h,at||'LOAD',true);
   }
-  // Alt+seta troca de hora e devolve o foco ao campo: só fecha se o foco foi mesmo embora.
-  ta.addEventListener('blur',()=>{clearTimeout(timer);tidy();if(fixed)later();else if(docked)timer=setTimeout(()=>{if(document.activeElement!==ta&&document.hasFocus())undock();},180);});
+  ta.addEventListener('blur',()=>{tidy();later();});
   ta.addEventListener('focus',()=>{
-    clearTimeout(timer);base=ta.value;if(!docked)return;
+    base=ta.value;if(!docked)return;
     if(touch()){undock();box.scrollIntoView?.({block:'center'});}else label();
   });
   ta.addEventListener('input',()=>{if(docked){place();showRow();}});
@@ -130,7 +141,6 @@
     // Só devolve à célula quem veio da tabela.
     if(docked||from){e.preventDefault();e.stopPropagation();shut(true);}
   });
-  head.addEventListener('pointerdown',e=>e.preventDefault());
   // "1h05": letra no meio de um tempo é do tempo.
   const inCell=n=>n.matches?.('.vos-sheet .excel-cells input')&&(!n.value||n.selectionStart===0&&n.selectionEnd===n.value.length);
   document.addEventListener('beforeinput',e=>{
@@ -145,11 +155,8 @@
     }else if(n!==document.body&&!n.closest?.('#phrase-hours,.period-hour'))return;
     e.preventDefault();open(e.key);
   });
-  window.addEventListener('resize',()=>{if(docked)place();later();});
-  window.addEventListener('scroll',later,{passive:true});
+  window.addEventListener('resize',()=>{fit();if(docked)place();later();});
   for(const name of ['vos-progress-updated','vos-excel-edited'])window.addEventListener(name,()=>{
-    if(docked)label();
-    if(!fixed)return;
     settle();
     // Trocou de hora: um texto mais comprido não pode tapar a linha clicada.
     const s=window.vosEstado.schedule(),now=[s.date,s.shift,s.hour].join('|');
@@ -159,6 +166,6 @@
   if(typeof ResizeObserver==='function'){const size=new ResizeObserver(()=>{if(docked)place();later();});size.observe(box);size.observe(panel);}
   if(typeof MutationObserver==='function')new MutationObserver(later).observe(panel,{attributes:true,attributeFilter:['class']});
   window.vosEscrever={open,docked:()=>docked,height:()=>docked?box.offsetHeight+54:0};
-  let on=false;try{on=localStorage.getItem(KEY)==='1';}catch{}
-  pin(on,false);
+  let saved=0;try{saved=Number(localStorage.getItem(KEY))||0;localStorage.removeItem('vos-observacoes-fixas');}catch{}
+  tall=saved>LOW?saved:0;fit();settle();
 })();

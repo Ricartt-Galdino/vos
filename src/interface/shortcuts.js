@@ -1,13 +1,13 @@
 // VOS · Atalhos de teclado do preenchimento
-// Alt+→ / Alt+← muda a hora, Alt+1 a Alt+5 troca o terno e Alt+P abre a próxima pendência.
+// Alt+→ / Alt+← muda a hora e Alt+1 a Alt+5 troca o terno. Alt+P é do Bloco da operação (notas.js).
 // Usa os mesmos caminhos dos cliques; não grava nada por conta própria.
 (()=>{
   'use strict';
   const Est=window.vosEstado;
   const Per=window.vosPeriodo;
   const $=id=>document.getElementById(id);
-  const A=window.vosAnalysis,P=window.vosAssistant,R=window.vosRecords;
-  if(!A||!P||!R)return;
+  const R=window.vosRecords;
+  if(!R)return;
   const HOUR=3600000;
   const filling=()=>document.body.dataset.view==='phrases'&&!!window.vosEstado.context?.();
   const summaryOpen=()=>!!document.querySelector('.phrase-panel.book-open');
@@ -49,30 +49,19 @@
     tab.click();
     restore();
   }
-  function nextPending(){
-    if(!filling())return;
-    const restore=leave();
-    if(!P.nextPending()){restore();Est.notify('Nenhuma pendência neste navio nesta escala.');return;}
-    // Pendência sem campo próprio: mostra e foca a linha da hora.
-    if(document.activeElement===document.body){
-      const row=document.querySelector('#phrase-hours [aria-pressed=true]');
-      row?.scrollIntoView?.({block:'center'});row?.focus({preventScroll:true});
-    }
-  }
   document.addEventListener('keydown',event=>{
     if(!event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing||event.defaultPrevented)return;
     const step={ArrowRight:1,ArrowLeft:-1}[event.key];
     // Só os números acima das letras: Alt + teclado numérico digita símbolos no Windows (º, ª).
     const gang=Number(/^Digit([1-5])$/.exec(event.code||'')?.[1]);
-    const pending=event.code==='KeyP';
-    if(!step&&!gang&&!pending)return;
+    if(!step&&!gang)return;
     if(!filling())return;
     // Evita que Alt+seta volte a página do navegador durante o preenchimento.
     event.preventDefault();
     if(document.querySelector('dialog[open]'))return;
     if(step){if(!summaryOpen())moveHour(step);}
     else if(event.repeat)return;
-    else if(gang)openGang(gang);
-    else nextPending();
+    else openGang(gang);
   });
+  window.vosAtalhos={leave};
 })();

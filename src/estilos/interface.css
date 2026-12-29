@@ -352,7 +352,7 @@ html body:not(#_) .pa-more>summary::after{content:"";width:5px;height:5px;border
 html body:not(#_) .pa-tools button:not(.pa-primary){background:transparent;border:1px solid var(--line-2);color:var(--text-2)}
 html body:not(#_) .pa-tools button:not(.pa-primary):hover:not(:disabled){background:var(--surface-3);border-color:var(--line-3);color:var(--text)}
 html body:not(#_) .pa-context>strong{font:600 12px/1.3 var(--f-ui);color:var(--text)}
-html body:not(#_) .pa-more>div{padding:var(--s-1);border:0;border-radius:var(--r-3);background:var(--surface);box-shadow:var(--shadow-2);z-index:20}
+html body:not(#_) .pa-more>div{padding:var(--s-1);border:0;border-radius:var(--r-3);background:var(--surface);box-shadow:var(--shadow-2);z-index:22}
 html body:not(#_) .pa-more>div button,html body:not(#_) .pa-more #phrase-edit{justify-content:flex-start;height:32px;border:0!important;text-align:left;font:400 13px/1 var(--f-ui);color:var(--text)}
 html body:not(#_) .phrase-panel .phrase-editor #phrase-result,html body:not(#_) .phrase-panel .phrase-highlight{font:400 14px/1.6 var(--f-ui)!important;letter-spacing:0!important;padding:10px 12px}
 html body:not(#_) .phrase-panel .phrase-editor:not(:has(mark)) #phrase-result{background:var(--field)}
@@ -903,26 +903,25 @@ html body:not(#_) .phrase-complete[hidden]{display:none}
 .pc-item+.pc-tip{margin-top:4px;border-top:1px solid var(--line)}
 @media(max-width:620px){.pc-item{flex-wrap:wrap;gap:2px 8px}.pc-item span{flex-basis:70%}.pc-item kbd{display:none}}
 
-/* Observações no rodapé: aparece ao digitar uma letra na tabela ou pelo botão */
-html body:not(#_) .phrase-panel .phrase-editor.doca{position:fixed;left:var(--doca-esq);right:var(--doca-dir);bottom:14px;z-index:90;margin:0;background:none}
+/* Observações: sempre no rodapé, com o texto da hora. A borda de cima puxa. */
+html body:not(#_) .phrase-panel .phrase-editor.doca{position:fixed;left:var(--doca-esq);right:var(--doca-dir);bottom:14px;z-index:20;margin:0;background:none}
 html body:not(#_) .phrase-panel .phrase-editor.doca::before{content:"";position:absolute;inset:-40px -14px -14px;z-index:-1;background:var(--surface);border:1px solid var(--line-2);border-bottom:0;border-radius:var(--r-3) var(--r-3) 0 0;box-shadow:0 -6px 24px #10283c26}
 html body:not(#_) .phrase-panel .phrase-editor.doca #phrase-result{max-height:32vh}
-html body:not(#_) .phrase-panel .phrase-editor.doca.fixa #phrase-result{min-height:62px}
-.doca-chave{flex:none;position:relative;width:26px;height:14px;border-radius:var(--r-2);background:var(--line-3);transition:background var(--soft)}
-.doca-chave::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:transform var(--soft)}
-.doca-botao[aria-checked=true] .doca-chave{background:var(--accent)}
-.doca-botao[aria-checked=true] .doca-chave::after{transform:translateX(12px)}
-@media(prefers-reduced-motion:reduce){.doca-chave,.doca-chave::after{transition:none}}
+html body:not(#_) .phrase-panel .phrase-editor.doca #phrase-result{min-height:62px}
+html body:not(#_) .phrase-panel .phrase-editor.doca.esticada #phrase-result{height:var(--doca-campo);max-height:none}
 .doca-topo{display:none}
-html body:not(#_) .phrase-panel .deck-bar .doca-botao{margin-left:auto;margin-right:4px;box-shadow:0 0 0 1px var(--line-2);color:var(--text)}
-html body:not(#_) .phrase-panel .deck-bar .doca-botao+.deck-update{margin-left:0}
-.doca .doca-topo{position:absolute;inset:-34px 0 auto;height:28px;display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);color:var(--text);font:400 12px/1 var(--f-ui)}
+.doca .doca-topo{position:absolute;inset:-39px -13px auto;height:38px;padding:3px 13px 0;box-sizing:border-box;cursor:ns-resize;touch-action:none;user-select:none;display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);color:var(--text);font:400 12px/1 var(--f-ui)}
+.doca-puxar{position:absolute;left:50%;top:4px;width:44px;height:12px;margin-left:-22px;border-radius:var(--r-1)}
+.doca-puxar::after{content:"";position:absolute;left:4px;right:4px;top:3px;height:4px;border-radius:2px;background:var(--line-3)}
+.doca-topo:hover .doca-puxar::after,.puxando .doca-puxar::after{background:var(--accent)}
+.doca-puxar:focus-visible{outline:2px solid var(--focus-ring)}
+.doca-normal[hidden]{display:none!important}
 .doca-topo strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html body:not(#_) .phrase-panel .doca-fechar{flex:none;height:26px;min-height:0;padding:0 9px;border:0;border-radius:var(--r-2);background:transparent;color:var(--text-2);font:500 12px/1 var(--f-ui);cursor:pointer}
-html body:not(#_) .phrase-panel .doca-fechar:hover{background:var(--surface-3);color:var(--text)}
+html body:not(#_) .phrase-panel .doca-normal{flex:none;height:26px;min-height:0;padding:0 9px;border:0;border-radius:var(--r-2);background:transparent;color:var(--text-2);font:500 12px/1 var(--f-ui);cursor:pointer}
+html body:not(#_) .phrase-panel .doca-normal:hover{background:var(--surface-3);color:var(--text)}
 html body:not(#_) .doca .phrase-complete.pc-up{bottom:calc(100% + 42px)}
 html body.com-doca:not(#_) .sheet-range-info:not([hidden]){bottom:calc(var(--doca-alt) + 54px)}
-.com-doca .safety-toasts{bottom:calc(var(--doca-alt) + 72px)}
+.com-doca :is(.safety-toasts,#copy-toast,.imp-toast,.pa-notice:not(:empty)){bottom:calc(var(--doca-alt) + 72px)}
 
 /* Importar N4 enxuto */
 html body:not(#_) #analysis-view .av-item .av-actions button.av-fix{background:var(--blue-solid);border-color:var(--blue-solid);color:var(--on-solid)}

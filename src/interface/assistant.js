@@ -267,19 +267,6 @@
       n?.scrollIntoView?.({block:'center'});n?.focus();
     }
   }
-  // Próxima pendência do terno depois da hora aberta; sem outra hora, passa aos demais ternos
-  // e por fim volta à própria hora. Devolve false quando não há nada pendente no navio.
-  function nextPending(){
-    const s=ship();if(!s)return false;
-    const m=A.analyze(s,sc()),gang=Number(ctx().gang),time=Per.stamp(sc()),own=pending(m,gang);
-    let item=own.find(i=>i.r.time>time)||own.find(i=>i.r.time<time);
-    for(let n=1;!item&&n<5;n++)item=pending(m,(gang-1+n)%5+1)[0];
-    item||=own[0];
-    if(!item)return false;
-    follow(s,item);
-    notify(name(item.r)+' — '+item.label);
-    return true;
-  }
   function queue(){
     const s=ship(),gang=ctx().gang,list=pending(A.analyze(s,sc()),gang);
     show('Pendências do '+gang+'º terno · '+list.length);
@@ -379,7 +366,7 @@
     const items=pending(m,r.gang);
     next.textContent='Pendências · '+items.length;
     next.hidden=!items.length;
-    next.title='Ver pendências do '+r.gang+'º terno nesta escala · Alt+P abre a próxima';
+    next.title='Ver pendências do '+r.gang+'º terno nesta escala';
     const panel=document.querySelector('.period-stack')||document.querySelector('.sheet-scroll')||document.querySelector('.excel-blocks');if(panel&&panel.nextElementSibling!==balance)panel.after(balance);
     const total=r.row.totalMinutes,unique=new Set(),intervals=r.extra.intervals||[];
     let duration=0;
@@ -573,5 +560,5 @@
   commands.append(btn('Registrar intervalo',()=>stopDialog(),'pa-primary'),
     next,extras);
   window.vosEstado.notify=notify;
-  window.vosAssistant={stops,nextPending,gapDefault,gapMinutes,saveGapMinutes,movementGaps,stopDialog,guide,intervals,intervalPlan,split,commit,snapshot,period,ship,label,show,body,status,actions,dialog,error,refresh,settle,name,notify};
+  window.vosAssistant={stops,gapDefault,gapMinutes,saveGapMinutes,movementGaps,stopDialog,guide,intervals,intervalPlan,split,commit,snapshot,period,ship,label,show,body,status,actions,dialog,error,refresh,settle,name,notify};
 })();

@@ -18,7 +18,8 @@
     'vos-calculation-basis-v1':isMap,
     'vos-equipment-timeline-v1':isMap,
     'vos-n4-moves-v1':isMap,
-    'vos-analysis-v1':isMap
+    'vos-analysis-v1':isMap,
+    'vos-notas-v1':isMap
   };
   // null = registro bom; texto = o que há de errado.
   function problem(key,text){

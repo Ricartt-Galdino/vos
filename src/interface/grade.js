@@ -99,7 +99,7 @@
         tag('hr'),
         inside?item('Repetir a primeira linha','Ctrl+D',()=>{g.clearRange();down(from,to,codes);},!live||from===to):
           item('Repetir a hora de cima','Ctrl+D',()=>fill([i],[code],()=>g.valueAt(i-1,code)),!i),
-        item('Repetir até o fim da escala','',()=>{g.clearRange();down(from,5,codes);},!live||from===5||codes.every(c=>g.valueAt(from,c)==='')),
+        item('Repetir até o fim do período','',()=>{g.clearRange();down(from,5,codes);},!live||from===5||codes.every(c=>g.valueAt(from,c)==='')),
         item('Apagar','Delete',()=>{g.clearRange();g.erase(from,to,codes);},!live),
         tag('hr'),
         item('Desfazer','Ctrl+Z',()=>window.vosUndo.undo(),!undo?.undo),

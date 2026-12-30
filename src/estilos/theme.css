@@ -15,25 +15,8 @@ body:not(#_) :focus-visible{outline:none;box-shadow:var(--focus)}
 body:not(#_) input,body:not(#_) select,body:not(#_) textarea,body:not(#_) time{font-variant-numeric:tabular-nums}
 
 /* ---------- Topo ---------- */
-body:not(#_)>header{color:var(--chrome-strong);box-shadow:none}
-body:not(#_)>header .logo span{font-family:var(--f-ui);font-weight:400;}
-body:not(#_)>header>span{font-family:var(--f-ui);font-size:10px;color:var(--chrome-muted)}
-body:not(#_)>header :is(select,input[type=date]),body:not(#_) #global-context-controls :is(#global-ship-select,#phrase-date){
-  background:var(--chrome-2);color:var(--chrome-strong);border:1px solid var(--chrome-line);border-radius:var(--r-2);font-family:var(--f-ui);letter-spacing:0;color-scheme:dark}
-body:not(#_)>header :is(select,input[type=date]):hover{border-color:var(--line-3)}
-body:not(#_) #global-context-controls #phrase-shifts button{letter-spacing:0}
-body:not(#_) #global-context-controls #phrase-shifts button:hover{background:var(--chrome-3);color:var(--on-strong)}
-body:not(#_) #global-context-controls #phrase-shifts button[aria-pressed=true]{border-color:var(--chrome-strong)}
-body:not(#_) #accent-strip{height:3px}
 
 /* ---------- Menu lateral ---------- */
-body:not(#_) #main-sidebar nav .nav-item{letter-spacing:0}
-body:not(#_) #main-sidebar nav .nav-item .nav-icon{color:var(--chrome-muted);width:20px;height:20px}
-body:not(#_) #main-sidebar nav .nav-item:hover,body:not(#_) #other-tools summary:hover{background:var(--chrome-2);color:var(--on-strong)}
-body:not(#_) #main-sidebar nav .nav-item:hover .nav-icon{color:var(--chrome-text)}
-body:not(#_) #main-sidebar nav .nav-item.active{border-color:transparent}
-body:not(#_) #main-sidebar #analysis-count,body:not(#_) #main-sidebar .nav-item small{background:var(--amber-solid);color:var(--on-strong);border:0;border-radius:var(--r-1);font-family:var(--f-ui);font-weight:600}
-body:not(#_) #sidebar-context{border-color:var(--chrome-line)}
 
 /* ---------- Títulos ---------- */
 body:not(#_) main h1,body:not(#_) main h2{color:var(--text);text-wrap:balance}
@@ -41,16 +24,9 @@ body:not(#_) main :is(.subtitle,.lr-kicker){color:var(--text-3)}
 body:not(#_) main small[class*=kicker],body:not(#_) main .af-head small,body:not(#_) .av-kicker{font-family:var(--f-ui);letter-spacing:.05em;color:var(--text-3)}
 
 /* ---------- Placas de equipamento (assinatura) ---------- */
-body:not(#_) .phrase-panel .breadcrumb-gang{
-  display:inline-flex;align-items:center;gap:6px;border-radius:var(--r-1);
-  background:var(--chrome)!important;color:var(--on-strong)!important;
-  font-family:var(--f-ui);font-weight:600;font-size:var(--t-3);letter-spacing:0;text-transform:uppercase}
-body:not(#_) .phrase-panel .breadcrumb-ship{color:var(--text)}
-body:not(#_) .phrase-panel .breadcrumb-separator{color:var(--text-4)}
 
 /* ---------- Painéis e cartões ---------- */
 body:not(#_) main .phrase-panel{background:var(--surface);border:0;color:var(--text)}
-body:not(#_) .phrase-panel .vos-breadcrumb{background:var(--surface);border-radius:var(--r-4) var(--r-4) 0 0}
 body:not(#_) .phrase-panel .book-nav{background:transparent}
 
 /* Abas de terno: placas com a faixa do terno */
@@ -65,20 +41,17 @@ body:not(#_) .phrase-panel #terno-selector button.port-unused{background:transpa
 body:not(#_) .phrase-panel #terno-selector button.port-unused small{color:var(--text-4)}
 
 /* Barra de ações do terno */
-body:not(#_) .phrase-panel .deck-panel{background:transparent;border:0}
-body:not(#_) .phrase-panel .deck-bar{border:0;box-shadow:none}
-body:not(#_) .phrase-panel .deck-bar button{border-radius:var(--r-2);background:transparent;border:0}
 
 /* Resumo do terno (tempos / produtividade / geral) */
-body:not(#_) .phrase-panel .book-card{background:var(--surface);border:0;border-radius:var(--r-3);box-shadow:var(--ring)}
-body:not(#_) .phrase-panel .book-card h4{background:var(--surface-2);color:var(--text-3);font-family:var(--f-ui);letter-spacing:.05em;font-weight:600;border:0;border-radius:var(--r-3) var(--r-3) 0 0}
-body:not(#_) .phrase-panel .book-card span{color:var(--text-2)}
-body:not(#_) .phrase-panel .book-card b{font-family:var(--f-ui);font-variant-numeric:tabular-nums;color:var(--text);font-weight:600;background:transparent}
-body:not(#_) .phrase-panel .book-card b.near-goal{background:var(--amber-soft);color:var(--amber-text)}
+body:not(#_) :is(.desempenho,.book-main) .book-card{background:var(--surface);border:0;border-radius:var(--r-3);box-shadow:var(--ring)}
+body:not(#_) :is(.desempenho,.book-main) .book-card h4{background:var(--surface-2);color:var(--text-3);font-family:var(--f-ui);letter-spacing:.05em;font-weight:600;border:0;border-radius:var(--r-3) var(--r-3) 0 0}
+body:not(#_) :is(.desempenho,.book-main) .book-card span{color:var(--text-2)}
+body:not(#_) :is(.desempenho,.book-main) .book-card b{font-family:var(--f-ui);font-variant-numeric:tabular-nums;color:var(--text);font-weight:600;background:transparent}
+body:not(#_) :is(.desempenho,.book-main) .book-card b.near-goal{background:var(--amber-soft);color:var(--amber-text)}
 
 /* MPH por hora */
-body:not(#_) .phrase-panel .mph-head b{font-family:var(--f-titulo);color:var(--text)}
-body:not(#_) .phrase-panel .mph-head strong{font-family:var(--f-ui);color:var(--blue-text);letter-spacing:0}
+body:not(#_) .desempenho .mph-head b{font-family:var(--f-titulo);color:var(--text)}
+body:not(#_) .desempenho .mph-head strong{font-family:var(--f-ui);color:var(--blue-text);letter-spacing:0}
 body:not(#_) .mph-state.partial{background:var(--amber-soft)!important;color:var(--amber-text)!important;border-radius:var(--r-1)}
 body:not(#_) .mph-point span{font-family:var(--f-ui);font-variant-numeric:tabular-nums;}
 body:not(#_) .mph-point small{font-family:var(--f-ui);}
@@ -146,25 +119,17 @@ body:not(#_) :is(main,dialog) button:active:not(:disabled,.mph-point,.sheet-valu
 
 /* ---------- Lançamentos: ajustes finos ---------- */
 body:not(#_) .vos-sheet .excel-block:first-of-type .excel-block-heading,body:not(#_) .vos-sheet .excel-block:last-of-type .excel-block-heading{border-left:1px solid rgba(255,255,255,.14)}
-body:not(#_) .book-nav>button:first-child{background:var(--surface-2);color:var(--text-2);border:0;border-radius:var(--r-2);font-family:var(--f-ui);font-weight:600;letter-spacing:0;box-shadow:none}
-body:not(#_) .book-nav>button:first-child:hover{background:var(--surface-3);color:var(--text)}
-body:not(#_) .book-open .book-nav>button:first-child[aria-pressed=true]{background:var(--chrome)!important;color:var(--on-strong)!important}
 body:not(#_) .book-nav{border-bottom:1px solid var(--line-2);background:transparent;border-top:0}
-body:not(#_) .book-nav>button:last-child{box-shadow:var(--ring);font-family:var(--f-ui);letter-spacing:0}
 body:not(#_) .vos-sheet .sheet-label strong{background:transparent;border:0;box-shadow:none}
 body:not(#_) .vos-sheet .sheet-label.has-entry strong{background:transparent}
 body:not(#_) .vos-sheet .sheet-label.has-entry::after{color:var(--green)}
 body:not(#_) .phrase-panel .vos-sheet.requested .req-select,body:not(#_) .phrase-panel .vos-sheet .req-select{background:var(--surface-2);}
 body:not(#_) .xl-status.xl-done{background:var(--green-soft);color:var(--green-text);border-color:transparent}
-body:not(#_) #sidebar-context .port-link{font-family:var(--f-ui);letter-spacing:0;}
-body:not(#_) #sidebar-context .port-link:hover,body:not(#_) #sidebar-context .port-link.selected{border-color:var(--line-2);color:var(--on-strong)}
-body:not(#_) #sidebar-context .port-link.port-unused{color:var(--chrome-muted)}
 body:not(#_) .period-head{background:var(--surface-2);border-color:var(--line)}
 body:not(#_) .period-head b,body:not(#_) .period-head strong{font-family:var(--f-ui);letter-spacing:0}
 body:not(#_) .period-hour,body:not(#_) .period-req{font-family:var(--f-ui)}
 
 /* ---------- Painel do turno ---------- */
-body:not(#_) #sidebar-context .port-link{color:var(--chrome-strong)}
 
 /* ---------- Botões secundários (padrão) ---------- */
 body:not(#_) :is(#import-open,.port-summary,.jbs-list button,.period-tools button,.av-quiet,.sheet-copy-bar button,.summary-dismiss,.phrase-schedule>.av-quiet,#phrase-undo,#phrase-clear,.pa-secondary,.af-secondary,.xl-secondary){
@@ -231,11 +196,8 @@ body:not(#_) dialog::backdrop{background:rgba(9,17,27,.48)}
 body:not(#_) dialog p{color:var(--text-2)}
 body:not(#_) :is(.rates-close,.av-close,.safety-toast-close){background:transparent;border:1px solid transparent;color:var(--text-3);border-radius:var(--r-2)}
 body:not(#_) :is(.rates-close,.av-close,.safety-toast-close):hover{background:var(--surface-2);color:var(--text);border-color:var(--line)}
-body:not(#_) dialog .deck-issue{background:var(--surface-2);color:var(--text-2);border-radius:var(--r-2)}
-body:not(#_) dialog .deck-issue:hover{background:var(--surface-3)}
-body:not(#_) dialog .deck-issue b,body:not(#_) dialog .deck-issue strong{font-family:var(--f-ui);letter-spacing:0}
 body:not(#_) dialog details>summary{color:var(--text-2)}
-body:not(#_) dialog :is(button,a.button):not([class*=primary]):not([class*=close]):not(.deck-issue):not(.av-clue):not([aria-pressed=true]):not(.av-cell):not(.mph-point){border-color:var(--line-2)}
+body:not(#_) dialog :is(button,a.button):not([class*=primary]):not([class*=close]):not(.av-clue):not([aria-pressed=true]):not(.av-cell):not(.mph-point){border-color:var(--line-2)}
 body:not(#_) dialog footer,body:not(#_) dialog .pa-actions{border-color:var(--line)}
 body:not(#_) .safety-meter-bar{background:var(--blue-solid)}
 body:not(#_) .safety-dialog section,body:not(#_) .safety-dialog .safety-card{background:var(--surface);border-color:var(--line);border-radius:var(--r-3)}
@@ -263,7 +225,6 @@ body:not(#_) ::-webkit-scrollbar{width:10px;height:10px}
 body:not(#_) ::-webkit-scrollbar-thumb{background:var(--surface-4);border-radius:var(--r-4);border:2px solid transparent;background-clip:padding-box}
 body:not(#_) ::-webkit-scrollbar-thumb:hover{background:var(--surface-4);background-clip:padding-box;border:2px solid transparent}
 body:not(#_) ::-webkit-scrollbar-track{background:transparent}
-body:not(#_) #main-sidebar ::-webkit-scrollbar-thumb{background:var(--strong);background-clip:padding-box}
 @media (prefers-reduced-motion:reduce){body:not(#_) :is(main,dialog) button:active{transform:none!important}}
 body:not(#_) dialog.xl-work{background:var(--surface);color:var(--text);border:0;border-radius:var(--r-4);box-shadow:var(--shadow-3)}
 body:not(#_) dialog button[aria-label=Fechar]{background:transparent;border:1px solid transparent;color:var(--text-3);border-radius:var(--r-2);box-shadow:none}
@@ -282,7 +243,6 @@ body:not(#_) .book-card input:focus{background:var(--surface);box-shadow:inset 0
 body:not(#_) .book-card label,body:not(#_) .book-card span{color:var(--text-2)}
 body:not(#_) :is(.book-save button,.change-form button,.start-picker button){background:var(--blue-solid);border-color:var(--blue-solid);color:var(--on-strong);border-radius:var(--r-2)}
 body:not(#_) :is(.book-save button,.change-form button,.start-picker button):hover{background:var(--blue-hover)}
-body:not(#_) .book-nav>button:last-child{background:var(--surface);border:1px solid var(--line-2);color:var(--text-2);border-radius:var(--r-2)}
 body:not(#_) .book-open .book-nav #terno-selector button[aria-pressed=true]{background:var(--surface)!important;color:var(--text-3)!important;box-shadow:inset 0 -2px 0 var(--line-2)!important}
 body:not(#_) .af-time>span,body:not(#_) .af-time-count{font-family:var(--f-ui);letter-spacing:0;color:var(--green-text)}
 body:not(#_) #automatic-view .af-time input{font-family:var(--f-ui);font-weight:600;letter-spacing:0;border-radius:var(--r-1)}
@@ -293,7 +253,7 @@ body:not(#_) #automatic-view .af-time .af-reset{color:var(--blue-text);box-shado
 /* ---------- MPH por hora (cabeçalho) ---------- */
 body:not(#_) .mph-head>b{font-family:var(--f-ui);font-weight:600;font-size:var(--t-1);letter-spacing:.05em;text-transform:uppercase;color:var(--text-3)}
 body:not(#_) .mph-head .mph-hour{font-family:var(--f-ui);font-weight:600;letter-spacing:0;color:var(--text);background:var(--surface-3);border-radius:var(--r-1)}
-body:not(#_) .phrase-panel .mph-head strong.mph-reading,body:not(#_) .mph-head strong.mph-reading{font-family:var(--f-ui);font-weight:500;color:var(--text-3);letter-spacing:0}
+body:not(#_) .desempenho .mph-head strong.mph-reading,body:not(#_) .mph-head strong.mph-reading{font-family:var(--f-ui);font-weight:500;color:var(--text-3);letter-spacing:0}
 body:not(#_) .mph-reading .mph-value{font-family:var(--f-ui);font-size:var(--t-6);font-weight:600;color:var(--text);letter-spacing:0;font-variant-numeric:tabular-nums}
 body:not(#_) .mph-head .mph-goal,body:not(#_) .mph-head .mph-minutes{font-family:var(--f-ui);letter-spacing:0;color:var(--text-3)}
 body:not(#_) .mph-goal:before{border-top-color:var(--text-4)}

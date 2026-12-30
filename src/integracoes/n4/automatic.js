@@ -162,7 +162,8 @@
     const known=new Map(cuts);
     for(const [k,basis] of Object.entries(saved.bases))if(/^(SAIU|ENTROU)$/.test(basis?.mph?.change||'')&&stampKey(k)?.id===ship.id&&!known.has(k)&&!hours.has(k))
       known.set(k,{eq:current(ship,stampKey(k)),change:basis.mph.change,minute:basis.mph.changeMinute});
-    const result=N.prepare(ship,input.records,input.map,input.epoch,'',aliases,assignments,hours,known);
+    const result=N.prepare(ship,input.records,input.map,input.epoch,'',aliases,assignments,hours,known,input.every||input.records);
+    const seen=new Set(refused(ship));result.changes=result.changes.filter(c=>!seen.has(c.id));
     result.leaves=leaves;
     const {data}=result.plan,groups=result.groups;
     // Hora importada antes também recebe o SAIU, o ENTROU ou a TROCA confirmados agora.
@@ -196,7 +197,9 @@
       if(g.swap&&old.change&&old.change!=='TROCA'){g.conflict=true;g.notes.push('Substitui '+old.change+' já lançado nesta hora');}
       if(was&&!pair.includes(was)&&!g.follows){g.conflict=true;g.notes.push('Trocar '+equipment(was)+' nesta hora');}
       if(g.conflict&&g.added)g.notes.push('Substitui LOAD '+(g.values.LOAD??'—')+' e DISCH '+(g.values.DISCH??'—'));
-      g.selected=!g.blocked&&!g.conflict;
+      // Hora já importada, sem baixa nova: fica guardada, e as sugestões dela só entram se a pessoa marcar.
+      g.old=!g.added&&!g.swapped&&!g.moved;
+      g.selected=!g.blocked&&!g.conflict&&!g.old;
     }
     const savedHours=new Map();
     for(const [key,list] of Object.entries(data.events)){
@@ -218,7 +221,7 @@
         g.conflict=true;g.selected=false;
         g.notes.push('VOS diferente do N4 anterior · '+differences.map(k=>k+' '+(g.values[k]??'—')+' no VOS / '+count(mine,k)+' no N4').join(' · '));
       }
-      if(prior.length&&g.added)g.notes.push('Atualização · '+prior.length+' anteriores + '+g.added+' novos');
+      if(prior.length&&g.added)g.notes.push('Atualização · '+prior.length+(prior.length===1?' anterior + ':' anteriores + ')+g.added+(g.added===1?' novo':' novos'));
     }
     infer(ship,result);
     // O caminho até o outro terno acontece antes do ENTROU: não entra sozinho como translado dele.
@@ -400,8 +403,8 @@
     return R.groupSameCodes([existing.join('\n'),...lines].filter(Boolean).join('\n'));
   }
   function apply(result){
-    const {ship,groups}=result,chosen=groups.filter(changed);
-    if(!chosen.length)throw Error('Nenhuma alteração selecionada.');
+    const {ship,groups}=result,chosen=groups.filter(changed),adopted=(result.changes||[]).filter(c=>c.on);
+    if(!chosen.length&&!result.filled&&!adopted.length)throw Error('Nenhuma alteração selecionada.');
     const plan=JSON.parse(JSON.stringify(result.plan)),d=plan.data;
     linkHours(ship,d,chosen,result.leaves);
     for(const g of chosen){
@@ -425,6 +428,7 @@
         (prefs.positions??={})[g.eq]??=g.start;
       }
     }
+    N.adopt(d,adopted);
     P.commit(plan);
     window.dispatchEvent(new Event('vos-equipment-updated'));
     return chosen;
@@ -558,14 +562,25 @@
       const tabs=el('div','','af-picker');
       panel.classList.add('af-choose');panel.append(tabs,grid);content.replaceChildren(...(swapBox?[swapBox]:[]),panel,review);
       const choices=[['','Escolher terno'],...Array.from({length:5},(_,i)=>[i+1,(i+1)+'° TERNO']),['auto','Seguir horários do VOS'],['skip','Ignorar equipamento']];
-      const unit=units.find(u=>u.id===activeId),active=unit.cranes[0];
+      const unitNow=()=>units.find(u=>u.id===activeId);
+      let unit=unitNow(),active=unit.cranes[0];
       function switchTo(id){
         activeId=id;render(true);if(drawer.open)drawer.scrollTop=0;else window.scrollTo({top:0});
       }
+      // O que cada equipamento traz de novo. Sem novidade, ele não entra na fila de conferência.
+      const news=new Map(),look=u=>{
+        if(u.cranes.every(c=>c.gang==='skip'))return {added:0,extra:0};
+        if(u.sets.some(set=>!set[0].gang))return null;
+        try{
+          const r=readUnit(u);
+          return {added:r.groups.reduce((n,g)=>n+g.added,0),extra:r.changes.length+r.groups.filter(g=>g.conflict||g.blocked||g.swapped||g.moved).length,changes:r.changes.length};
+        }catch{return null;}
+      };
+      const readUnit=u=>preview(ship,{...input,every:input.records,records:input.records.filter(row=>u.cranes.some(c=>c.id===N.craneCode(row.equipment))),cranes:new Map(u.cranes.map(c=>[c.id,c]))});
+      const quiet=u=>{const n=news.get(u.id);return !!n&&!n.added&&!n.extra;};
       let previous={};
       try{previous=JSON.parse(localStorage.getItem('vos-n4-moves-v1')||'{}');}catch{}
-      for(const u of units){
-        const c=u.cranes[0];
+      const fill=u=>{
         const share=()=>{
           for(const set of u.sets)for(const other of set)other.gang=set[0].gang;
           // Quem entrou por uma troca fica no terno em que o outro estava naquele momento.
@@ -580,12 +595,23 @@
             c.gang=shifts&&S.origin(ship,input,c.eq)||(joined?jointGang(ship,set):matches(ship,c))||recentGang(ship,c,previous);
           if(shifts&&c.gang==='auto')c.gang='';
         }
-        share();
+        share();news.set(u.id,look(u));return share;
+      };
+      const shares=new Map(units.map(u=>[u.id,fill(u)]));
+      if(!keepLinks&&quiet(unit)){
+        activeId=(units.find(u=>!quiet(u))||unit).id;unit=unitNow();active=unit.cranes[0];
+      }
+      overview();
+      for(const u of units){
+        const c=u.cranes[0],share=shares.get(u.id);
         const tab=btn('',()=>{if(c!==active)switchTo(c.id);});
         tab.setAttribute('aria-pressed',String(c===active));
         tab.dataset.crane=c.id;
         tabs.append(tab);
-        const rename=()=>{tab.textContent=(applied.has(c.id)?'✓ ':'')+u.name();};
+        const rename=()=>{
+          const n=news.get(u.id);tab.textContent=(applied.has(c.id)?'✓ ':'')+u.name();tab.classList.toggle('af-quieto',quiet(u)&&!applied.has(c.id));
+          if(!applied.has(c.id)&&n)tab.append(el('small',n.added?'+'+n.added:n.extra?n.extra+' a conferir':'sem novidade'));
+        };
         rename();
         if(c!==active)continue;
         const refreshes=[];
@@ -601,8 +627,8 @@
         eq.hidden=joined||!!known;box.classList.toggle('af-known',eq.hidden);
         const gang=select(joined||shifts?choices.filter(([k])=>k!=='auto'):choices,c.gang,'Terno de '+shown);
         const refresh=()=>{box.style.setProperty('--gang',color[c.gang]||'var(--line-3)');rename();};
-        eq.onchange=()=>{c.eq=eq.value;c.gang=matches(ship,c);share();if(askAgain())return;gang.value=c.gang;refresh();run();};
-        gang.onchange=()=>{c.gang=gang.value;share();if(askAgain())return;for(const f of refreshes)f();run();};
+        eq.onchange=()=>{c.eq=eq.value;c.gang=matches(ship,c);share();if(askAgain())return;news.set(u.id,look(u));overview();gang.value=c.gang;refresh();run();};
+        gang.onchange=()=>{c.gang=gang.value;share();if(askAgain())return;news.set(u.id,look(u));overview();for(const f of refreshes)f();run();};
         refreshes.push(refresh);refresh();box.append(meta,eq,gang);
         // O VOS não percebeu, mas o guindaste mudou de terno: a pessoa aponta em qual mudança de bay foi.
         const spots=joined||!c.eq||c.gang==='skip'?[]:S.places(ship,input,c.eq);
@@ -616,6 +642,15 @@
         }
       }
 
+      // Uma linha com o que o arquivo traz, somando todos os equipamentos.
+      function overview(){
+        const list=[...news.values()].filter(Boolean),sum=k=>list.reduce((n,x)=>n+(x[k]||0),0),still=units.filter(quiet).length;
+        const added=sum('added'),changed=sum('changes');
+        const text=added||sum('extra')?[added?(added===1?'1 baixa nova':added+' baixas novas'):'Nenhuma baixa nova',changed&&(changed===1?'1 mudou no N4':changed+' mudaram no N4'),still&&(still===1?'1 equipamento sem novidade':still+' equipamentos sem novidade')].filter(Boolean).join(' · ')
+          :list.length===units.length?'Nada novo neste arquivo. Tudo o que ele traz já está no VOS.':'';
+        news.line??=el('p','','af-novidades');news.line.textContent=text;news.line.hidden=!text||units.length<2&&!!(added||sum('extra'));
+        if(!news.line.isConnected)tabs.before(news.line);
+      }
       // Os dois guindastes no mesmo terno e na mesma hora: pode ser troca que a bay não mostrou.
       function askAgain(){
         const fresh=swaps(ship,{cranes:new Map(cranes.map(c=>[c.id,{...c,gang:Number(c.gang)||c.gang}]))}).filter(s=>!input.swaps.some(o=>o.id===s.id));
@@ -626,7 +661,7 @@
         if(again)render(true);
         return again;
       }
-      const following=()=>units.map(u=>({id:u.id,name:u.name(),gang:u.sets.every(set=>set[0].gang==='skip')?'skip':''})).find(u=>u.id!==unit.id&&!applied.has(u.id)&&u.gang!=='skip');
+      const following=()=>units.map(u=>({id:u.id,name:u.name(),gang:u.sets.every(set=>set[0].gang==='skip')?'skip':''})).find(u=>u.id!==unit.id&&!applied.has(u.id)&&u.gang!=='skip'&&!quiet(units.find(x=>x.id===u.id)));
       function run(){
         review.replaceChildren();status.textContent='';
         const roots=unit.sets.map(set=>set[0]),ignored=roots.every(c=>c.gang==='skip');
@@ -634,8 +669,7 @@
           review.append(el('div',ignored?'Equipamento ignorado. Selecione outro acima.':'Escolha o terno de '+unit.name()+' para conferir os horários.','af-prompt'));return;
         }
         try{
-          const records=input.records.filter(row=>unit.cranes.some(c=>c.id===N.craneCode(row.equipment)));
-          const result=preview(ship,{...input,records,cranes:new Map(unit.cranes.map(c=>[c.id,c]))});
+          const result=readUnit(unit);
           // Rebuild against the latest stored balances, carrying only unsaved choices.
           for(const g of result.groups){
             const prior=drafts.get(hourDraft(g));
@@ -783,8 +817,28 @@
     render();
     if(dropped)load(dropped);
   }
+  // Baixas que o conferente mudou depois da última importação. Nada muda no VOS sem marcar.
+  function changedBox(changes){
+    const box=el('section','','af-mudancas');
+    box.append(el('strong',changes.length===1?'1 baixa mudou no N4 depois da última importação':changes.length+' baixas mudaram no N4 depois da última importação'),el('span','O VOS continua com o que já tinha até você escolher.'));
+    for(const c of changes.slice(0,60)){
+      const row=el('div','','af-mudanca'),info=el('div');row.style.setProperty('--gang',color[c.gang]);
+      info.append(el('b',c.gang+'º terno · '+Per.label(c.time)+' · '+c.unit),el('span',c.kind==='sumiu'?'Baixa das '+clock(c.old.t)+' não aparece mais no arquivo':c.kind==='excluida'?'Baixa das '+clock(c.old.t)+' foi excluída no N4':c.what.join(' · ')));
+      row.append(info);
+      if(c.can)row.append(toggle(check(c.on,'Usar a baixa do N4 · '+c.unit,on=>{c.on=on;box.dispatchEvent(new Event('mudou'));}),'Usar a do N4'));
+      else row.append(btn('Abrir hora',()=>{const r=Per.decode(c.key);if(drawer.open)drawer.close();R.open(Fro.fleet().find(s=>s.id===r.id),r);}));
+      row.append(btn('Manter como está',()=>{
+        remember({id:Per.decode(c.key).id},c.id,true);changes.splice(changes.indexOf(c),1);row.remove();
+        if(!changes.length)box.remove();else box.firstChild.textContent=changes.length===1?'1 baixa mudou no N4 depois da última importação':changes.length+' baixas mudaram no N4 depois da última importação';
+        box.dispatchEvent(new Event('mudou'));
+      },'af-reset'));
+      box.append(row);
+    }
+    if(changes.length>60)box.append(el('span','e mais '+(changes.length-60)));
+    return box;
+  }
   function renderReview(root,result,active,onApplied,following=()=>null){
-    const {groups,ship,duplicates,skipped}=result;
+    const {groups,ship,duplicates,skipped,changes}=result;
     const box=el('section','','af-box'),top=el('div','','af-head'),summary=el('span');
     top.append(summary);box.append(top);root.append(box);
     if(skipped.length){
@@ -794,14 +848,15 @@
     }
     const addedEvents=groups.flatMap(g=>g.added?g.events.filter(e=>!result.plan.data.events[g.r.key]?.includes(e)):[]);
     const days=new Set(groups.map(g=>Per.dateLabel(g.r.time))),oneGang=new Set(groups.map(g=>g.r.gang)).size===1;
-    summary.textContent=[days.size===1?[...days][0]:'','Carga '+count(addedEvents,'LOAD'),'Descarga '+count(addedEvents,'DISCH'),duplicates?duplicates+' repetidos':''].filter(Boolean).join(' · ');
-    if(!groups.length){box.append(el('div','Nenhum movimento disponível para estes vínculos.','af-prompt'));return;}
+    summary.textContent=['Carga '+count(addedEvents,'LOAD'),'Descarga '+count(addedEvents,'DISCH'),duplicates?duplicates+' repetidos':''].filter(Boolean).join(' · ');
+    if(changes.length)box.append(changedBox(changes));
+    if(!groups.length&&!changes.length){box.append(el('div','Nenhum movimento para os ternos e guindastes escolhidos.','af-prompt'));return;}
     const conflicts=groups.filter(g=>g.conflict||g.blocked);
     const repeated=groups.filter(g=>!g.added&&!g.conflict&&!g.blocked).length;
     const delta=el('div','','deck-delta');
-    delta.append(el('b',addedEvents.length?'+'+addedEvents.length+' novos':'Nenhum movimento novo'));
+    delta.append(el('b',addedEvents.length?'+'+addedEvents.length+(addedEvents.length===1?' novo':' novos'):'Nenhum movimento novo'));
     if(repeated)delta.append(el('span',repeated+(repeated===1?' horário já importado':' horários já importados')));
-    if(conflicts.length)delta.append(el('strong',conflicts.length+' para conferir'),el('span','Divergências ficam desmarcadas. Confira antes de substituir valores.'));
+    if(conflicts.length)delta.append(el('strong',conflicts.length+' para conferir'),el('span','O que está diferente fica desmarcado. Marque só o que quiser trocar.'));
     top.prepend(delta);
     const footer=el('div','','af-bottom'),total=el('div'),error=el('div','','af-error');
     error.setAttribute('role','alert');
@@ -809,6 +864,15 @@
       try{
         const rows=apply(result);
         const done=el('section','','af-box af-done');
+        const adopted=changes.filter(c=>c.on).length;
+        if(!rows.length&&adopted){
+          done.append(el('h2',ship.name+' · '+(adopted===1?'1 baixa atualizada':adopted+' baixas atualizadas')+' como está no N4'),el('span','Nada mais mudou.'));
+          root.replaceChildren(done);onApplied(done);return;
+        }
+        if(!rows.length){
+          done.append(el('h2',ship.name+' · pátio e posição a bordo completados'),el('span',result.filled+(result.filled===1?' contêiner':' contêineres')+'. Nada mais mudou.'));
+          root.replaceChildren(done);onApplied(done);return;
+        }
         done.append(el('h2',ship.name+' · '+rows.length+(rows.length===1?' linha atualizada':' linhas atualizadas')),
           el('span','Dados salvos neste navegador. Abra um horário para continuar o preenchimento.'));
         const links=el('div','','af-shortcuts');
@@ -842,14 +906,17 @@
         const lines=selected.flatMap(phrases);
         selected.forEach(times);
         const blank=hatches.filter(({g,a})=>g.selected&&!a.qty).length;
-        total.textContent=active+' · '+added+' movimentos novos · '+lines.length+(lines.length===1?' frase':' frases')+(blank?' · '+blank+(blank===1?' campo de tampas vazio':' campos de tampas vazios'):'');
-        submit.disabled=!selected.length;const next=following();
-        submit.textContent=selected.length?'Aplicar '+selected.length+(selected.length===1?' hora':' horas')+(next?' e ir para '+next.name:''):'Sem alterações';
+        total.textContent=active+' · '+added+(added===1?' movimento novo · ':' movimentos novos · ')+lines.length+(lines.length===1?' frase':' frases')+(blank?' · '+blank+(blank===1?' campo de tampas vazio':' campos de tampas vazios'):'');
+        const adopted=changes.filter(c=>c.on).length,parts=[selected.length&&selected.length+(selected.length===1?' hora':' horas'),adopted&&adopted+(adopted===1?' baixa alterada':' baixas alteradas')].filter(Boolean).join(' e ');
+        submit.disabled=!parts&&!result.filled;const next=following();
+        submit.textContent=parts?'Aplicar '+parts+(next?' e ir para '+next.name:''):result.filled?'Completar pátio e posição a bordo':'Sem alterações';
       }catch(e){submit.disabled=true;error.textContent=e.message;}
     }
     footer.append(total,submit);
-    const grid=el('div','','af-grid'+(oneGang?' af-one-gang':''));
-    const prior=new Set(groups.filter(g=>!g.added&&!g.swapped&&!g.moved&&!g.blocked&&!g.notes.length&&!g.actions.length));
+    // Coluna sem nenhum contêiner não aparece.
+    const empty=!groups.some(g=>g.disch+g.disch2)?' af-so-carga':!groups.some(g=>g.load+g.load2)?' af-so-descarga':'';
+    const grid=el('div','','af-grid'+(oneGang?' af-one-gang':'')+empty);
+    const prior=new Set(groups.filter(g=>g.old&&!g.blocked&&!g.conflict)),hints=[...prior].filter(g=>g.actions.length).length;
     if(prior.size){
       const showAll=check(false,'Mostrar horas sem novos movimentos',on=>{
         for(const node of grid.querySelectorAll('.af-previous'))node.hidden=!on;
@@ -859,7 +926,7 @@
           day.hidden=!n?.classList.contains('af-row');
         }
       });
-      box.append(toggle(showAll,'Mostrar horários sem alterações ('+prior.size+')'));
+      box.append(toggle(showAll,'Mostrar horários sem novidade ('+prior.size+')'+(hints?' · '+hints+' com sugestão de tampa ou translado':'')));
       grid.classList.add('af-filter');
       grid.refreshFilter=showAll.onchange;
     }
@@ -882,11 +949,11 @@
       for(const e of g.events){const b=e.bay&&resolve(e.bay);if(b&&bays.at(-1)!==b)bays.push(b);}
       const more=el('details','','af-more');
       more.append(el('summary',g.route&&bays.length<=6?(bays.length===1?'Bay ':'Bays ')+bays.join(' → '):'Ver percurso'),el('span',clock(g.events[0].t)+' – '+clock(g.events.at(-1).t),'af-route'));
-      actions.append(more);
+      const route=el('div','','af-percurso');route.append(more);actions.append(route);
       const threshold=P.gapMinutes(ship.id,g.r.gang)*60000;
       for(let i=1;i<g.events.length;i++){
         const prev=g.events[i-1],next=g.events[i];
-        if(next.t-prev.t>=threshold)actions.append(el('span','Sem movimento de '+clock(prev.t)+' a '+clock(next.t),'af-gap'));
+        if(next.t-prev.t>=threshold)route.append(el('span','Sem movimento de '+clock(prev.t)+' a '+clock(next.t),'af-gap'));
       }
       if(g.swap){
         const parts=(load,disch)=>[load&&load+' carga',disch&&disch+' descarga'].filter(Boolean).join(' e ')||'0';
@@ -898,10 +965,12 @@
       for(const text of g.notes)actions.append(el('div',text,'af-warn'));
       const fields=el('fieldset');
       if(g.route)more.append(el('span',g.route,'af-route'));
-      else fields.append(el('span','Confira as bays. Percurso automático indisponível.','af-warn'));
+      else fields.append(el('span','Não deu para montar o percurso sozinho. Confira as bays.','af-warn'));
       if(g.start)more.append(toggle(check(!!g.setStart,'Bay inicial',on=>{g.setStart=on;update();}),'Usar bay '+g.start+' como posição inicial'));
+      // Uma ocorrência por linha, com o tempo dela na ponta. O tempo é por sigla: fica na primeira linha da sigla.
+      const slots={};
       for(const a of g.actions){
-        const line=el('div','','af-action');
+        const line=el('div','','af-action'),slot=el('div','','af-slot');slots[a.code]??=slot;
         if(a.code==='CMO'){
           const text='Translado '+a.from+' → '+a.bay;
           const c=check(a.on,text,on=>{a.on=on;cas.disabled=!on;update();});
@@ -912,17 +981,18 @@
           const text=(a.opening?'Abrir':'Fechar')+' · bay '+a.bay;
           const q=el('input');q.type='text';q.inputMode='numeric';q.maxLength=2;q.placeholder='Qtd.';q.setAttribute('aria-label',text+' · quantidade de tampas');
           q.value=a.qty;q.oninput=()=>{a.qty=q.value.trim();update();};
-          line.append(el('strong',text),q,el('span','tampas'));
+          const qty=el('div','','af-qtd');qty.append(q,el('span','tampas'));line.append(el('strong',text),qty);
           const fill=a.opening?null:btn('',()=>{q.value=fill.dataset.qty;q.oninput();});
-          if(fill)line.append(fill);
+          if(fill)qty.append(fill);
           hatches.push({g,a,fill});
         }
-        fields.append(line);
+        line.append(slot);fields.append(line);
       }
       const output=el('div','','af-output');actions.append(fields,output);
       function update(initial=false){
         row.classList.toggle('af-off',!g.selected);fields.disabled=!g.selected;
         output.replaceChildren();
+        for(const slot of Object.values(slots))slot.replaceChildren();
         if(g.selected){
           try{
             const lines=phrases(g);
@@ -930,10 +1000,8 @@
             if(lines.length){
               const text=remarks(g,lines),all=Oco.summarizeOccurrences(text);
               const row=E.previewOperations({id:ship.id,gang:g.r.gang,equipment:g.eq},g.r.key,text,all);
-              const edits=el('div','','af-times');
-              if(all.moves)edits.append(timeField('CMO',row.CMO));
-              if(all.opened+all.closed)edits.append(el('span','HCM '+row.HCM,'af-time-count'),timeField('HCT',row.HCT));
-              if(edits.childElementCount)output.append(edits);
+              if(all.moves)slots.CMO?.append(timeField('CMO',row.CMO));
+              if(all.opened+all.closed)slots.HCT?.append(timeField('HCT',row.HCT));
               if(['HCT','CMO','HCM'].some(key=>g.values[key]!=null&&!g.times?.[key]))output.append(el('div','Ajustes já lançados serão mantidos.','af-warn'));
             }
           }catch(e){output.textContent=e.message;}
@@ -972,7 +1040,9 @@
       grid.append(row);update(true);
     }
     grid.refreshFilter?.();
-    box.append(grid);root.append(error,footer);refresh();
+    if(groups.length)box.append(grid);
+    box.querySelector('.af-mudancas')?.addEventListener('mudou',refresh);
+    root.append(error,footer);refresh();
   }
   window.addEventListener('vos-view',e=>{if(drawer.open){drawer.close();restore();}if(e.detail==='automatic'){page.hidden=false;start();}else{version++;}});
   window.addEventListener('vos-fleet-updated',()=>{if(!page.hidden)start();});

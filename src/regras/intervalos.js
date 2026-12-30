@@ -8,6 +8,8 @@
   const minute=60000,hour=60*minute,longest=6*hour;
   const floor=t=>Math.floor(t/minute)*minute,slotStart=t=>Math.floor(t/hour)*hour;
   const zoneOf=tier=>tier>=80?'deck':tier>=2?'porão':'';
+  // Posição a bordo como se fala: 50-07-08 (bay, fila e altura).
+  const placeOf=e=>e.bay&&e.row?[e.bay,e.row,e.tier].map(n=>String(n).padStart(2,'0')).join('-'):'';
   const eventsOf=r=>[...(r.n4||[]),...(r.n4second||[])];
   const plural=(n,a,b)=>n+' '+(n===1?a:b);
   const unitOf=e=>{try{return JSON.parse(e.id)[0];}catch{return '';}};
@@ -24,7 +26,7 @@
   function list(ship,records,limitOf){
     const resolve=Fro.bayFor(ship.id),mine=records.filter(r=>r.id===ship.id&&r.n4),cranes=new Map(),out=[];
     for(const rec of mine)for(const e of eventsOf(rec)){if(!cranes.has(e.eq))cranes.set(e.eq,[]);cranes.get(e.eq).push({e,rec});}
-    const side=({e,rec})=>({t:e.t,code:e.code,unit:unitOf(e),bay:resolve(e.bay)||'',raw:e.bay,zone:zoneOf(e.tier),rec});
+    const side=({e,rec})=>({t:e.t,code:e.code,unit:unitOf(e),bay:resolve(e.bay)||'',raw:e.bay,zone:zoneOf(e.tier),place:placeOf(e),yard:e.yard||'',rec});
     for(const [eq,moves] of cranes){
       moves.sort((x,y)=>x.e.t-y.e.t);
       for(let i=1;i<moves.length;i++){
@@ -40,6 +42,41 @@
     }
     return out.sort((x,y)=>x.a-y.a||x.gang-y.gang);
   }
+
+  // Intervalos longos ainda sem explicação, no navio inteiro. É a única conta de "tempo sem baixa a conferir" do site.
+  const pending=(ship,records,limitOf,saved={})=>list(ship,records,limitOf).filter(g=>g.long).map(g=>({...g,view:review(g,records,saved)})).filter(g=>g.view.state==='falta');
+
+  // Pausas curtas demais para a lista de pendentes, mas acima do ritmo do guindaste naquele terno.
+  // Só soma e mostra: não vira parada nem muda cálculo. Com poucos contêineres o ritmo não diz nada.
+  // De quantos em quantos minutos cada guindaste costuma dar baixa em cada terno (mediana das pausas curtas).
+  const crewOf=g=>JSON.stringify([g.gang,g.eq]);
+  function rhythms(every){
+    const crews=new Map();
+    for(const g of every)if(!g.long){const k=crewOf(g);if(!crews.has(k))crews.set(k,[]);crews.get(k).push(g.length);}
+    return new Map([...crews].filter(([,l])=>l.length>=10).map(([k,l])=>[k,l.sort((x,y)=>x-y)[l.length>>1]]));
+  }
+  function small(ship,records,limitOf,saved={}){
+    const out=[],every=list(ship,records,limitOf),pace=rhythms(every);
+    for(const [k,rhythm] of pace){
+      for(const g of every){
+        if(g.long||crewOf(g)!==k||g.length<rhythm+2)continue;
+        const v=review(g,records,saved),extra=v.done?0:Math.max(0,g.length-rhythm-v.used);
+        if(extra>0)out.push({...g,rhythm,extra});
+      }
+    }
+    return out;
+  }
+  // O que mudou entre o último contêiner e o seguinte. Vazio: o N4 não dá pista da parada.
+  function changes({prev,next}){
+    const out=[],block=y=>y.slice(0,2);
+    if(prev.bay!==next.bay)out.push('bay');
+    if(prev.zone!==next.zone)out.push('deck ou porão');
+    if(prev.code!==next.code)out.push('carga ou descarga');
+    if(prev.yard&&next.yard&&block(prev.yard)!==block(next.yard))out.push('quadra do pátio');
+    return out;
+  }
+  const quiet=(ship,g,records)=>!!(g.prev.bay&&g.next.bay&&g.prev.zone&&g.next.zone)&&!changes(g).length&&
+    !touched(g,records).some(r=>r.mph?.change)&&!serviceDue(ship,g,records);
 
   // ---- O que já está lançado nas horas do intervalo ----
   function lineMinutes(r,line,code){
@@ -136,7 +173,7 @@
     });
   }
   function suggest(ship,g,records){
-    const rows=touched(g,records),out=[],notes=[],{prev,next}=g,from=prev.bay,to=next.bay,crane=pretty(g.eq);
+    const rows=touched(g,records),out=[],notes=[],maybe=[],{prev,next}=g,from=prev.bay,to=next.bay,crane=pretty(g.eq);
     const all=records.filter(r=>r.id===ship.id),resolve=Fro.bayFor(ship.id);
     const until=slotStart(g.b),state=hatches(ship,all,until),starts=slotStart(g.a);
     const near=(bay,action)=>state.events.filter(e=>e.bay&&+e.bay===+bay&&e.action===action&&e.time>=starts&&e.time<=until);
@@ -163,7 +200,10 @@
         const open=openIn(state,bay),done=near(bay,'closed');
         if(done.length)notes.push('Fechamento da bay '+bay+' já lançado: '+done.map(e=>plural(e.quantity,'tampa','tampas')+' ('+crewHour(e)+')').join(', ')+'.');
         else if(open&&!holdAfter(bay))out.push({code:'HCT',v:{action:'Fechamento',bay,count:open},why:why+' A bay '+bay+' tem '+plural(open,'tampa aberta','tampas abertas')+'. Pode ter havido fechamento.'});
-        else if(!open&&!holdAfter(bay))notes.push(why+' Não há tampa aberta na bay '+bay+' nos registros. Se houve fechamento, confira também a abertura.');
+        else if(!open&&!holdAfter(bay)){
+          maybe.push({code:'HCT',v:{action:'Fechamento',bay},why:'Sem abertura registrada na bay '+bay+'. Marque só se houve fechamento.'});
+          notes.push(why+' Não há tampa aberta na bay '+bay+' nos registros. Se houve fechamento, confira também a abertura.');
+        }
       };
       if(to&&next.zone==='deck'&&zoneOf(zoneBefore(to)?.tier)==='porão')shut(to,'O trabalho voltou ao deck.');
       if(from&&to&&from!==to&&prev.zone==='porão')shut(from,'O '+crane+' saiu do porão da bay '+from+'.');
@@ -181,7 +221,24 @@
       const other=all.filter(r=>r.gang===g.gang).flatMap(eventsOf).find(e=>e.eq!==g.eq&&e.t>prev.t&&e.t<next.t);
       if(other)notes.push('O '+pretty(other.eq)+' movimentou neste terno às '+clock(other.t)+'. Confira se houve TROCA.');
     }
-    return {list:out,notes:[...new Set(notes)]};
+    return {list:out,maybe,notes:[...new Set(notes)]};
+  }
+  // O que os outros ternos fizeram durante este intervalo: as baixas de cada guindaste e se ele também parou.
+  function compare(ship,g,records,limitOf){
+    const every=list(ship,records,limitOf),out=new Map();
+    for(const r of records)if(r.id===ship.id&&r.gang!==g.gang)for(const e of eventsOf(r)){
+      const k=JSON.stringify([r.gang,e.eq]);
+      if(!out.has(k))out.set(k,{gang:r.gang,eq:e.eq,moves:[],stop:null});
+      if(e.t>=g.a&&e.t<=g.b)out.get(k).moves.push(floor(e.t));
+    }
+    for(const x of out.values()){
+      x.moves=[...new Set(x.moves)].sort((a,b)=>a-b);
+      for(const o of every)if(o.gang===x.gang&&o.eq===x.eq){
+        const both=(Math.min(o.b,g.b)-Math.max(o.a,g.a))/minute;
+        if(both>=5&&both>(x.stop?.both||0))x.stop={a:o.a,b:o.b,length:o.length,both,id:o.id};
+      }
+    }
+    return [...out.values()].filter(x=>x.moves.length||x.stop).sort((a,b)=>a.gang-b.gang||a.eq.localeCompare(b.eq));
   }
   // Ocorrência que a pessoa está montando e que parece já existir. Avisa, não impede.
   function doubts(ship,g,records,code,v,key){
@@ -195,5 +252,5 @@
     if(action==='closed'&&+v.count>openIn(state,bay))out.push((openIn(state,bay)?'Só há '+plural(openIn(state,bay),'tampa aberta','tampas abertas'):'Nenhuma tampa aberta')+' na bay '+bay+' nos registros.');
     return out;
   }
-  window.vosIntervalos={list,review,touched,home,items,link,join,mark,forget,suggest,doubts,eventsOf};
+  window.vosIntervalos={list,pending,compare,small,rhythms,crewOf,changes,quiet,review,touched,home,items,link,join,mark,forget,suggest,doubts,eventsOf,unitOf,zoneOf,placeOf};
 })();

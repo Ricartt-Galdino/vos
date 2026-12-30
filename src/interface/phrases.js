@@ -118,7 +118,7 @@
   manager.innerHTML='<div class="phrase-manager-layout"><div class="rates-header"><div><h2 id="phrase-manager-title">Configurar paralisações</h2><p id="phrase-manager-help">Personalize os botões e as frases usadas no preenchimento.</p></div><button type="button" id="manager-close" class="rates-close" aria-label="Fechar edição">×</button></div><div class="rates-content"><div class="phrase-manager-toolbar"><h3>Botões e frases</h3><button type="button" id="phrase-add">＋ Novo botão</button></div><div id="phrase-entry-list"></div></div><div class="rates-actions phrase-manager-actions"><span id="manager-status" role="status" aria-live="polite"></span><div><button type="button" id="manager-cancel">Cancelar</button><button type="button" id="manager-save" class="primary">Salvar alterações</button></div></div></div>';
   document.body.append(manager);
   const schedule=document.createElement('div');schedule.className='phrase-schedule';
-  schedule.innerHTML='<div class="schedule-toolbar"><label>Data de início da escala <input type="date" id="phrase-date"></label><span id="hourly-save" role="status"></span></div><div id="phrase-shifts" role="group" aria-label="Escala"></div><div id="phrase-hours" role="group" aria-label="Hora da escala"></div><div id="phrase-current"></div>';
+  schedule.innerHTML='<div class="schedule-toolbar"><label>Data de início do período <input type="date" id="phrase-date"></label><span id="hourly-save" role="status"></span></div><div id="phrase-shifts" role="group" aria-label="Período"></div><div id="phrase-hours" role="group" aria-label="Hora do período"></div><div id="phrase-current"></div>';
   section.querySelector('.phrase-hint').after(schedule);
   const headingSchedule=document.createElement('div');headingSchedule.className='heading-schedule';
   const scheduleToolbar=schedule.querySelector('.schedule-toolbar');
@@ -129,7 +129,7 @@
   if(globalControls){
     const shipLabel=document.createElement('label');shipLabel.className='global-control';shipLabel.innerHTML='<span>NAVIO</span><select id="global-ship-select" aria-label="Selecionar navio"></select>';
     globalControls.append(shipLabel,scheduleToolbar,shiftControls);
-    const scaleGroup=document.createElement('div');scaleGroup.className='global-control global-scale';const scaleLabel=document.createElement('span');scaleLabel.textContent='ESCALA';shiftControls.before(scaleGroup);scaleGroup.append(scaleLabel,shiftControls);
+    const scaleGroup=document.createElement('div');scaleGroup.className='global-control global-scale';const scaleLabel=document.createElement('span');scaleLabel.textContent='PERÍODO';shiftControls.before(scaleGroup);scaleGroup.append(scaleLabel,shiftControls);
   } else document.querySelector('.title > div').after(headingSchedule);
   const padHour=n=>String(n).padStart(2,'0');
   const {brasilia:brasiliaSchedule}=window.vosPeriodo;
@@ -228,7 +228,7 @@
     equipmentPicker.value=gangContext.equipment||'';
     equipmentPicker.title='Alterar equipamento a partir de '+hourName(phraseHour)+'. Segue nos próximos horários até nova troca; horários anteriores são preservados.';
     equipmentPicker.setAttribute('aria-label','Equipamento do '+gangLabel(gangContext.gang)+' a partir de '+hourName(phraseHour));
-    breadcrumb.querySelector('.breadcrumb-date').textContent=phraseDate.split('-').reverse().join('/')+' · Escala '+padHour(phraseShift)+'–'+padHour((phraseShift+6)%24);
+    breadcrumb.querySelector('.breadcrumb-date').textContent=phraseDate.split('-').reverse().join('/')+' · Período '+padHour(phraseShift)+'–'+padHour((phraseShift+6)%24);
   }
   window.vosEstado.setContext=info=>{
     cancelClear();saveHourlyText();phraseDone();gangContext={...info};syncHourEquipment();
@@ -273,7 +273,7 @@
     panel.className='vos-conflict';panel.setAttribute('role','alert');
     const caption=document.createElement('strong');
     caption.textContent=[gangContext?.name,gangContext&&gangLabel(gangContext.gang),phraseDate.split('-').reverse().join('/'),hourName(phraseHour)].filter(Boolean).join(' · ');
-    panel.append(caption,document.createTextNode('Outra aba alterou esta hora. Mantivemos o valor salvo.'));
+    panel.append(caption,document.createTextNode('Esta hora mudou em outra aba. Ficou o valor de lá.'));
     if(text){
       const draft=document.createElement('textarea');
       draft.readOnly=true;draft.value=text;draft.rows=3;
@@ -372,7 +372,7 @@
     }));
   }
   const summaryPanel=document.createElement('section');summaryPanel.className='occurrence-summary';summaryPanel.setAttribute('aria-label','Resumo de ocorrências');
-  summaryPanel.innerHTML='<div class="summary-top"><div><h3>Resumo de ocorrências</h3><div id="summary-context"></div></div><div class="summary-scope" role="group" aria-label="Período do resumo"><button id="summary-hour" type="button" aria-pressed="true">Esta hora</button><button id="summary-shift" type="button" aria-pressed="false">Escala inteira</button></div></div><div id="occurrence-totals"></div><div id="occurrence-codes"></div>';
+  summaryPanel.innerHTML='<div class="summary-top"><div><h3>Resumo de ocorrências</h3><div id="summary-context"></div></div><div class="summary-scope" role="group" aria-label="Período do resumo"><button id="summary-hour" type="button" aria-pressed="true">Esta hora</button><button id="summary-shift" type="button" aria-pressed="false">Período inteiro</button></div></div><div id="occurrence-totals"></div><div id="occurrence-codes"></div>';
   const summaryDrawer=document.createElement('dialog');
   summaryDrawer.id='summary-drawer';
   summaryDrawer.setAttribute('aria-label','Resumo de ocorrências');
@@ -417,7 +417,7 @@
     if(!bays.length&&!unknown&&!period.opened&&!period.closed)return null;
     const movement=summaryNode('dd',period.opened+' '+(period.opened===1?'abertura':'aberturas')+' · '+period.closed+' '+(period.closed===1?'fechamento':'fechamentos'),'hatch-movements');
     const moves=period.opened+period.closed;
-    movement.append(summaryNode('small',moves+' '+(moves===1?'movimento':'movimentos')+' · '+gangLabel(gangContext.gang)+' · '+(summaryScope==='shift'?'escala inteira':hourName(phraseHour))));
+    movement.append(summaryNode('small',moves+' '+(moves===1?'movimento':'movimentos')+' · '+gangLabel(gangContext.gang)+' · '+(summaryScope==='shift'?'período inteiro':hourName(phraseHour))));
     output.append(summaryNode('dt','Movimentos de tampas'),movement);
     const block=summaryNode('dd',null,'hatch-status');
     const total=bays.reduce((sum,bay)=>sum+bay.open,0);
@@ -564,7 +564,7 @@
       }
       grid.append(button);
     }
-    output.append(summaryNode('h4','Horas da escala'),grid);
+    output.append(summaryNode('h4','Horas do período'),grid);
   }
   function updateOccurrenceSummary(renderExcel=true){
     const excel=window.vosExcel;
@@ -597,7 +597,7 @@
     const recorded=hours.filter(hour=>hour.hasData);
     if(summaryScope==='shift')showHourBreakdown(hours,body);
     if(!recorded.length){
-      body.append(summaryNode('p',summaryScope==='hour'?'Sem registros nesta hora.':'Sem registros nesta escala.','summary-empty'));
+      body.append(summaryNode('p',summaryScope==='hour'?'Sem registros nesta hora.':'Sem registros neste período.','summary-empty'));
       const history=summaryNode('section',null,'summary-detail');const list=summaryNode('dl',null,'summary-operation-list');const hatch=showHatchStatus(list);
       if(list.children.length){history.append(summaryNode('h4','Operações descritas nas frases'),list);if(hatch)history.append(hatch);body.append(history);}
       return;
@@ -887,7 +887,7 @@
       if(!template.startsWith('{frase}')||(template.match(/\{frase\}/g)||[]).length!==1){const input=cards[i].querySelector('textarea');input.setAttribute('aria-invalid','true');input.focus();$('manager-status').textContent='Nos modelos guiados, mantenha {frase} uma única vez no início.';return;}
     }
     const next=draft.map(e=>({...e,name:e.name.trim(),text:e.text.replace(/\s+/g,' ').trim(),...(guidedCodes.has(e.name.trim().toUpperCase())?{template:(e.template||'{frase}').replace(/\s+/g,' ').trim()}:{})}));
-    try{localStorage.setItem(key,JSON.stringify(next));}catch{$('manager-status').textContent='O navegador não permitiu salvar. A edição continua aberta para você não perder os textos.';return;}
+    try{localStorage.setItem(key,JSON.stringify(next));}catch{$('manager-status').textContent='Não salvou. Seus textos continuam aqui, tente de novo.';return;}
     entries=next;selected=selected.filter(id=>entries.some(e=>e.id===id));renderButtons();close();$('phrase-status').textContent='Botões e frases salvos neste navegador.';
   });
   // Espera o clique que tirou o foco terminar: a caixa pode crescer e mover o botão.

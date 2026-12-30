@@ -41,23 +41,35 @@
   function duration(rest){
     let m=/^(.*?)\s*(\d{1,2}):?(\d{2})\s*(?:-|às|as|até|ate|a|\s)\s*(\d{1,2}):?(\d{2})$/i.exec(rest);
     if(m){
-      const s=window.vosEstado.schedule(),hour=(s.shift+s.hour)%24,a=+m[2]*60+ +m[3];
-      let b=+m[4]*60+ +m[5];if(hour===23&&b===0)b=1440;
-      const ok=+m[3]<60&&+m[5]<60&&+m[2]===hour&&b>a&&b<=(hour+1)*60;
-      return {text:m[1],minutes:ok?b-a:0,tip:ok?'':'Fora de '+pad(hour)+'×'+pad((hour+1)%24)+'. Para mais de uma hora, use Registrar intervalo.'};
+      const s=window.vosEstado.schedule(),hour=(s.shift+s.hour)%24,no=tip=>({text:m[1],minutes:0,tip});
+      if(+m[2]>23||+m[4]>24||+m[3]>59||+m[5]>59)return no('Confira os horários.');
+      // Minutos contados do começo desta hora, no dia mais perto dela.
+      let a=(+m[2]-hour)*60+ +m[3];a+=a>720?-1440:a<=-720?1440:0;
+      const size=((+m[4]-+m[2])*60+ +m[5]-+m[3]+1440)%1440,b=a+size;
+      if(!size||size>720)return no('O fim precisa ser depois do início.');
+      if(b<=0||a>=60)return no('Esse horário não passa por '+pad(hour)+'×'+pad((hour+1)%24)+'. Clique na hora em que parou.');
+      if(a>=0&&b<=60)return {text:m[1],minutes:size,tip:''};
+      const parts=[];
+      for(let h=Math.floor(a/60);h*60<b;h++)parts.push(pad((hour+h+24)%24)+'×'+pad((hour+h+25)%24)+' '+Val.format(Math.min(b,(h+1)*60)-Math.max(a,h*60)));
+      return {text:m[1],minutes:0,tip:'',span:{from:pad(+m[2])+':'+m[3],to:pad(+m[4]%24)+':'+m[5],parts}};
     }
     m=/^()(\d{1,2})$/.exec(rest)||/^(.*?)\s*\b(\d{1,2})\s*(?:min|minutos|')$/i.exec(rest);
     if(!m)return {text:rest,minutes:0,tip:''};
     return {text:m[1],minutes:+m[2]<=60?+m[2]:0,tip:+m[2]>60?'Uma hora tem no máximo 60 min.':''};
   }
   function timed(code,rest,others){
-    const {text,minutes,tip}=duration(rest),q=plain(text.trim()),standard=R.phraseFor(code),list=[];
+    const {text,minutes,tip,span}=duration(rest),q=plain(text.trim()),standard=R.phraseFor(code),list=[];
     const add=line=>{if(line&&!list.some(x=>plain(x)===plain(line)))list.push(line);};
     const fits=line=>plain(line.replace(/^[^:]+:\s*/,'')).includes(q);
     if(!q)add(standard);
     for(const line of used(code).filter(fits).slice(0,3))add(line);
     if(q&&standard&&fits(standard))add(standard);
-    if(q&&minutes){const own=text.trim();add(code+': '+own[0].toUpperCase()+own.slice(1).replace(/\.$/,'')+'.');}
+    if(q&&(minutes||span)){const own=text.trim();add(code+': '+own[0].toUpperCase()+own.slice(1).replace(/\.$/,'')+'.');}
+    // Passa de uma hora: cada hora recebe a sua parte, depois de conferir na janela.
+    if(span){
+      const time=span.parts.length>3?span.parts.length+' horas':span.parts.join(' + ');
+      return {items:(list.length?list:[code+': Escrever o motivo']).map(line=>({code,line,time,span:{...span,code,text:list.length?line.replace(/^[^:]+:\s*/,''):''}})),tip:'Mostra como fica em cada hora antes de lançar.'};
+    }
     // Já há outra ocorrência da sigla nesta hora: soma. Senão, o tempo é este.
     let total=minutes,time='',over='';
     if(minutes){
@@ -66,7 +78,7 @@
       if(total>60){over='Com o que já existe, '+code+' passaria de 60 min nesta hora. Confira o tempo na tabela.';total=0;}
       else time=before?Val.format(before)+' + '+Val.format(minutes)+' = '+Val.format(total):Val.format(total);
     }
-    return {items:list.map(line=>({code,line,minutes:total,time})),tip:over||tip||(minutes?'':code.toLowerCase()+' 20 = já lança 20 min · '+code.toLowerCase()+' 14:10 14:25 = calcula o tempo')};
+    return {items:list.map(line=>({code,line,minutes:total,time})),tip:over||tip||(minutes?'':code.toLowerCase()+' 20 = já lança 20 min · '+code.toLowerCase()+' 14:10 14:25 = calcula o tempo, e divide se passar da hora')};
   }
   function hatches(rest){
     const now=position(),items=[],open=bay=>now.open.find(b=>+b.bay===+bay)?.open||0;
@@ -167,6 +179,7 @@
   function accept(i=at){
     const item=match?.items[i];if(!item)return;
     const {start,end}=match,before=ta.value;
+    if(item.span)return spread(item.span,start,end);
     hide();ta.focus({preventScroll:true});ta.setSelectionRange(start,end);
     // insertText mantém o Ctrl+Z do navegador e dispara o salvamento normal.
     if(!document.execCommand?.('insertText',false,item.line)){
@@ -175,6 +188,16 @@
     hide();
     last=item.minutes?{before,undo:R.setTime(item.code,Val.format(item.minutes))}:null;
     E.flashFields(item.code);
+  }
+  // A linha curta sai do texto antes da prévia. Quem desiste recebe a linha de volta.
+  function spread(span,start,end){
+    const typed=ta.value,put=text=>{ta.value=text;ta.dispatchEvent(new Event('input',{bubbles:true}));hide();};
+    put((typed.slice(0,start).replace(/\n$/,'')+typed.slice(end)).replace(/^\n/,''));
+    const opened=window.vosMovimentos.stop(span,done=>{
+      if(done)return;
+      put(typed);dismissed=start+':'+typed.slice(start,end);ta.focus({preventScroll:true});ta.setSelectionRange(end,end);
+    });
+    if(!opened)put(typed);
   }
   ta.addEventListener('keydown',e=>{
     if(menu.hidden||!match||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;

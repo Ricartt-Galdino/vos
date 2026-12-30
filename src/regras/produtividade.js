@@ -35,6 +35,10 @@
   function remaining(p,extra=0){
     return Math.max(0,Math.ceil((p.minutes+extra)*p.target/60-p.moves-1e-9));
   }
+  // Minutos de parada dedutível que faltam para o bruto chegar à meta.
+  function toGoal(p){
+    return p.target>0?Math.max(0,Math.ceil(p.minutes-p.moves*60/p.target-1e-9)):0;
+  }
   // PRODUCTION CALCULATOR C29/D29: sum AJ + AI and AL + AK by crane family.
   // The hourly GBM and HLL credits do not enter GROSS.
   function gross(entries){
@@ -76,5 +80,5 @@
     }
     return sums;
   }
-  window.vosProdutividade={discount,nd,rate,justification,calculate,remaining,gross};
+  window.vosProdutividade={discount,nd,rate,justification,calculate,remaining,toGoal,gross};
 })();

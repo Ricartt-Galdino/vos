@@ -53,7 +53,7 @@
     const outside=r.mph.outside||0;
     const quantity=moves+(r.mph.load2||0)+(r.mph.disch2||0)+(values.HCM||0)+(values.HLL||0)+(values.GBM||0);
     if(!equipment&&(quantity||row.totalMinutes||total.moves||total.opened||total.closed||total.gbm||total.codes.CBR||total.codes.HLT))
-      problem('equipment','Movimento ou paralisação sem guindaste. Selecione o CRANE.','','equipment');
+      problem('equipment','Falta o guindaste nesta hora. Escolha em CRANE.','','equipment');
     if(row.totalMinutes+outside>60)
       problem('sum',row.totalMinutes+' min de paralisações'+(outside?' + '+outside+' min fora da operação':'')+' ultrapassam 60 min. Confira os tempos.');
     // Limite da planilha: 0 a 70 por hora.
@@ -80,7 +80,7 @@
       const places=bayList(body).map(operational);
       if(code==='HCT'){
         const events=Oco.parseHatchMovements(line);
-        if(!events.length||events.some(e=>!e.bay))problem('hatch-info','HCT sem ação, quantidade ou bay identificável.','HCT');
+        if(!events.length||events.some(e=>!e.bay))problem('hatch-info','HCT incompleto: falta dizer se abriu ou fechou, quantas tampas ou a bay.','HCT');
         for(const e of events)if(e.bay)r.places.add(operational(e.bay));
       }
       if(code==='CMO'){
@@ -140,7 +140,12 @@
       covered.add(i);
       if(options.discount?.includes(code))discounted.add(i);
     }
-    if(overlap)warn('overlap','Há intervalos sobrepostos. O tempo sem repetição é de '+covered.size+' min.');
+    // Hora marcada na paralisação e contêiner baixado no meio dela: ou o horário está errado, ou não parou o tempo todo.
+    for(const {code,start,end} of intervals){
+      const inside=[...r.n4,...r.n4second].filter(e=>e.t>=r.time+(start+1)*60000&&e.t<r.time+(end-1)*60000);
+      if(inside.length)warn('stop-moves',code+' das '+clock(r.time+start*60000)+' às '+clock(r.time+end*60000)+', mas o N4 tem '+inside.length+(inside.length===1?' baixa':' baixas')+' nesse meio ('+inside.slice(0,3).map(e=>clock(e.t)).join(', ')+(inside.length>3?'…':'')+').',code,code);
+    }
+    if(overlap)warn('overlap','Duas paradas no mesmo horário. Sem repetir, dá '+covered.size+' min.');
     for(const [code,items] of groupBy(intervals,i=>i.code)){
       const duration=sum(items,i=>i.end-i.start);
       if(duration!==minutes[code])warn('interval',code+' tem '+duration+' min nos intervalos e '+(minutes[code]??0)+' min no Excel.',code,code);
@@ -173,7 +178,7 @@
       const events=batch.flatMap(r=>r.lines.filter(l=>l.code==='HCT').flatMap(l=>Oco.parseHatchMovements(l.line))).map(e=>({...e,bay:operational(e.bay)}));
       for(const e of events)if(e.bay&&e.action==='opened')opened.set(e.bay,(opened.get(e.bay)||0)+e.quantity);
       for(const r of batch)for(const bay of new Set(r.n4.filter(e=>e.eq===r.equipment&&e.bay&&e.tier>=2&&e.tier<80).map(e=>operational(e.bay)))){
-        if(!opened.get(bay))flag(r,'warn','n4-hold','N4 · porão na bay '+bay+' sem abertura registrada nessa bay. Confira bays vizinhas e saldo inicial.','HCT');
+        if(!opened.get(bay))flag(r,'warn','n4-hold','N4 · movimento no porão da bay '+bay+', mas ninguém lançou a abertura da tampa. Veja também as bays vizinhas.','HCT');
       }
       for(const e of events)if(e.bay&&e.action==='closed')opened.set(e.bay,Math.max(0,(opened.get(e.bay)||0)-e.quantity));
     }
@@ -308,7 +313,7 @@
         if(gear.balance<0){
           gear.unmatched-=gear.balance;
           const short=flag(rows.find(r=>r.boxes.some(b=>!b.down)),'warn','gear-stock',
-            'Saldo insuficiente para o embarque. Gearboxes em falta: '+(-gear.balance)+'. Confira o saldo inicial.','GBM','',entries.filter(e=>e.time<=rows[0].time),true);
+            'Embarcou '+(-gear.balance)+(gear.balance===-1?' gearbox':' gearboxes')+' a mais do que havia em terra. Confira o saldo inicial.','GBM','',entries.filter(e=>e.time<=rows[0].time),true);
           if(short)short.stock={kind:'gear',moved:up,available:up+gear.balance};
           gear.balance=0;
         }
@@ -456,7 +461,7 @@
         flag(linked[0],'warn','bay-share','Bay '+bay+' com atividade de '+linked.map(r=>r.equipment).join(' e ')+'. Confira os horários.','','',linked);
       }
       if(options.commonWeather&&ours.some(r=>r.total.codes.WTH)&&ours.some(r=>r.moves&&!r.total.codes.WTH))
-        flag(ours.find(r=>r.total.codes.WTH),'warn','weather','Clima registrado em apenas parte dos ternos com atividade.','WTH','',ours);
+        flag(ours.find(r=>r.total.codes.WTH),'warn','weather','WTH lançado só em alguns ternos. Os outros também pararam?','WTH','',ours);
       for(const [line,list] of groupBy(ours.flatMap(r=>r.lines.filter(l=>['WCH','CMO','HLT','GBM'].includes(l.code)).map(l=>({...l,r}))),l=>normalized(l.line))){
         if(new Set(list.map(l=>l.r.gang)).size>1)flag(list[0].r,'warn','shared-line','Mesma ocorrência de '+list[0].code+' em mais de um terno. Confira se houve duplicação.',list[0].code,'',list.map(l=>l.r));
       }
@@ -498,7 +503,7 @@
       if(options.requireHsc&&stamp({...rows[0],hour:0})>start&&!service.length&&firstMove&&firstMove.time<=now)
         flag(firstMove,'warn','missing-hsc','Sem passagem de serviço na primeira hora com carga ou descarga.','HSC','',rows);
       for(const r of service){
-        if(r!==service[0]||r.total.codes.HSC>1)flag(r,'warn','repeat-hsc','Mais de uma passagem de serviço na escala.','HSC','',service);
+        if(r!==service[0]||r.total.codes.HSC>1)flag(r,'warn','repeat-hsc','Mais de uma passagem de serviço no período.','HSC','',service);
         if(firstMove&&r!==firstMove)
           flag(r,'error','hsc-position','O Excel espera HSC em '+label(firstMove.time)+', primeira hora com carga ou descarga do período. Confira a passagem de serviço.','HSC','HSC',[firstMove]);
         else if(!firstMove&&(final||rows.at(-1).time<now))
@@ -514,7 +519,7 @@
         if(r.data&&r.total.removed&&(final||rows.at(-1).time<now||last.hour===5)){
           const later=filled.filter(s=>s.time>=r.time);
           if(sum(later,s=>s.row.values.LOAD||0)<r.total.picked)
-            flag(r,'warn','yard-load','WCH indica '+r.total.picked+' unidades a pegar. Confira a carga deste terno até o fim da escala.','WCH','LOAD',later);
+            flag(r,'warn','yard-load','WCH indica '+r.total.picked+' unidades a pegar. Confira a carga deste terno até o fim do período.','WCH','LOAD',later);
         }
       }
     }
@@ -572,6 +577,19 @@
       }
     }
   }
+  // Ritmo do guindaste antes e depois da troca de operador, no mesmo turno. Só informa: a carga, a bay e a posição também mudam.
+  function operadores(ctx){
+    const {activeRecords,flag}=ctx,pace=l=>sum(l,r=>r.moves)*60/Math.max(1,sum(l,r=>60-Math.min(59,(r.row.totalMinutes||0)+(r.mph.gut||0))));
+    const who=new Map(activeRecords.filter(r=>r.data&&r.moves).map(r=>[r,window.vosTernos.driverAt(r)]));
+    for(const [,rows] of groupBy([...who.keys()].filter(r=>who.get(r)),r=>r.gang+'|'+r.equipment+'|'+shiftKey(r))){
+      const i=rows.findIndex((r,n)=>n&&who.get(r)!==who.get(rows[n-1]));
+      if(i<2)continue;
+      const before=rows.slice(0,i),after=rows.slice(i).filter(r=>who.get(r)===who.get(rows[i]));
+      if(after.length<2)continue;
+      const a=pace(before),b=pace(after);
+      if(a>=8&&b<a*.7)flag(rows[i],'warn','driver-pace','O ritmo passou de '+Math.round(a)+' para '+Math.round(b)+' movimentos por hora trabalhada depois da troca de operador, já sem as paradas lançadas. Pode ser a carga ou a bay. Confira se faltou alguma parada.','','',after.slice(1));
+    }
+  }
   // Resumo de movimentos por terno e guindaste.
   function produtividade(ctx){
     const {final,options,records,current,overview}=ctx;
@@ -583,5 +601,5 @@
         gross:moves/count,net:options.discount?.length&&minutes>0&&list.every(r=>r.discount<=60)?moves*60/minutes:null});
     }
   }
-  window.vosConferencia={hora,tampas,baixaErrada,tampasAbertas,gearbox,posicoes,primeiroConteiner,escalas,quebra,virada,sequencia,produtividade};
+  window.vosConferencia={hora,tampas,baixaErrada,tampasAbertas,gearbox,posicoes,primeiroConteiner,escalas,quebra,virada,sequencia,operadores,produtividade};
 })();

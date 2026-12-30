@@ -53,12 +53,12 @@
     window.dispatchEvent(new CustomEvent('ui-preference',{detail:name}));
   }
   function mount(){
-    const header=document.querySelector('body>header'),settings=document.querySelector('.sidebar-nav-settings');
+    const header=document.querySelector('body>header'),settings=document.querySelector('.menu-ajustes');
     if(!header||!settings||themeButton)return;
     themeButton=document.createElement('button');
     themeButton.type='button';themeButton.id='theme-toggle';
     themeButton.onclick=()=>set('theme',resolved()==='dark'?'light':'dark');
-    header.append(themeButton);
+    document.getElementById('other-tools').before(themeButton);
     themeItem=item('nav-theme','Tema',()=>{const order=['dark','light','auto'];set('theme',order[(order.indexOf(prefs.theme)+1)%3]);});
     settings.append(themeItem);
     draw();tooltips();
@@ -87,9 +87,9 @@
       // Janelas modais ficam na camada superior: o balão precisa estar dentro delas.
       (owner.closest('dialog[open]')||document.body).append(tip);
       tip.hidden=false;
-      const a=owner.getBoundingClientRect(),t=tip.getBoundingClientRect(),side=owner.closest('.sidebar-rail #main-sidebar');
-      let x=side?a.right+10:a.left+a.width/2-t.width/2,y=side?a.top+a.height/2-t.height/2:a.bottom+7;
-      if(!side&&y+t.height>innerHeight-6)y=a.top-t.height-7;
+      const a=owner.getBoundingClientRect(),t=tip.getBoundingClientRect();
+      let x=a.left+a.width/2-t.width/2,y=a.bottom+7;
+      if(y+t.height>innerHeight-6)y=a.top-t.height-7;
       tip.style.left=Math.max(6,Math.min(x,innerWidth-t.width-6))+'px';tip.style.top=Math.max(6,y)+'px';
     }
     document.addEventListener('pointerover',e=>{

@@ -68,3 +68,48 @@ html body:not(#_) #automatic-view .af-pair .af-link>div{display:grid;flex:0 1 23
 html body:not(#_) #automatic-view .af-cranes:not(.af-pair) .af-link>select:not(.af-shift){order:2;flex:0 1 240px;margin:0}
 html body:not(#_) #automatic-view .af-cranes:not(.af-pair) .af-link>select.af-shift{order:1;margin-right:auto}
 html body:not(#_) #automatic-view .af-cranes:not(.af-pair) .af-link>select:last-child:not(.af-shift){margin-right:auto}
+
+/* Guindaste, terno e horas em um quadro só */
+html body:not(#_) #automatic-view .af-choose:has(+div>.af-box:first-child:not(.af-done)){border-radius:var(--r-4) var(--r-4) 0 0}
+html body:not(#_) #automatic-view .af-choose+div>.af-box:first-child:not(.af-done){margin-top:0;border-top:0;border-radius:0 0 var(--r-4) var(--r-4)}
+html body:not(#_) #automatic-view .af-loaded button{min-height:32px;padding:4px 12px;font-size:var(--t-2)}
+/* Cada ocorrência em uma linha: o que foi, o detalhe e o tempo, sempre nas mesmas colunas */
+html body:not(#_) #automatic-view .af-row:not(.af-labels){align-items:start}
+html body:not(#_) #automatic-view .af-row>:is(.af-inline,.af-count),html body:not(#_) #automatic-view .af-percurso{min-height:26px;line-height:26px}
+html body:not(#_) #automatic-view .af-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+html body:not(#_) #automatic-view .af-percurso{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 16px}
+html body:not(#_) #automatic-view .af-gap{line-height:inherit}
+html body:not(#_) #automatic-view .af-actions fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+html body:not(#_) #automatic-view .af-action{display:grid;grid-template-columns:200px minmax(0,1fr) auto;align-items:center;gap:4px 16px;min-height:34px}
+html body:not(#_) #automatic-view .af-action>strong{padding-left:23px;font-weight:600}
+html body:not(#_) #automatic-view .af-qtd{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+html body:not(#_) #automatic-view .af-qtd input{width:48px}
+html body:not(#_) #automatic-view .af-qtd button{min-height:30px;padding:3px 10px;font-size:var(--t-2)}
+html body:not(#_) #automatic-view .af-slot{grid-column:3;min-width:106px}
+html body:not(#_) #automatic-view .af-time{display:flex;justify-content:flex-end}
+html body:not(#_) #automatic-view .af-time .af-reset{order:-1;white-space:nowrap}
+@media(min-width:701px){
+  html body:not(#_) #automatic-view .af-so-carga .af-row>:nth-child(4),html body:not(#_) #automatic-view .af-so-descarga .af-row>:nth-child(3){display:none}
+  html body:not(#_) #automatic-view .af-one-gang:is(.af-so-carga,.af-so-descarga) .af-row{grid-template-columns:96px 72px minmax(0,1fr)}
+  html body:not(#_) #automatic-view .af-grid:not(.af-one-gang):is(.af-so-carga,.af-so-descarga) .af-row{grid-template-columns:96px 140px 72px minmax(0,1fr)}
+}
+@media(max-width:700px){
+  html body:not(#_) #automatic-view .af-row>:is(.af-inline,.af-count){line-height:1.4}
+  html body:not(#_) #automatic-view .af-action{grid-template-columns:minmax(0,1fr) auto;padding-block:4px}
+  html body:not(#_) #automatic-view .af-action>:first-child{grid-column:1/-1}
+  html body:not(#_) #automatic-view .af-action>:nth-child(2):not(.af-slot){padding-left:23px}
+  html body:not(#_) #automatic-view .af-slot{grid-column:2}
+}
+/* O que o arquivo traz de novo, em uma linha, e as baixas que mudaram no N4. */
+html body:not(#_) #automatic-view .af-novidades{flex:1 0 100%;margin:0;color:var(--text-2);font-size:var(--t-3)}
+html body:not(#_) #automatic-view .af-picker button small{margin-left:8px;color:var(--text-2);font-size:var(--t-2);font-weight:500}
+html body:not(#_) #automatic-view .af-picker button.af-quieto{color:var(--text-2)}
+html body:not(#_) #automatic-view .af-mudancas{display:grid;gap:2px;margin:12px 16px;padding:12px 14px;border:1px solid var(--amber);border-radius:var(--r-3);background:var(--amber-soft)}
+html body:not(#_) #automatic-view .af-mudancas>strong{font-size:var(--t-3)}
+html body:not(#_) #automatic-view .af-mudancas>span{color:var(--text-2);font-size:var(--t-2)}
+html body:not(#_) #automatic-view .af-mudanca{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:8px 0;border-top:1px solid var(--line)}
+html body:not(#_) #automatic-view .af-mudancas>span+.af-mudanca{margin-top:8px}
+html body:not(#_) #automatic-view .af-mudanca>div{display:grid;flex:1 1 300px;gap:2px}
+html body:not(#_) #automatic-view .af-mudanca b{font-size:var(--t-3)}
+html body:not(#_) #automatic-view .af-mudanca span{color:var(--text-2);font-size:var(--t-2)}
+html body:not(#_) #automatic-view .af-mudanca .af-reset{border:0;background:none;color:var(--blue-text);text-decoration:underline;text-underline-offset:3px}

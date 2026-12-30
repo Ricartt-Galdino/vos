@@ -83,19 +83,38 @@
     if(detail?.id===issue.id){if(solve){detail.update(issue);box.append(detail.node);}else detail=null;}
     return box;
   }
+  // Pausas do N4 de um terno em um período: cada uma abre na janela da hora.
+  function gapCard(items){
+    const box=el('article','','falta-item falta-warn'),open=btn('',()=>review(items[0]),'falta-abrir'),where=el('span','','falta-onde'),more=el('div','','falta-acoes');
+    const review=g=>{chosen=box.dataset.id;paint();window.vosMovimentos.review(g);};
+    box.dataset.id='n4|'+items[0].period;
+    where.append(F.icon('warn'),el('span',F.gapPlace(items)));
+    const say=el('span','','falta-diz');say.append(el('b',items.length===1?'Tempo sem baixa no N4':items.length+' intervalos sem baixa no N4'));
+    open.append(where,say);
+    for(const g of items)more.append(btn(F.gapHour(g),()=>review(g)));
+    box.append(open,more);return box;
+  }
+  // Abre esta lista sem precisar do atalho.
+  const opener=btn('Revisar',()=>panel.hidden?enter():close(),'revisar');opener.title='O que falta neste navio · Alt+T';opener.setAttribute('aria-controls',panel.id);
+  document.querySelector('.book-nav')?.append(opener);
   function paint(){for(const box of list.children)box.classList.toggle('falta-atual',box.dataset.id===chosen);}
-  function draw({ship,all}){
+  function draw({ship,all,lists,gaps,total}){
+    opener.textContent=total?'Revisar · '+total:'Nada a revisar';opener.classList.toggle('revisar-erro',lists.excel.length>0);opener.classList.toggle('revisar-vazio',!total);
     if(panel.hidden)return;
     // Redesenhar não pode tirar o foco de quem está na lista: fica no mesmo item ou no que ocupou o lugar.
     const active=/** @type {HTMLElement} */(document.activeElement),boxes=[...list.children],held=boxes.findIndex(b=>b.contains(document.activeElement)),id=boxes[held]?.dataset.id;
-    const groups=A.groups(all.todo),top=list.scrollTop;
+    const groups=[...lists.excel,...lists.look],top=list.scrollTop;
     if(detail&&!groups.some(g=>g[0].id===detail.id))detail=null;
-    const errors=groups.filter(g=>g[0].level==='error').length,old=groups.filter(g=>g.every(i=>i.before)).length,every=!!groups.length&&old===groups.length;
-    title.textContent=groups.length?plural(errors,'erro','erros')+' · '+plural(groups.length-errors,'aviso','avisos'):'O que falta';
+    const errors=lists.excel.length,old=groups.filter(g=>g.every(i=>i.before)).length,every=!!groups.length&&!gaps.length&&old===groups.length;
+    title.textContent=total?F.summary(errors,total-errors):'O que falta';
     title.classList.toggle('falta-com-erro',errors>0);
     origin.hidden=!every;origin.textContent=groups.length===1?'Veio da planilha':'Todos vieram da planilha';
-    list.replaceChildren(...groups.map(items=>card(ship,items,all.options,!every)));
-    if(!groups.length)list.append(el('p',all.hours?'Nada pendente neste navio.':'Ainda sem lançamentos neste navio.','falta-vazio'));
+    const cards=[...groups.map(items=>card(ship,items,all.options,!every)),...gaps.map(gapCard)];
+    // As mesmas categorias de Conferir VOS, só quando há as duas.
+    if(errors&&total>errors){cards[0].prepend(el('h3','Erros do Excel','falta-grupo'));cards[errors].prepend(el('h3','Investigar','falta-grupo'));}
+    list.replaceChildren(...cards);
+    if(!total&&lists.kept.length)list.append(el('p','A planilha ainda marca '+plural(lists.kept.length,'erro','erros')+' que você conferiu como certo.','falta-vazio'));
+    else if(!total)list.append(el('p',all.hours?'Nada pendente neste navio.':'Ainda sem lançamentos neste navio.','falta-vazio'));
     list.scrollTop=top;paint();
     if(held<0)return;
     if(detail?.node.contains(active))return active.focus({preventScroll:true});

@@ -533,14 +533,30 @@
     resumo.hidden=!partes.length;resumo.textContent=partes.join(' · ');resumo.classList.toggle('bloco-vencida',cobrar>0);
   }
 
+  // Passagem de turno: a mesma em Lançamentos, em Conferir VOS e aqui. Junta os números do navio com o que veio do rádio.
   function passagem(){
-    const node=tag('div','bloco-painel'),area=tag('textarea','bloco-texto-passagem'),qual=tag('select'),agora=Date.now(),atual=N.turno(agora),anterior=N.turno(agora-6*36e5);
+    const node=tag('div','bloco-painel bloco-passagem'),area=tag('textarea','bloco-texto-passagem'),qual=tag('select'),onde=tag('select'),agora=Date.now(),atual=N.turno(agora),anterior=N.turno(agora-6*36e5);
     const rotulo=k=>{const [d,s]=k.split('@');return s.padStart(2,'0')+'×'+String((+s+6)%24).padStart(2,'0')+' de '+d.split('-').reverse().slice(0,2).join('/');};
     qual.add(new Option('Turno '+rotulo(atual),atual));qual.add(new Option('Turno '+rotulo(anterior),anterior));
+    for(const s of frota())onde.add(new Option('Só '+s.name,s.id));
+    onde.add(new Option('Todos os navios e geral','todos'));onde.add(new Option('Só o que é geral','geral'));onde.value=aba;
     // Na primeira hora do turno, quem abre ainda está passando o anterior.
     const feitos=k=>D.todas().filter(n=>n.fim!=null&&N.turno(n.fim)===k).length;
     if(Per.brasilia(new Date(agora)).hour===0&&feitos(anterior))qual.value=anterior;
-    const escrever=()=>{area.value=N.passagem(D.todas(),qual.value,agora);};qual.onchange=escrever;escrever();
+    const marca=texto=>{const l=tag('label','bloco-marca'),i=tag('input');i.type='checkbox';i.checked=true;l.append(i,el('span',texto));return [l,i];};
+    const [linhaNumeros,numeros]=marca('Números e pendências do navio'),[linhaRadio,radio]=marca('Anotações do rádio');
+    const marcas=tag('div','bloco-marcas');marcas.append(linhaNumeros,linhaRadio);
+    let feito='';
+    const texto=()=>{
+      const navios=numeros.checked&&window.vosLink?frota().filter(s=>(onde.value==='todos'||s.id===onde.value)&&Reg.records(s).length).map(s=>({id:s.id,nome:s.name,linhas:window.vosLink.report(s)})):[];
+      return N.passagem(radio.checked?D.todas().filter(n=>onde.value==='todos'||chaveDe(n)===onde.value):[],qual.value,agora,navios);
+    };
+    const escrever=()=>{
+      const antes=area.value,mudou=feito&&antes!==feito;
+      area.value=feito=texto();linhaNumeros.hidden=onde.value==='geral';acertar();
+      // O que a pessoa digitou não some em silêncio.
+      if(mudou)dizer('O texto foi refeito e o que você tinha mudado saiu.',{acao:()=>{area.value=antes;}});
+    };
     area.setAttribute('aria-label','Texto da passagem de turno');area.spellcheck=false;
     const copiar=btn('Copiar',async()=>{
       if(qual.value===N.turno(Date.now()))try{localStorage.setItem(PASSADO,qual.value);}catch{}
@@ -548,9 +564,25 @@
       area.select();
       try{await navigator.clipboard.writeText(area.value);dizer('Copiado. É só colar no WhatsApp.');}
       catch{dizer(document.execCommand('copy')?'Copiado. É só colar no WhatsApp.':'O texto está selecionado. Use Ctrl+C.');}
-    },'bloco-principal'),acoes=tag('div','bloco-acoes');acoes.append(copiar,btn('Voltar',()=>fecharPainel(),'bloco-secundario'));
-    node.append(el('h3','Passagem de turno'),qual,area,acoes);qual.setAttribute('aria-label','Turno');
+    },'bloco-principal');
+    const um=()=>frota().find(s=>s.id===onde.value);
+    // Salvar fecha o Bloco, grava e volta para cá com os números de agora.
+    const salvar=btn('Salvar no Excel',()=>{const s=um();if(s){fechar();window.vosLink.save(s.id,true);}},'bloco-secundario');
+    const revisar=btn('Revisar pendências',()=>{
+      const s=um(),lista=/** @type {HTMLSelectElement} */(document.getElementById('global-ship-select'));if(!s)return;
+      fechar();lista.value=s.id;Est.showView('analysis');
+    },'bloco-link');
+    function acertar(){const s=um(),tem=!!s&&!!window.vosLink;salvar.hidden=revisar.hidden=!tem;if(tem)salvar.textContent=window.vosLink.peek(s.id)?.direct?'Salvar no Excel':'Baixar VOS';}
+    const acoes=tag('div','bloco-acoes');acoes.append(copiar,salvar,revisar,btn('Voltar',()=>fecharPainel(),'bloco-secundario'));
+    const escolhas=tag('div','bloco-escolhas');escolhas.append(qual,onde);
+    qual.onchange=onde.onchange=numeros.onchange=radio.onchange=escrever;escrever();
+    node.append(el('h3','Passagem de turno'),escolhas,marcas,area,acoes);qual.setAttribute('aria-label','Turno');onde.setAttribute('aria-label','O que entra');
     painel={node,id:null};pintar();copiar.focus({preventScroll:true});listas.scrollTop=0;
+  }
+  // Aberta de fora: já no navio pedido.
+  function abrirPassagem(id=null){
+    abrir();if(frota().some(s=>s.id===id)){aba=id;base=navioPadrao();}
+    passagem();
   }
 
   // ---------- Lembretes ----------
@@ -678,6 +710,6 @@
   for(const nomeDele of ['vos-ship-removed','vos-fleet-updated'])window.addEventListener(nomeDele,()=>{if(!painel)pintar();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!painel)pintar();agendar();}});
   document.addEventListener('close',e=>{if(e.target!==dialog&&esperando)agendar();},true);
-  window.vosBloco={abrir,fechar,conferir:agendar};
+  window.vosBloco={abrir,fechar,conferir:agendar,passagem:abrirPassagem};
   if(automated)agendar();else setTimeout(agendar,1200);
 })();

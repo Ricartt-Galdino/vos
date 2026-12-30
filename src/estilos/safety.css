@@ -1,16 +1,6 @@
 /* VOS · Dados e backup, avisos e indicador de gravação */
 
 /* Indicador de gravação no topo */
-body>header .save-indicator{
-  margin-left:auto;display:inline-flex;align-items:center;flex:none;
-  
-  cursor:pointer;white-space:nowrap
-}
-body>header .save-indicator i{border-radius:50%;background:var(--green);}
-body>header .save-indicator.needs-backup i{background:var(--amber);}
-body>header .save-indicator.failed i{background:var(--red);}
-body>header #global-context-controls:not([hidden])~.save-indicator{margin-left:12px}
-@media(max-width:800px){body>header .save-indicator span{display:none}}
 
 /* Avisos (toasts) */
 .safety-toasts{position:fixed;right:18px;bottom:18px;z-index:2147483000;display:flex;flex-direction:column;gap:10px;width:min(400px,calc(100vw - 36px));pointer-events:none}

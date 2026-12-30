@@ -7,7 +7,7 @@
    ========================================================================== */
 
 /* ---------- 1 · Base ---------- */
-:root{--nav:52px;--side:212px;--rail:56px}
+:root{--nav:52px}
 html body:not(#_){background:var(--bg);font-size:var(--t-3);line-height:1.45}
 html body:not(#_) :is(p,small,span,label){letter-spacing:0}
 ::selection{background:var(--selection)}
@@ -30,88 +30,14 @@ html body:not(#_) :is(main,dialog) details:not(.pa-more)>summary::before{content
 html body:not(#_) :is(main,dialog) details[open]:not(.pa-more)>summary::before{transform:rotate(45deg) translate(-1px,-1px)}
 
 /* ---------- 2 · Topo ---------- */
-html body:not(#_)>header{height:var(--nav);min-height:0;padding:0 14px 0 12px;gap:10px;background:var(--chrome);border-bottom:1px solid var(--chrome-line)}
-html body:not(#_)>header #nav-toggle,html body:not(#_)>header #theme-toggle{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:0;border-radius:var(--r-2);background:transparent;color:var(--chrome-muted)}
-html body:not(#_)>header :is(#nav-toggle,#theme-toggle):hover{background:var(--chrome-3);color:var(--chrome-strong)}
-html body:not(#_)>header :is(#nav-toggle,#theme-toggle) svg{width:18px;height:18px}
-html body:not(#_)>header .logo{display:flex;align-items:baseline;gap:6px;font-family:var(--f-plate);font-size:var(--t-6);font-weight:600;letter-spacing:.06em;color:var(--chrome-strong)}
-html body:not(#_)>header .logo span{margin:0;font-size:var(--t-1);letter-spacing:0;color:var(--chrome-muted)}
-html body:not(#_)>header>span{display:none}
-html body:not(#_)>header #global-context-controls{margin-left:auto;gap:14px;align-items:center}
-html body:not(#_)>header #global-context-controls[hidden]+.save-indicator{margin-left:auto}
-html body:not(#_)>header :is(label,#global-context-controls>*>span,#global-context-controls small){font:500 11px/1 var(--f-ui);letter-spacing:0;text-transform:none;color:var(--chrome-muted)}
-html body:not(#_)>header :is(#global-ship-select,#phrase-date){height:32px;min-height:0;padding:0 10px;font:600 13px/1 var(--f-ui);background-color:var(--chrome-2);border:1px solid var(--chrome-line);color:var(--chrome-strong)}
-html body:not(#_)>header :is(#global-ship-select,#phrase-date):hover{border-color:var(--line-3)}
-html body:not(#_) #global-context-controls #phrase-shifts{gap:0;padding:2px;border-radius:var(--r-2);background:var(--chrome-2);border:1px solid var(--chrome-line)}
-html body:not(#_) #global-context-controls #phrase-shifts button{height:26px;min-height:0;padding:0 10px;border:0;border-radius:var(--r-1);background:transparent;font:500 12px/1 var(--f-ui);font-variant-numeric:tabular-nums;color:var(--chrome-text)}
-html body:not(#_) #global-context-controls #phrase-shifts button[aria-pressed=true]{background:var(--chrome-3);color:var(--chrome-strong);font-weight:600;box-shadow:0 0 0 1px var(--chrome-line)}
-html body:not(#_)>header .save-indicator{height:28px;min-height:0;padding:0 10px;gap:7px;border:0;background:transparent;color:var(--chrome-muted);font:500 12px/1 var(--f-ui);font-variant-numeric:tabular-nums;border-radius:var(--r-2)}
-html body:not(#_)>header .save-indicator:hover{background:var(--chrome-3);color:var(--chrome-strong)}
-html body:not(#_)>header .save-indicator i{width:7px;height:7px;box-shadow:none}
-html body:not(#_) #accent-strip{display:none}
 
 /* ---------- 3 · Menu ---------- */
-html body:not(#_) #main-sidebar{top:var(--nav);bottom:0;height:auto;width:var(--side);padding:10px 10px 16px;background:var(--chrome);border-right:1px solid var(--chrome-line);overflow:hidden auto;scrollbar-width:thin}
-html body:not(#_) #main-sidebar nav{gap:1px}
-html body:not(#_) #main-sidebar .nav-group{margin:12px 10px 5px;font:500 11px/1.3 var(--f-ui);letter-spacing:0;color:var(--chrome-muted);white-space:nowrap}
-html body:not(#_) #main-sidebar .nav-group:first-child{margin-top:2px}
-html body:not(#_) #main-sidebar nav .nav-item,html body:not(#_) #main-sidebar #other-tools summary{
-  display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:0 10px;width:100%;min-height:36px;height:36px;padding:0 9px;
-  border:0;border-radius:var(--r-2);box-shadow:none;background:transparent;color:var(--chrome-text);font:500 13px/1 var(--f-ui);text-align:left;white-space:nowrap}
-html body:not(#_) #main-sidebar nav .nav-item::before,html body:not(#_) #main-sidebar #other-tools summary::before{content:none}
-html body:not(#_) #main-sidebar nav .nav-item>.nav-label{width:auto;min-width:0;margin:0;padding:0;text-align:left}
-html body:not(#_) #main-sidebar .nav-label,html body:not(#_) #main-sidebar .analysis-link{font:inherit;color:inherit;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
-html body:not(#_) #main-sidebar .nav-icon{width:18px;height:18px;margin:0;color:var(--chrome-muted)}
-html body:not(#_) #main-sidebar nav .nav-item:hover,html body:not(#_) #main-sidebar #other-tools summary:hover{background:var(--chrome-2);color:var(--chrome-strong)}
-html body:not(#_) #main-sidebar nav .nav-item.active{box-shadow:inset 3px 0 0 var(--accent),inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent);background:color-mix(in srgb,var(--accent) 20%,var(--chrome));color:var(--chrome-strong);font-weight:600}
-html body:not(#_) #main-sidebar nav .nav-item.active .nav-icon{color:#6ea8ff}
-html body:not(#_) #main-sidebar .nav-value{width:auto;margin:0;padding:0;justify-self:end;white-space:nowrap;font:500 11px/1 var(--f-ui);color:var(--chrome-muted)}
-html body:not(#_) #main-sidebar #analysis-count{min-width:20px;padding:0 5px;height:18px;display:grid;place-items:center;border-radius:var(--r-3);background:color-mix(in srgb,var(--amber) 22%,transparent);color:#f3b74b;font:600 11px/1 var(--f-ui);font-variant-numeric:tabular-nums}
-html body:not(#_) #main-sidebar #analysis-count[hidden]{display:none}
-html body:not(#_) #other-tools[open]{background:none}
-html body:not(#_) #other-tools summary::after{content:"";float:none;width:5px;height:5px;margin-right:4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translate(-2px,-1px);transition:transform var(--soft) var(--ease);opacity:.7}
-html body:not(#_) #other-tools[open] summary::after{transform:rotate(-135deg) translate(-2px,-1px)}
-html body:not(#_) #main-sidebar .sidebar-nav-settings{display:grid;gap:1px}
 
 /* Navios em operação: nome, terno aberto, berço e os guindastes em uso, com a cor de cada terno */
-html body:not(#_) #sidebar-context{display:grid;gap:4px;margin:12px 0 0;padding:14px 0 0;border-top:1px solid var(--chrome-line)}
-html body:not(#_) #sidebar-context:empty{display:none}
-html body:not(#_) #sidebar-context>small{display:flex;align-items:center;justify-content:space-between;margin:0 9px 5px;padding:0;font:600 11px/1.3 var(--f-ui);letter-spacing:.05em;color:var(--chrome-muted);white-space:nowrap}
-html body:not(#_) #sidebar-context>small b{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--chrome-3);font:600 11px/1 var(--f-ui);letter-spacing:0;color:var(--chrome-text)}
-html body:not(#_) #sidebar-context .port-link{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;min-height:34px;margin:0;padding:9px 10px 10px 13px;border:1px solid transparent;border-radius:var(--r-3);background:transparent;box-shadow:none}
-html body:not(#_) #sidebar-context .port-link::before{content:"";position:absolute;left:-1px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:transparent;transition:background-color var(--soft) var(--ease)}
-html body:not(#_) #sidebar-context .port-link:hover{background:var(--chrome-2)}
-html body:not(#_) #sidebar-context .port-link.selected{background:var(--chrome-2);border-color:color-mix(in srgb,var(--accent) 45%,var(--chrome-line))}
-html body:not(#_) #sidebar-context .port-link.selected::before{background:var(--accent)}
-html body:not(#_) #sidebar-context .port-link strong{order:1;font:600 13px/1.3 var(--f-ui);letter-spacing:0;color:var(--chrome-strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html body:not(#_) #sidebar-context .port-now{order:2;display:flex;align-items:center;gap:5px;font:600 11px/1.3 var(--f-ui);color:#4ec98a}
-html body:not(#_) #sidebar-context .port-now::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--chrome-line)}
-html body:not(#_) #sidebar-context .port-link.selected .port-now::before{background:currentColor}
-html body:not(#_) #sidebar-context .port-link small{order:3;grid-column:1/-1;font:500 11px/1.3 var(--f-ui);letter-spacing:0;color:var(--chrome-muted)}
-html body:not(#_) #sidebar-context .port-link small em{font-style:normal;font-weight:600;color:#6ea8ff}
-html body:not(#_) #sidebar-context .port-cranes{order:4;margin-top:3px;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;font:500 11px/1.3 var(--f-ui);color:var(--chrome-muted)}
-html body:not(#_) #sidebar-context .port-cranes i{display:inline-flex;align-items:center;gap:5px;padding:3px 6px;border-radius:var(--r-1);background:var(--chrome-3);font:600 11px/1.2 var(--f-ui);color:var(--chrome-text);white-space:nowrap}
-html body:not(#_) #sidebar-context .port-cranes i::before{content:"";width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--tone) 78%,#fff)}
-html body:not(#_) #sidebar-context .port-cranes i.on{color:var(--chrome-strong);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 70%,#fff)}
 
 @media(min-width:801px){
-  html body:not(#_)>main{margin-left:var(--side)}
-  html body.sidebar-rail:not(#_)>main{margin-left:var(--rail)}
-  html body:not(#_) #main-sidebar,html body.sidebar-rail:not(#_) #main-sidebar{transform:none;transition:width var(--soft) var(--ease)}
   html body:not(#_)>main{transition:none}
 html body:not(#_) dialog :is(#hct-close,#operation-close){border-color:transparent;background:transparent}
-  html body.sidebar-rail:not(#_) #main-sidebar{width:var(--rail);padding-inline:10px;overflow-x:hidden}
-  html body.sidebar-rail:not(#_) #main-sidebar :is(nav .nav-item,#other-tools summary){width:35px;grid-template-columns:18px;padding-inline:8px}
-  html body.sidebar-rail:not(#_) #main-sidebar :is(.nav-label,.nav-value,.analysis-link){display:none}
-  html body.sidebar-rail:not(#_) #main-sidebar .nav-group{height:1px;margin:8px 4px;padding:0;overflow:hidden;background:var(--chrome-line);color:transparent}
-  html body.sidebar-rail:not(#_) #main-sidebar .nav-group:first-child{display:none}
-  html body.sidebar-rail:not(#_) #other-tools summary::after{display:none}
-  html body.sidebar-rail:not(#_) #nav-analysis{position:relative}
-  html body.sidebar-rail:not(#_) #main-sidebar #analysis-count{position:absolute;top:1px;right:-3px;min-width:15px;height:15px;padding:0 3px;font-size:10px;background:var(--amber-solid);color:var(--on-solid)}
-  html body.sidebar-rail:not(#_) #sidebar-context>small{display:none}
-  html body.sidebar-rail:not(#_) #sidebar-context .port-link{width:35px;height:34px;padding:0;place-items:center;grid-template-columns:1fr}
-  html body.sidebar-rail:not(#_) #sidebar-context .port-link>*{display:none}
-  html body.sidebar-rail:not(#_) #sidebar-context .port-link::after{content:attr(data-short);font:600 12px/1 var(--f-ui);color:var(--chrome-strong)}
 }
 
 /* ---------- Área de trabalho ---------- */
@@ -134,72 +60,36 @@ html body:not(#_) main .phrase-panel{display:grid;grid-template-columns:auto min
 html body:not(#_) main .phrase-panel[hidden]{display:none!important}
 html body:not(#_) .phrase-panel>*{grid-column:1/-1;min-width:0}
 /* Navio e ternos numa só faixa, sempre à vista durante a rolagem */
-html body:not(#_) .phrase-panel>.vos-breadcrumb{grid-column:1;grid-row:1;position:sticky;top:var(--nav);z-index:14;margin:0 0 0 -14px;min-height:48px;padding:0 var(--s-3) 0 var(--s-4);gap:var(--s-2);border:0;border-bottom:1px solid var(--line);border-radius:var(--r-4) 0 0 0;background:var(--surface);flex-wrap:nowrap}
-html body:not(#_) .phrase-panel>.vos-breadcrumb::before{content:"";width:3px;height:20px;border-radius:2px;background:var(--accent);transition:background-color var(--soft) var(--ease)}
-html body:not(#_) .phrase-panel .breadcrumb-ship{font:600 16px/1.2 var(--f-titulo);letter-spacing:-.006em;white-space:nowrap;max-width:26ch;overflow:hidden;text-overflow:ellipsis}
-html body:not(#_) .phrase-panel :is(.breadcrumb-separator,.breadcrumb-gang){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;margin:0;border:0}
 html body:not(#_) .phrase-panel>.book-nav{grid-column:2;grid-row:1;position:sticky;top:var(--nav);z-index:14;margin:0 -14px 0 0;min-height:48px;padding:0 14px 0 0;gap:2px;align-items:stretch;flex-wrap:nowrap;border:0;border-bottom:1px solid var(--line);border-radius:0 var(--r-4) 0 0;background:var(--surface)}
 html body:not(#_) .phrase-panel .book-nav #terno-selector{display:flex;gap:2px;padding:0;margin:0;align-items:stretch;overflow-x:auto;scrollbar-width:none}
-html body:not(#_) .phrase-panel .book-nav #terno-selector button[data-gang],html body:not(#_) .phrase-panel .book-nav>button:first-child{
+html body:not(#_) .phrase-panel .book-nav #terno-selector button[data-gang]{
   position:relative;display:grid;align-content:center;gap:1px;min-width:78px;height:47px;min-height:0;margin:0;padding:0 var(--s-3);border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;color:var(--text-3)!important;font:600 12px/1.3 var(--f-ui);letter-spacing:0;text-transform:none;text-align:center;filter:none}
-html body:not(#_) .phrase-panel .book-nav>button:first-child{min-width:0;font-size:var(--t-3)}
 html body:not(#_) .phrase-panel .book-nav #terno-selector button small{font:600 11.5px/1.3 var(--f-plate);letter-spacing:.03em;color:var(--text-4)!important}
-html body:not(#_) .phrase-panel .book-nav #terno-selector button::after,html body:not(#_) .phrase-panel .book-nav>button:first-child::after{content:"";position:absolute;inset:auto 8px 0;height:2px;border-radius:2px 2px 0 0;background:var(--tone,var(--blue));transform:scaleX(0);transition:transform var(--soft) var(--ease)}
+html body:not(#_) .phrase-panel .book-nav #terno-selector button::after{content:"";position:absolute;inset:auto 8px 0;height:2px;border-radius:2px 2px 0 0;background:var(--tone,var(--blue));transform:scaleX(0);transition:transform var(--soft) var(--ease)}
 html body:not(#_) .phrase-panel .book-nav :is(#terno-selector button[data-gang],button:first-child):hover{color:var(--text)!important;background:var(--surface-2)!important}
-html body:not(#_) .phrase-panel:not(.book-open) .book-nav #terno-selector button[aria-pressed=true],html body:not(#_) .phrase-panel.book-open .book-nav>button:first-child{color:var(--text)!important}
+html body:not(#_) .phrase-panel:not(.book-open) .book-nav #terno-selector button[aria-pressed=true]{color:var(--text)!important}
 html body:not(#_) .phrase-panel:not(.book-open) .book-nav #terno-selector button[aria-pressed=true] small{color:var(--text-2)!important}
-html body:not(#_) .phrase-panel:not(.book-open) .book-nav #terno-selector button[aria-pressed=true]::after,html body:not(#_) .phrase-panel.book-open .book-nav>button:first-child::after{transform:none}
+html body:not(#_) .phrase-panel:not(.book-open) .book-nav #terno-selector button[aria-pressed=true]::after{transform:none}
 html body:not(#_) .phrase-panel .book-nav #terno-selector button.port-unused{color:var(--text-4)!important;min-width:64px}
-html body:not(#_) .phrase-panel .book-nav>button:nth-last-child(-n+2):not(:first-child){align-self:center;height:28px;margin-bottom:0;padding:0 10px;font:500 12px/1 var(--f-ui);background:transparent;border:1px solid var(--line-2);color:var(--text-2);white-space:nowrap;filter:none}
-html body:not(#_) .phrase-panel .book-nav>button:nth-last-child(-n+2):not(:first-child):hover{background:var(--surface-3);color:var(--text)}
 
 /* Faixa de ferramentas do terno: início e fim à esquerda, ações à direita */
 html body:not(#_) .phrase-panel{grid-template-rows:auto}
-html body:not(#_) .phrase-panel>.period-strip{order:3}
-html body:not(#_) .phrase-panel>.gang-bay-trail{order:4}
 html body:not(#_) .phrase-panel>:is(.excel-panel){order:5}
 html body:not(#_) .phrase-panel>:is(.sheet-remarks){order:6}
 html body:not(#_) .phrase-panel>:is(.pa-tools){order:7}
-html body:not(#_) .phrase-panel>:not(.vos-breadcrumb,.book-nav,.deck-panel,.gang-hours,.period-strip,.gang-bay-trail,.excel-panel,.sheet-remarks,.pa-tools){order:8}
+html body:not(#_) .phrase-panel>:not(.vos-breadcrumb,.book-nav,.deck-panel,.gang-hours,.gang-bay-trail,.excel-panel,.sheet-remarks,.pa-tools){order:8}
 html body:not(#_) .phrase-panel>.phrase-bottom{order:9}
-html body:not(#_) .phrase-panel>.gang-hours{order:2;margin:0 0 8px;min-height:28px;gap:6px 14px;font:500 12px/1 var(--f-ui);color:var(--text-3)}
-html body:not(#_) .phrase-panel>.deck-panel{order:1;margin:8px 0 6px}
 html body:not(#_) .gang-hours input{height:28px;padding:0 var(--s-2);border-color:transparent;background:var(--surface-3)!important;font:500 12px/1 var(--f-ui);font-variant-numeric:tabular-nums;color:var(--text)}
 html body:not(#_) .gang-hours input:is(:hover,:focus){border-color:var(--line-3)}
-html body:not(#_) .phrase-panel .deck-bar{padding:0;background:none;border-radius:0;gap:2px}
-html body:not(#_) .phrase-panel .deck-bar button{height:28px;min-height:0;padding:0 10px;font:500 12px/1 var(--f-ui);color:var(--text-2)}
-html body:not(#_) .phrase-panel .deck-bar button[data-pane=gaps]{margin-left:-10px}
-html body:not(#_) .phrase-panel .deck-bar button:hover{background:var(--surface-3);color:var(--text)}
-html body:not(#_) .phrase-panel .deck-bar button[aria-pressed=true]{background:var(--surface-4);color:var(--text)}
-html body:not(#_) .phrase-panel .deck-bar small{padding:0 5px;height:16px;border-radius:var(--r-3);font:600 11px/16px var(--f-ui)}
-html body:not(#_) .phrase-panel .deck-time{display:none}
-html body:not(#_) .phrase-panel .deck-bar .deck-update{margin-left:auto}
-html body:not(#_) .phrase-panel .deck-bar .deck-update{box-shadow:0 0 0 1px var(--line-2);background:transparent;color:var(--text);font-weight:500}
-html body:not(#_) .phrase-panel .book-nav .xl-link{color:var(--text-2);}
-html body:not(#_) .phrase-panel .book-nav .xl-link.linked{color:var(--green-text)}
-html body:not(#_) .phrase-panel .book-nav .xl-link.pending{color:var(--amber-text)}
-html body:not(#_) .phrase-panel .deck-bar .xl-write{background:var(--green-solid);color:var(--on-solid)}
-html body:not(#_) .phrase-panel .deck-bar .xl-turnover{margin:0;border:0}
-html body:not(#_) .phrase-panel .deck-body{margin-top:8px;border:1px solid var(--line);border-radius:var(--r-3);background:var(--surface-2)}
 @media(min-width:1201px){
   html body:not(#_) main .phrase-panel{grid-template-columns:auto minmax(0,1fr) auto}
   html body:not(#_) .phrase-panel>.book-nav{grid-column:2/-1}
-  html body:not(#_) .phrase-panel:not(.book-open)>.gang-hours{grid-column:1/3;grid-row:2;order:0;margin:10px 0}
-  html body:not(#_) .phrase-panel:not(.book-open)>.deck-panel{grid-column:3;grid-row:2;margin:10px 0;container-type:normal}
-  html body:not(#_) .phrase-panel>.deck-panel:has(.deck-body:not([hidden])){grid-column:1/-1!important;grid-row:3!important;margin-top:0!important}
 }
-
-/* Navio, ferramentas e indicadores presos no topo durante a rolagem. Em tela baixa ou
-   estreita só a faixa do navio fica presa, para sobrar espaço para a grade.
-   As alturas --pin-* são medidas em periods.js. */
+/* Só a faixa dos ternos fica presa no topo durante a rolagem. A altura --pin-nav é medida em periods.js. */
 @media screen and (min-width:1201px) and (min-height:620px){
-  html body:not(#_) main .phrase-panel:not(.book-open){--pin-fundo:var(--surface);--pin-2:calc(var(--nav) + var(--pin-nav,48px));--pin-3:calc(var(--pin-2) + var(--pin-bar,48px));--pin-fim:calc(var(--pin-3) + var(--pin-strip,116px))}
+  html body:not(#_) main .phrase-panel:not(.book-open){--pin-fundo:var(--surface);--pin-fim:calc(var(--nav) + var(--pin-nav,48px))}
   html[data-theme=dark] body:not(#_) main .phrase-panel:not(.book-open){--pin-fundo:var(--bg)}
-  html body:not(#_) .phrase-panel:not(.book-open)>:is(.gang-hours,.deck-panel:not(:has(.deck-body:not([hidden])))){position:sticky;top:var(--pin-2);z-index:13;align-self:stretch;margin:0;padding-block:10px;background:var(--pin-fundo);box-shadow:2px 0 var(--pin-fundo),-2px 0 var(--pin-fundo)}
-  html[data-density=compact] body:not(#_) .phrase-panel:not(.book-open)>:is(.gang-hours,.deck-panel:not(:has(.deck-body:not([hidden])))){margin:0;padding-block:6px}
-  html body:not(#_) .phrase-panel:not(.book-open)>.period-strip{position:sticky;top:var(--pin-3);z-index:12;margin:0;padding-bottom:6px;background:var(--pin-fundo)}
   /* A grade some por baixo sem um corte seco */
-  html body:not(#_) .phrase-panel:not(.book-open)>.period-strip::after{content:"";position:absolute;inset:100% 0 auto;height:8px;background:linear-gradient(var(--pin-fundo),transparent);pointer-events:none}
   html body:not(#_) .phrase-panel:not(.book-open) .period-stack section:is(.period-active,.period-past),
   html body:not(#_) .phrase-panel:not(.book-open) :is(.sheet-scroll,.sheet-remarks,.period-stack :is(button,input,select,[role=button],[tabindex]),.sheet-remarks :is(button,input,select,textarea),.pa-tools,.phrase-bottom,.phrase-editor){scroll-margin-top:calc(var(--pin-fim) + 8px)}
 }
@@ -373,17 +263,16 @@ html body:not(#_) .phrase-panel .vos-sheet .excel-block-heading h4{white-space:n
 }
 
 /* ---------- 7 · Indicadores e gráfico ---------- */
-html body:not(#_) .phrase-panel>.period-strip{margin:0 0 6px;gap:10px;align-items:stretch}
-html body:not(#_) .phrase-panel .book-summary{gap:0;border:1px solid var(--line);border-radius:var(--r-3);overflow:hidden;background:var(--surface)}
-html body:not(#_) .phrase-panel .book-summary .book-card{border:0;border-radius:0;background:none;box-shadow:none}
-html body:not(#_) .phrase-panel .book-summary .book-card+.book-card{border-left:1px solid var(--line)}
-html body:not(#_) .phrase-panel .book-summary .book-card h4{padding:7px 12px 3px;border:0;background:none;text-align:left;font:500 11.5px/1.3 var(--f-ui);letter-spacing:0;color:var(--text-3)}
-html body:not(#_) .phrase-panel .book-summary .book-card>div{padding:2px 12px;min-height:22px;font:400 12px/1.3 var(--f-ui);color:var(--text-2)}
-html body:not(#_) .phrase-panel .book-summary .book-card>div b{padding:0;background:none;font:600 13.5px/1.2 var(--f-titulo);font-variant-numeric:tabular-nums;color:var(--text);text-align:right}
-html body:not(#_) .phrase-panel .book-summary .book-card>div b.at-goal{color:var(--green-text)}
-html body:not(#_) .phrase-panel .book-summary .book-card>div b.near-goal{color:var(--amber-text)}
-html body:not(#_) .phrase-panel .book-summary .book-card>div b.under-goal{color:var(--red-text)}
-html body:not(#_) .phrase-panel .mph-panel{box-shadow:none;border:1px solid var(--line);border-radius:var(--r-3);background:var(--surface);padding:6px 10px 4px}
+html body:not(#_) .desempenho .book-summary{gap:0;border:1px solid var(--line);border-radius:var(--r-3);overflow:hidden;background:var(--surface)}
+html body:not(#_) .desempenho .book-summary .book-card{border:0;border-radius:0;background:none;box-shadow:none}
+html body:not(#_) .desempenho .book-summary .book-card+.book-card{border-left:1px solid var(--line)}
+html body:not(#_) .desempenho .book-summary .book-card h4{padding:7px 12px 3px;border:0;background:none;text-align:left;font:500 11.5px/1.3 var(--f-ui);letter-spacing:0;color:var(--text-3)}
+html body:not(#_) .desempenho .book-summary .book-card>div{padding:2px 12px;min-height:22px;font:400 12px/1.3 var(--f-ui);color:var(--text-2)}
+html body:not(#_) .desempenho .book-summary .book-card>div b{padding:0;background:none;font:600 13.5px/1.2 var(--f-titulo);font-variant-numeric:tabular-nums;color:var(--text);text-align:right}
+html body:not(#_) .desempenho .book-summary .book-card>div b.at-goal{color:var(--green-text)}
+html body:not(#_) .desempenho .book-summary .book-card>div b.near-goal{color:var(--amber-text)}
+html body:not(#_) .desempenho .book-summary .book-card>div b.under-goal{color:var(--red-text)}
+html body:not(#_) .desempenho .mph-panel{box-shadow:none;border:1px solid var(--line);border-radius:var(--r-3);background:var(--surface);padding:6px 10px 4px}
 html body:not(#_) .mph-head{min-height:26px;font:500 12px/1.3 var(--f-ui);color:var(--text-3)}
 html body:not(#_) .mph-head .mph-value{display:inline-block;font:600 18px/1.1 var(--f-titulo);letter-spacing:-.01em;color:var(--text)}
 html body:not(#_) .mph-head button{height:24px;padding:0 var(--s-2);background:transparent;color:var(--text-3);font:500 12px/1 var(--f-ui)}
@@ -405,7 +294,6 @@ html body:not(#_) .mph-point.is-below span{color:var(--red-text)}
 html body:not(#_) .mph-point[aria-current] i{transform:translateX(-50%) scale(1.15)}
 
 /* Resumo do navio (VOS) */
-html body:not(#_) .phrase-panel.book-open .book-nav>button:first-child{background:transparent!important}
 /* Períodos de todos os ternos */
 html body:not(#_) .scale-table{border-color:var(--line);border-radius:var(--r-3)}
 html body:not(#_) .scale-table .scale-label{background:var(--head);color:var(--text-2)}
@@ -439,7 +327,7 @@ html body:not(#_) .av-matrix .av-cell.av-ok:hover{border-color:var(--line-3)}
 html body:not(#_) dialog::backdrop{background:var(--veil);backdrop-filter:none}
 html body:not(#_) dialog{border:1px solid var(--line-2);border-radius:var(--r-4);background:var(--surface);color:var(--text);box-shadow:var(--shadow-3)}
 html body:not(#_) dialog :is(h2,h3){font:600 17px/1.3 var(--f-titulo);letter-spacing:-.008em;color:var(--text)}
-html body:not(#_) dialog :is(button:not([aria-label=Fechar],.deck-issue,.av-clue,.av-cell,.mph-point,.close),select){border-radius:var(--r-2);font-family:var(--f-ui)}
+html body:not(#_) dialog :is(button:not([aria-label=Fechar],.av-clue,.av-cell,.mph-point,.close),select){border-radius:var(--r-2);font-family:var(--f-ui)}
 html body:not(#_) dialog button[aria-label=Fechar]{display:grid;place-items:center;width:32px;height:32px;min-height:0;padding:0;font-size:18px;line-height:1}
 html body:not(#_) dialog :is(footer,.pa-actions,.xl-actions){background:transparent}
 html body:not(#_) dialog :is(input,select,textarea):user-invalid{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
@@ -467,49 +355,35 @@ html[data-density=compact] body:not(#_)>main{padding-top:10px!important}
 html[data-density=compact] body:not(#_) .phrase-panel .excel-panel .excel-blocks.vos-sheet{--row-height:24px;grid-template-rows:28px 46px var(--hour-tracks) 26px}
 html[data-density=compact] body:not(#_) .phrase-panel .vos-sheet .sheet-label{padding:4px 1px 2px;gap:0}
 html[data-density=compact] body:not(#_) .phrase-panel>:is(.vos-breadcrumb,.book-nav){min-height:42px}
-html[data-density=compact] body:not(#_) .phrase-panel .book-nav #terno-selector button[data-gang],html[data-density=compact] body:not(#_) .phrase-panel .book-nav>button:first-child{height:41px}
-html[data-density=compact] body:not(#_) .phrase-panel:not(.book-open)>:is(.gang-hours,.deck-panel){margin:6px 0}
+html[data-density=compact] body:not(#_) .phrase-panel .book-nav #terno-selector button[data-gang]{height:41px}
 html[data-density=compact] body:not(#_) .period-stack .period-head{min-height:29px;padding-block:1px}
 html[data-density=compact] body:not(#_) .period-matrix :is(span,b,strong){padding-block:2px}
-html[data-density=compact] body:not(#_) .phrase-panel .book-summary .book-card>div{min-height:19px;padding-block:1px}
+html[data-density=compact] body:not(#_) .desempenho .book-summary .book-card>div{min-height:19px;padding-block:1px}
 html[data-density=compact] body:not(#_) :is(.now-stat,.av-stats .av-stat){padding-block:7px}
 html[data-density=compact] body:not(#_) .av-matrix .av-cell{min-height:38px}
-html[data-density=compact] body:not(#_) #main-sidebar nav .nav-item,html[data-density=compact] body:not(#_) #main-sidebar #other-tools summary{height:34px;min-height:34px}
 
 /* ---------- 13 · Telas menores ---------- */
 @media(max-width:1000px){
-  html body:not(#_)>header{height:auto;min-height:52px;flex-wrap:wrap;padding-block:8px;gap:6px 10px}
-  html body:not(#_)>header #global-context-controls:not([hidden]){order:5;flex:1 1 100%;margin:0;flex-wrap:wrap;gap:var(--s-2)}
-  html body:not(#_)>header .save-indicator{margin-left:auto!important}
-  html body:not(#_)>header #global-context-controls:not([hidden]){background:none;border:0;padding:0;position:static}
   html body[data-view=ships]:not(#_),html body[data-view=now]:not(#_),html body[data-view=automatic]:not(#_){--nav:52px}
 }
 @media(max-width:800px){
   html body:not(#_)>main{margin-left:0;padding:14px 12px 24px!important}
   html body[data-view=phrases]:not(#_)>main{padding:8px 6px 20px!important}
   html body:not(#_) main .phrase-panel{display:block;padding:0 10px 12px}
-  html body:not(#_) .phrase-panel>.vos-breadcrumb{position:static;margin:0 -10px;border-radius:var(--r-4) var(--r-4) 0 0;border-bottom:0}
   html body:not(#_) .phrase-panel>.book-nav{top:var(--nav);margin:0 -10px;border-radius:0;overflow-x:auto;scrollbar-width:none}
 }
 /* Toque: alvos maiores sem mudar o desenho no computador */
 @media(pointer:coarse){
-  html body:not(#_) :is(#main-sidebar nav .nav-item,#main-sidebar #other-tools summary){height:42px;min-height:42px}
-  html body:not(#_) :is(.phrase-panel .deck-bar button,.period-stack .period-fold,.period-jump,.period-tools-bar button,#now-view button.now-go){min-height:38px}
+  html body:not(#_) :is(.linha-acoes button,.linha-acoes summary,.book-nav .book-add,.period-stack .period-fold,.period-jump,.period-tools-bar button,#now-view button.now-go){min-height:38px}
 }
 @media(max-width:1199px){html body:not(#_) .period-stack .period-head .period-line em{display:none}}
 @media(max-width:800px){
-  html body:not(#_)>header #global-context-controls:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s-2)}
-  html body:not(#_)>header #global-context-controls :is(small,.global-control>span,label:not(:has(input,select))){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  html body:not(#_)>header #global-context-controls>*{min-width:0;margin:0;padding:0;border:0;display:flex;align-items:center}
-  html body:not(#_)>header #global-context-controls label:has(input){font-size:0;gap:0}
-  html body:not(#_)>header :is(#global-ship-select,#phrase-date){width:100%;min-width:0}
-  html body:not(#_)>header #phrase-shifts{grid-column:1/-1}
   html body:not(#_) .period-tools-bar button{white-space:nowrap}
 }
 @media(max-width:560px){
-  html body:not(#_) .phrase-panel .book-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
-  html body:not(#_) .phrase-panel .book-summary .book-card:nth-child(3){grid-column:1/-1;border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:var(--s-1)}
-  html body:not(#_) .phrase-panel .book-summary .book-card:nth-child(3) h4{grid-column:1/-1}
+  html body:not(#_) .desempenho .book-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html body:not(#_) .desempenho .book-summary .book-card:nth-child(3){grid-column:1/-1;border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:var(--s-1)}
+  html body:not(#_) .desempenho .book-summary .book-card:nth-child(3) h4{grid-column:1/-1}
 }
 /* Células vazias da linha em edição e zeros: discretos, mas legíveis */
 html body:not(#_) .phrase-panel .vos-sheet .excel-block .excel-cells input::placeholder,html body:not(#_) .phrase-panel .vos-sheet .sheet-value[data-zero],html body:not(#_) .phrase-panel .vos-sheet [data-field=CHANGE] button.change-empty{color:var(--text-3)!important}
@@ -517,12 +391,12 @@ html body:not(#_) main :is(.ov-action,.book-save button):not(:disabled){backgrou
 html body:not(#_) main :is(.ov-action,.book-save button):hover:not(:disabled){background:var(--blue-hover)}
 /* A faixa do MPH tem altura fixa: trocar de hora não empurra a grade */
 @media(min-width:801px){
-  html body:not(#_) .phrase-panel .mph-head{flex-wrap:nowrap;white-space:nowrap;gap:6px}
-  html body:not(#_) .phrase-panel .mph-head>b{font:600 12px/1.3 var(--f-ui);letter-spacing:0;text-transform:none;color:var(--text-2)}
-  html body:not(#_) .phrase-panel .mph-head .mph-goals{padding:0 var(--s-1)}
-  html body:not(#_) .phrase-panel .mph-head>*{flex:none}
-  html body:not(#_) .phrase-panel .mph-head .mph-verdict{flex:0 1 auto;padding-inline:6px;font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis}
-  html body:not(#_) .phrase-panel .mph-head button:last-of-type{margin-left:auto}
+  html body:not(#_) .desempenho .mph-head{flex-wrap:nowrap;white-space:nowrap;gap:6px}
+  html body:not(#_) .desempenho .mph-head>b{font:600 12px/1.3 var(--f-ui);letter-spacing:0;text-transform:none;color:var(--text-2)}
+  html body:not(#_) .desempenho .mph-head .mph-goals{padding:0 var(--s-1)}
+  html body:not(#_) .desempenho .mph-head>*{flex:none}
+  html body:not(#_) .desempenho .mph-head .mph-verdict{flex:0 1 auto;padding-inline:6px;font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  html body:not(#_) .desempenho .mph-head button:last-of-type{margin-left:auto}
 }
 html body:not(#_) .xl-status{display:inline-flex;align-items:center}
 /* Inter tem pesos de verdade até 900: negrito para no 600/700 para não pesar */
@@ -536,9 +410,9 @@ html body:not(#_) .phrase-panel .sheet-remarks>:is(b,strong){font:600 14px/1.3 v
   html body:not(#_) .phrase-panel .vos-sheet .sheet-label:is([data-field=CHANGE],[data-field=TOTAL]) strong{font-size:10px!important}
   html body:not(#_) .phrase-panel .vos-sheet .sheet-label span[data-brief]::after{font-size:10px}
   html body:not(#_) .phrase-panel .vos-sheet .excel-block-heading h4,html body:not(#_) .phrase-panel .vos-sheet .excel-block .excel-block-heading button[data-copy-block]{font-size:var(--t-1);letter-spacing:-.01em}
-  html body:not(#_) .phrase-panel .mph-head{gap:5px}
-  html body:not(#_) .phrase-panel .mph-head :is(.mph-goal,.mph-minutes,.mph-goals,.mph-verdict,.mph-hour){font-size:var(--t-1);letter-spacing:-.01em}
-  html body:not(#_) .phrase-panel .mph-head .mph-value{font-size:var(--t-5)}
+  html body:not(#_) .desempenho .mph-head{gap:5px}
+  html body:not(#_) .desempenho .mph-head :is(.mph-goal,.mph-minutes,.mph-goals,.mph-verdict,.mph-hour){font-size:var(--t-1);letter-spacing:-.01em}
+  html body:not(#_) .desempenho .mph-head .mph-value{font-size:var(--t-5)}
 }
 
 /* Período que está recolhendo: o conteúdo segue à vista até a barra fechar por completo */
@@ -554,16 +428,14 @@ html body:not(#_) .book-main .book-card select{width:100%;height:28px;min-height
   html[data-theme=dark] body:not(#_) .phrase-panel .excel-panel{background:none}
   html[data-theme=dark] body:not(#_) .phrase-panel>:is(.vos-breadcrumb,.book-nav){border-bottom:0}
   @media(min-width:801px){
-    html[data-theme=dark] body:not(#_) .phrase-panel>.vos-breadcrumb{margin-left:0;border-radius:var(--r-3) 0 0 var(--r-3)}
     html[data-theme=dark] body:not(#_) .phrase-panel>.book-nav{margin-right:0;border-radius:0 var(--r-3) var(--r-3) 0}
   }
   html[data-theme=dark] body:not(#_) .phrase-panel .book-nav :is(#terno-selector button[data-gang],button:first-child):hover{background:var(--surface-3)!important}
-  html[data-theme=dark] body:not(#_) .phrase-panel:not(.book-open) .book-nav #terno-selector button[aria-pressed=true],
-  html[data-theme=dark] body:not(#_) .phrase-panel.book-open .book-nav>button:first-child{background:var(--head-on)!important}
-  html[data-theme=dark] body:not(#_) .phrase-panel :is(.book-summary,.mph-panel){border-color:transparent}
+  html[data-theme=dark] body:not(#_) .phrase-panel:not(.book-open) .book-nav #terno-selector button[aria-pressed=true]{background:var(--head-on)!important}
+  html[data-theme=dark] body:not(#_) .desempenho :is(.book-summary,.mph-panel){border-color:transparent}
   /* Números antes dos rótulos */
-  html[data-theme=dark] body:not(#_) .phrase-panel .book-summary .book-card>div b{font-size:14.5px}
-  html[data-theme=dark] body:not(#_) .phrase-panel .book-summary .book-card>div{color:var(--text-3)}
+  html[data-theme=dark] body:not(#_) .desempenho .book-summary .book-card>div b{font-size:14.5px}
+  html[data-theme=dark] body:not(#_) .desempenho .book-summary .book-card>div{color:var(--text-3)}
   html[data-theme=dark] body:not(#_) .gang-hours input{background:var(--surface)!important}
   /* O período em edição sobe um degrau; os outros ficam em repouso */
 
@@ -575,9 +447,6 @@ html body:not(#_) .book-main .book-card select{width:100%;height:28px;min-height
   html[data-theme=dark] body:not(#_) .phrase-panel .vos-sheet .sheet-label.column-hover:not(.is-issue){background:var(--head-on)}
   html[data-theme=dark] body:not(#_) .phrase-panel .sheet-remarks{border-top-color:var(--line-2)}
   /* Menu: item atual e navio aberto com a mesma marca azul do resto do sistema */
-  html[data-theme=dark] body:not(#_) #main-sidebar nav .nav-item.active{background:#1b3354}
-  html[data-theme=dark] body:not(#_)>header :is(#global-ship-select,#phrase-date){border-color:transparent}
-  html[data-theme=dark] body:not(#_) #global-context-controls #phrase-shifts button[aria-pressed=true]{background:#24446f;box-shadow:none}
   /* Cartões: a superfície separa, a linha só organiza por dentro */
   html[data-theme=dark] body:not(#_) :is(.av-card,.av-final){border-color:transparent}
 }
@@ -603,21 +472,12 @@ html body:not(#_) #import-dialog .imp-align button{flex:none;margin-left:auto;he
 html body:not(#_) #import-dialog .imp-note.imp-fill{color:var(--green-text)}
 
 /* Planilha em uso no botão de Lançamentos e aviso da importação */
-html body:not(#_) .phrase-panel .book-nav .xl-link{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-html body:not(#_) .phrase-panel .book-nav .xl-link>span+span{margin-left:-6px;white-space:pre}
-html body:not(#_) .phrase-panel .book-nav .xl-name{max-width:230px;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
 html body:not(#_) .imp-toast{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;max-width:min(860px,92vw);font:500 13px/1.45 var(--f-ui)}
 html body:not(#_) .imp-toast button{height:28px;padding:0 10px;border:1px solid currentColor;border-radius:var(--r-2);background:transparent;color:inherit;font:600 12px/1 var(--f-ui);cursor:pointer}
 html body:not(#_) .imp-toast button:hover{background:color-mix(in srgb,currentColor 14%,transparent)}
-html body:not(#_) .phrase-panel .book-nav .xl-slot{display:flex;align-items:center;flex:none;margin:0 6px 0 auto}
-html body:not(#_) .phrase-panel .book-nav .xl-slot~button{margin-left:0}
-html body:not(#_) .phrase-panel .book-nav .xl-link{height:28px;margin:0;padding:0 10px;border:0;border-radius:var(--r-2);background:transparent;font:500 12px/1 var(--f-ui)}
-html body:not(#_) .phrase-panel .book-nav .xl-link:hover{background:var(--surface-3)}
-html body:not(#_) .phrase-panel .book-nav .xl-link::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
 @media(max-width:1200px){
   html body:not(#_) .phrase-panel>.book-nav{flex-wrap:wrap}
   html body:not(#_) .phrase-panel .book-nav #terno-selector{flex:1 1 0;min-width:0;flex-wrap:nowrap}
-  html body:not(#_) .phrase-panel .book-nav .xl-slot{order:9;flex:1 0 100%;margin:0 0 6px}
 }
 
 /* Linha em edição suave, na cor do terno aberto (--accent): faixa clara, contorno discreto
@@ -639,31 +499,16 @@ html body:not(#_) .phrase-panel .vos-sheet .sheet-value:is([data-field=CRANE],[d
 /* ---------- Menos coisas à vista ----------
    Menu com três telas e Configurações no rodapé; em Lançamentos, o que não é da
    grade fica em Mais (painel.js) e os ternos sem uso só aparecem pelo +. */
-html body:not(#_) #main-sidebar{display:flex;flex-direction:column}
-html body:not(#_) #main-sidebar nav{display:contents}
-html body:not(#_) #main-sidebar nav>.nav-item{flex:none;margin-bottom:2px}
-html body:not(#_) #main-sidebar #sidebar-context{order:1}
-html body:not(#_) #main-sidebar #other-tools{order:2;flex:none;margin-top:auto;padding-top:var(--s-3)}
 html body:not(#_) .phrase-panel .book-nav .book-add{align-self:center;flex:none;width:30px;height:30px;min-height:0;margin:0 0 0 4px;padding:0;border:0;border-radius:var(--r-2);background:transparent;font:500 18px/1 var(--f-ui);color:var(--text-3);filter:none}
 html body:not(#_) .phrase-panel .book-nav .book-add:hover{background:var(--surface-3);color:var(--text)}
 html body:not(#_) .phrase-panel.book-open .book-nav .book-add{display:none}
-html body:not(#_) .phrase-panel>.deck-panel{container-type:normal}
-html body:not(#_) .phrase-panel .deck-more{order:0}
-html body:not(#_) .phrase-panel .deck-more[open]{z-index:21}
-html body:not(#_) .phrase-panel .deck-more>summary{height:28px;padding:0 10px;border:1px solid var(--line-2);border-radius:var(--r-2);font:500 12px/1 var(--f-ui);color:var(--text-2)}
-html body:not(#_) .phrase-panel .deck-more>summary:hover{background:var(--surface-3);color:var(--text)}
-html body:not(#_) .phrase-panel .deck-bar .deck-more>div button{width:100%;height:32px;margin:0;padding:0 10px;gap:var(--s-2);border-radius:var(--r-2);font:400 13px/1 var(--f-ui);color:var(--text)}
-html body:not(#_) .phrase-panel .deck-bar .deck-more>div button small{margin-left:auto}
-html body:not(#_) .phrase-panel .deck-bar .deck-more svg{display:none}
 html body:not(#_) .pa-start-slot{display:contents}
 html body:not(#_) .period-stack .period-past.period-closed :is(.period-move,.period-delete){display:none}
 @media(min-width:801px) and (max-width:1200px){html body:not(#_) .phrase-panel .book-nav #terno-selector{flex:0 1 auto}}
-@media(pointer:coarse){html body:not(#_) .phrase-panel :is(.deck-more>summary,.deck-bar .deck-more>div button,.book-nav .book-add){min-height:38px}}
 
 /* ---------- Conferir VOS ----------
    Uma lista do que falta, um botão e o resto recolhido. A tela vale para o navio
    inteiro: data e escala só aparecem dentro de "Mapa, saldos e produtividade". */
-body[data-view=analysis] #global-context-controls :is(.schedule-toolbar,.global-scale){display:none!important}
 html body:not(#_) #analysis-view div.av-hero{overflow:visible}
 html body:not(#_) #analysis-view div.av-state{border-radius:0 0 var(--r-4) var(--r-4)}
 html body:not(#_) #analysis-view .av-file{display:block;margin-top:2px;overflow-wrap:anywhere}
@@ -691,7 +536,6 @@ html body:not(#_) #analysis-view .av-ask button{height:36px;padding:0 14px;font-
   html body:not(#_) #analysis-view .av-card.av-fold>:not(summary){margin-inline:14px}
   html body:not(#_) #analysis-view .av-card.av-fold>summary{padding-inline:14px}
 }
-@media(max-width:800px){body[data-view=analysis]:has(#global-context-controls:not([hidden])){--nav:100px}}
 
 /* Abrir planilha: aviso com ações e escolha do navio que sai */
 html body:not(#_) .imp-toast span{flex:0 1 auto;min-width:0;overflow-wrap:anywhere;opacity:.86}

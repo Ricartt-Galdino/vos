@@ -121,7 +121,7 @@
     if(!name||name.length>100)throw Error('Confira o nome do navio.');
     const existing=form.target!=='new';
     let ship=fleet.ships.slice(0,fleet.count).find(s=>s.id===form.target);
-    if(existing&&(!ship||normalize(ship.name)!==name))throw Error('O nome precisa corresponder ao navio selecionado.');
+    if(existing&&(!ship||normalize(ship.name)!==name))throw Error('O nome não é o do navio selecionado.');
     if(!existing){
       const slot=freeSlot(data);
       if(slot<0)throw Error('Já existem três navios. Finalize um para liberar a vaga.');
@@ -157,7 +157,7 @@
       if(!choice.enabled)continue;
       const start=Per.stamp(choice);
       if(!choice.date||!choice.shift||!Number.isFinite(start)||dateAt(start)!==choice.date||+choice.date.slice(0,4)<1970||+choice.date.slice(0,4)>2200)
-        throw Error('Informe a data e a primeira escala do '+gang+'° terno.');
+        throw Error('Informe a data e o primeiro período do '+gang+'° terno.');
       const groupKey=JSON.stringify([ship.id,gang]);
       const timeline=timelines[groupKey]||{initial:ship.equipment[gang-1]||'',changes:[]};
       const changes=new Map(timeline.changes.map(c=>[c.time,c.equipment]));
@@ -424,6 +424,9 @@
     if(book.warnings.length)lines.push(plural(book.warnings.length,'linha só tinha campo ilegível e não entrou','linhas só tinham campos ilegíveis e não entraram')+'.');
     const actions=[['Desfazer',()=>revert(done)],['Ajustar',async()=>{if(await revert(done,true))showPreview(job,()=>settle(job));}]];
     const toast=say(ship.name+' aberto',lines,actions);
+    if(book.sixth)toast.add([plural(book.sixth,'hora do 6º terno ficou','horas do 6º terno ficaram')+' de fora. O site trabalha com cinco ternos.']);
+    // O modelo antigo só é lido: gravar nele mexeria nas contas que ele tem no lugar de TROCA, SAIU e ENTROU.
+    if(book.old){toast.add(['Planilha do modelo antigo. Ela não muda: Baixar VOS gera uma no modelo atual.']);return done;}
     if(!/\.xlsm$/i.test(file.name)||!window.vosLink)return done;
     const starts=Object.values(form.groups).filter(g=>g.enabled!==false).map(g=>({date:g.date,shift:g.shift}));
     if(!starts.length)starts.push(period(form.start??ship.vos?.start??Per.stamp(Per.brasilia())));
@@ -510,14 +513,14 @@
     if([...target.options].some(o=>o.value===form.target))target.value=form.target;
     const choose=el('div','','imp-groups'),result=el('div','','imp-result'),controls={};
     let berthTyped=false;
-    body.append(header,el('h3','Primeira escala de cada aba'),el('small','É a data do bloco que começa na linha 19, mesmo que os primeiros horários estejam vazios.'),choose,result);
+    body.append(header,el('h3','Primeiro período de cada aba'),el('small','É a data do bloco que começa na linha 19, mesmo que os primeiros horários estejam vazios.'),choose,result);
     for(const group of book.groups){
       const g=group.gang,row=el('div','','imp-group'),now=form.groups[g]||{};
       const enabled=input('import-use-'+g,'','checkbox');enabled.checked=now.enabled!==false;
       const lab=el('label','','av-check');lab.append(enabled,el('strong',window.vosEstado.gangLabel(g)));
       const date=input('import-date-'+g,now.date||group.date,'date');
       const shift=select('import-shift-'+g,[['','Selecione'],[7,'07–13'],[13,'13–19'],[19,'19–01'],[1,'01–07']]);shift.value=now.shift||group.shift||'';
-      date.setAttribute('aria-label','Data da primeira escala do '+g+'° terno');shift.setAttribute('aria-label','Primeira escala do '+g+'° terno');
+      date.setAttribute('aria-label','Data do primeiro período do '+g+'° terno');shift.setAttribute('aria-label','Primeiro período do '+g+'° terno');
       const count=el('small',group.rows.length+(group.rows.length===1?' horário':' horários'));
       const align=el('div','','imp-align');align.hidden=true;
       controls[g]={enabled,date,shift,align,excluded:new Set(now.excluded||[]),fileShift:group.shift||''};

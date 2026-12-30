@@ -8,10 +8,10 @@
   const {tag:el,button:btn}=window.vosComum;
   // Guarda o lugar do campo na página enquanto ele está no rodapé.
   const hole=el('div','doca-vaga');hole.hidden=true;box.before(hole);
-  const head=el('div','doca-topo'),where=el('strong'),grip=el('div','doca-puxar'),normal=btn('doca-normal','Tamanho padrão',()=>stretch(0));
+  const head=el('div','doca-topo'),where=el('strong'),veio=el('small','doca-origem'),grip=el('div','doca-puxar'),normal=btn('doca-normal','Tamanho padrão',()=>stretch(0));
   grip.tabIndex=0;grip.setAttribute('role','separator');grip.setAttribute('aria-orientation','horizontal');grip.setAttribute('aria-label','Altura das observações');
   grip.title='Puxe para cima para aumentar. Dois cliques voltam ao tamanho padrão';
-  head.append(where,grip,normal);box.append(head);
+  head.append(where,veio,window.vosMph.brief,window.vosMph.goals,grip,normal);box.append(head);
   // tall: altura escolhida ao puxar; 0 é o tamanho padrão, que acompanha o texto.
   const KEY='ui.observacoes-altura',LOW=62;
   let tall=0,seen='',frame=0,docked=false,from=null,base='';
@@ -30,8 +30,17 @@
   }
   function label(){
     const c=window.vosEstado.context(),eq=(document.querySelector('.sheet-value[data-field=CRANE].is-active input')?.value||'').trim();
-    where.textContent=['Observações',hour(),window.vosEstado.gangLabel?.(c.gang),eq].filter(Boolean).join(' · ');
+    // A bay atual entra assim que a análise da hora fica pronta (assistant.js).
+    const now=document.querySelector('.pa-context strong')?.textContent||'',bay=eq&&now.startsWith(eq)&&/ · Bay (\d+)$/.exec(now)?.[1];
+    where.textContent=['Observações',hour(),window.vosEstado.gangLabel?.(c.gang),eq,bay&&'Bay '+bay].filter(Boolean).join(' · ');
   }
+  // Na célula, diz de onde veio o número que está nela.
+  function origem(){
+    const input=/** @type {HTMLInputElement} */(document.activeElement),code=input?.matches?.('.vos-sheet .excel-cells input')?input.dataset.field:'';
+    const c=window.vosEstado.context?.(),text=code&&c?window.vosPeriodSheet.sourceOf(window.vosPeriodo.keyOf({...window.vosEstado.schedule(),id:c.id,gang:Number(c.gang)}),code,input.value):'';
+    veio.textContent=text?code+' · '+text:'';
+  }
+  document.addEventListener('focusin',origem);
   // A linha em que se está escrevendo não pode ficar atrás do campo.
   function showRow(){
     const row=document.querySelector('#phrase-hours [aria-pressed=true]')?.getBoundingClientRect(),end=box.getBoundingClientRect().top-46;
@@ -71,14 +80,14 @@
   head.addEventListener('pointerdown',e=>{
     // Não tira o cursor da célula nem do texto.
     e.preventDefault();
-    if(e.button||normal.contains(/** @type {Node} */(e.target)))return;
+    if(e.button||/** @type {Element} */(e.target).closest('button'))return;
     const y=e.clientY,h=ta.offsetHeight;let moved=false;
     head.setPointerCapture?.(e.pointerId);
     const move=m=>{if(!moved&&Math.abs(m.clientY-y)<4)return;moved=true;head.classList.add('puxando');stretch(h+y-m.clientY,false);};
     const end=()=>{head.removeEventListener('pointermove',move);head.classList.remove('puxando');if(moved)stretch(tall);};
     head.addEventListener('pointermove',move);head.addEventListener('lostpointercapture',end,{once:true});
   });
-  head.addEventListener('dblclick',e=>{if(!normal.contains(/** @type {Node} */(e.target)))stretch(tall?0:innerHeight*.4);});
+  head.addEventListener('dblclick',e=>{if(!/** @type {Element} */(e.target).closest('button'))stretch(tall?0:innerHeight*.4);});
   grip.addEventListener('keydown',e=>{
     const step={ArrowUp:32,ArrowDown:-32}[e.key];
     if(!step&&e.key!=='Home'||e.ctrlKey||e.altKey||e.metaKey)return;
@@ -157,7 +166,7 @@
   });
   window.addEventListener('resize',()=>{fit();if(docked)place();later();});
   for(const name of ['vos-progress-updated','vos-excel-edited'])window.addEventListener(name,()=>{
-    settle();
+    settle();origem();
     // Trocou de hora: um texto mais comprido não pode tapar a linha clicada.
     const s=window.vosEstado.schedule(),now=[s.date,s.shift,s.hour].join('|');
     if(now!==seen){seen=now;if(docked)showRow();}

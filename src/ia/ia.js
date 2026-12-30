@@ -233,7 +233,7 @@
       b.append(livre);campos.push(campo);
     }
     if(primeira)for(const rs of s.operadores){
-      const b=bloco('Quem operou o guindaste?',quando(rs[0])+(rs.length>1?' e mais '+plural(rs.length-1,'hora','horas')+' da escala':'')+' · não é enviado à IA'),nome=el('input');
+      const b=bloco('Quem operou o guindaste?',quando(rs[0])+(rs.length>1?' e mais '+plural(rs.length-1,'hora','horas')+' do período':'')+' · não é enviado à IA'),nome=el('input');
       nome.type='text';nome.maxLength=64;nome.placeholder='Operador (DRIVER)';nome.setAttribute('list','gang-driver-options');nome.setAttribute('aria-label','Operador · '+quando(rs[0]));
       nome.oninput=()=>s.nomes.set(rs,nome.value.trim());b.append(nome);
     }

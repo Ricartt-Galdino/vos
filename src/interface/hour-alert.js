@@ -12,8 +12,10 @@
   let last=hourKey();
   function notify(){
     try{
-      const schedule=Per.brasilia(),hour=schedule.hour-1,late=[];
-      if(hour<0)return;
+      const now=Per.brasilia(),late=[];
+      // Na virada do período, a hora que fechou é a última do período anterior.
+      const before=new Date(Per.stamp({...now,hour:0})-6*3600000);
+      const schedule=now.hour?now:{date:before.toISOString().slice(0,10),shift:before.getUTCHours()},hour=now.hour?now.hour-1:5;
       for(const ship of Fro.fleet()){
         const model=A.analyze(ship,{date:schedule.date,shift:schedule.shift});
         for(let gang=1;gang<=5;gang++){

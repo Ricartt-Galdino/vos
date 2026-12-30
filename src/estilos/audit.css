@@ -182,3 +182,25 @@ html body:not(#_) #analysis-view .av-ready[data-state=error]{border-color:var(--
 html body:not(#_) #analysis-view .av-ready[data-state=error]>.av-icon,html body:not(#_) #analysis-view .av-ready div[data-kind=error]:not(.av-zero) b{color:var(--red-text)}
 html body:not(#_) #analysis-view .av-ready[data-state=warn]>.av-icon,html body:not(#_) #analysis-view .av-ready div[data-kind=warn]:not(.av-zero) b{color:var(--amber-text)}
 html body:not(#_) #analysis-view .av-ready[data-state=ok]>.av-icon{color:var(--green-text)}
+
+/* O que falta à esquerda; o navio por terno e a passagem à direita. */
+html body:not(#_) #analysis-view .av-colunas{display:grid;gap:var(--s-4);align-items:start}
+@media(min-width:1100px){html body:not(#_) #analysis-view .av-colunas{grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr)}}
+html body:not(#_) #analysis-view .av-lado{display:grid;gap:var(--s-4);min-width:0}
+html body:not(#_) #analysis-view .av-lado h2{margin:0 0 var(--s-2);font:600 16px/1.3 var(--f-titulo)}
+html body:not(#_) #analysis-view .av-lado .av-card{display:block}
+html body:not(#_) #analysis-view .av-lado button{flex:none;height:32px;padding:0 12px;border:1px solid var(--line-2);border-radius:var(--r-2);background:var(--surface);color:var(--text);font:500 12.5px/1 var(--f-ui)}
+html body:not(#_) #analysis-view .av-lado button:hover{background:var(--surface-3)}
+html body:not(#_) #analysis-view .av-analise-linha{--cor:var(--line-3);display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);padding:10px 0 10px 12px;border-top:1px solid var(--line);box-shadow:inset 3px 0 0 -1px var(--cor)}
+html body:not(#_) #analysis-view .av-analise-linha>div{display:grid;gap:2px;min-width:0}
+html body:not(#_) #analysis-view .av-analise-linha strong{font:600 13.5px/1.35 var(--f-ui)}
+html body:not(#_) #analysis-view .av-analise-linha span{font-size:12.5px;line-height:1.4;color:var(--text-2);font-variant-numeric:tabular-nums}
+html body:not(#_) #analysis-view .av-juntos{--cor:var(--amber)}
+html body:not(#_) #analysis-view .av-passagem small{display:block;margin:0 0 var(--s-3);font-size:13px;color:var(--text-2)}
+html body:not(#_) #analysis-view .av-pending>.av-grupo:first-of-type{margin-top:var(--s-3)}
+html body:not(#_) #analysis-view .av-hero{padding-top:14px}
+html body:not(#_) #analysis-view .av-hero h1{font-size:20px!important}
+html body:not(#_) #analysis-view .av-limpo{color:var(--text-2)}
+html body:not(#_) #analysis-view .av-grupo+.av-grupo{margin-top:var(--s-5)}
+html body:not(#_) #analysis-view .av-grupo[data-grupo=excel]>:first-child :is(h2,h3,h4,strong){color:var(--red-text)}
+html body:not(#_) #analysis-view .av-grupo[data-grupo=investigar]>:first-child :is(h2,h3,h4,strong){color:var(--amber-text)}

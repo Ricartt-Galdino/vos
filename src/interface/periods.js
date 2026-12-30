@@ -140,7 +140,7 @@
     });
     const request=el('button',req?'REQUESTED':'NOT REQUESTED','period-req');
     request.type='button';request.onclick=()=>open(t,0,'REQ');grid.append(request);
-    const sum=el('strong','Total da escala');sum.style.gridColumn='1 / 5';grid.append(sum);
+    const sum=el('strong','Total do período');sum.style.gridColumn='1 / 5';grid.append(sum);
     for(const k of fields.slice(4))grid.append(el('strong',req?fmt(k,summary[k])||'—':'—'));
     frame.append(grid);
     return frame;
@@ -231,7 +231,7 @@
       }
       window.dispatchEvent(new Event('vos-records-synced'));
       P.refresh();
-      Est.notify(remaining.length?name+' excluído · '+ctx.gang+'º terno':'Período limpo. A grade vazia fica disponível para começar.');
+      Est.notify(remaining.length?name+' excluído · '+ctx.gang+'º terno':'Período limpo.');
     };
     if(!plan.filled)return remove();
     asking=el('div','','period-confirm');
@@ -252,7 +252,7 @@
     date.type='date';date.value=from.date;date.required=true;
     for(const n of [7,13,19,1])shift.append(new Option(pad(n)+':00 – '+pad(n+6)+':00',n));
     shift.value=from.shift;all.type='checkbox';all.checked=others.length>0;go.type='submit';info.setAttribute('role','status');
-    const fields=el('div','','period-move-fields');fields.append(P.label('Nova data',date),P.label('Escala',shift));
+    const fields=el('div','','period-move-fields');fields.append(P.label('Nova data',date),P.label('Período',shift));
     if(others.length){const line=el('label','','period-move-all');line.append(all,'Levar também '+others.map(g=>g+'º').join(', ')+' terno'+(others.length>1?'s':''));fields.append(line);}
     const gangs=()=>all.checked?[ctx.gang,...others]:[ctx.gang],target=()=>stamp({date:date.value,shift:+shift.value});
     const check=()=>{
@@ -276,6 +276,16 @@
       window.vosLink?.describe?.(ship.id).then(link=>{if(link)Est.notify(done+'. A planilha '+link.name+' foi guardada com a data antiga: confira em Planilha VOS antes de salvar.');}).catch(()=>{});
     };
     bar.append(asking);check();date.focus({preventScroll:true});
+  }
+  const icon=d=>'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
+  const icons={copy:icon('M11 9h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM5 15H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h9a1 1 0 0 1 1 1v1'),done:icon('M5 12.5l4.5 4.5L19 7.5')};
+  async function copyStops(t,name,b){
+    const text=window.vosParadas.text(Est.context(),period(t));
+    if(!text)return Est.notify('O '+name+' não tem parada para copiar.');
+    try{await navigator.clipboard.writeText(text);}
+    catch{return Est.notify('O navegador não deixou copiar. Clique na página e tente de novo.');}
+    b.innerHTML=icons.done;b.classList.add('period-copied');Est.notify('Paradas do '+name+' copiadas.');
+    setTimeout(()=>{b.innerHTML=icons.copy;b.classList.remove('period-copied');},1600);
   }
   function header(section,t,active,stats,name){
     const id=editing+'@'+t,p=period(t);
@@ -309,6 +319,9 @@
       bar.append(jump);
     }
     if(stats.hours){
+      const copy=btn('',()=>copyStops(t,name,copy),'period-copy');
+      copy.title='Copiar as paradas do '+name;copy.setAttribute('aria-label',copy.title);
+      copy.innerHTML=icons.copy;bar.append(copy);
       const shift=btn('',()=>requestMove(t,name,bar),'period-move');
       shift.title='Mudar a data do '+name+' · '+label(p);shift.setAttribute('aria-label',shift.title);
       shift.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M21 11V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h7M15 18h7m-3-3 3 3-3 3"/></svg>';
@@ -321,26 +334,18 @@
     bar.append(trash);
     return bar;
   }
-  // O navio, as ferramentas e os indicadores ficam presos no topo (interface.css, seção 5).
-  // Cada faixa para logo abaixo da anterior, com a altura que ela tem de verdade.
-  function pinTop(strip){
-    const panel=strip.closest('.phrase-panel');
-    if(!panel||typeof ResizeObserver!=='function')return;
-    const nav=panel.querySelector('.book-nav'),bar=window.gangHours.bar;
-    const measure=()=>{
-      for(const [name,n] of [['--pin-nav',nav],['--pin-bar',bar],['--pin-strip',strip]])if(n?.offsetHeight)panel.style.setProperty(name,n.offsetHeight+'px');
-    };
-    const watch=new ResizeObserver(measure);
-    for(const n of [nav,bar,strip])if(n)watch.observe(n);
-    measure();
+  // A faixa dos ternos fica presa no topo (fluxo.css). A altura dela vale para a rolagem até a hora.
+  function pinTop(){
+    const panel=schedule.closest('.phrase-panel'),nav=panel?.querySelector('.book-nav');
+    if(!nav||typeof ResizeObserver!=='function')return;
+    const measure=()=>{if(nav.offsetHeight)panel.style.setProperty('--pin-nav',nav.offsetHeight+'px');};
+    new ResizeObserver(measure).observe(nav);measure();
   }
   function render(states){
     const ctx=window.vosEstado.context(),panel=document.querySelector('.phrase-panel .excel-panel');
     if(!ctx||!states||!panel)return;
     lastStates=states;
     if(!list.isConnected){
-      const strip=el('div','','period-strip');
-      schedule.after(strip);strip.append(window.vosMph.panel);
       const scroll=panel.querySelector('.sheet-scroll'),copy=panel.querySelector('.sheet-copy-bar');
       (copy||scroll).before(list);
       list.className='period-stack';
@@ -348,8 +353,7 @@
       document.querySelector('.sheet-remarks strong').after(back);
       if(copy)toggleAll.before(copy);
       live.append(title,scroll);
-      strip.after(window.gangHours.bar);
-      pinTop(strip);
+      pinTop();
     }
     const key=storage+JSON.stringify([ctx.id,ctx.gang]),now=stamp(window.vosEstado.schedule());
     const history=previous(ctx,now,key);
@@ -466,7 +470,7 @@
   // Faixa livre da tela: abaixo do topo fixo e acima da borda de baixo.
   function viewTop(){
     const panel=list.closest('.phrase-panel');let end=0;
-    for(const n of panel?.querySelectorAll(':scope>:is(.book-nav,.period-strip)')||[]){
+    for(const n of panel?.querySelectorAll(':scope>.book-nav')||[]){
       const css=getComputedStyle(n);
       if(css.position==='sticky')end=Math.max(end,(parseFloat(css.top)||0)+n.offsetHeight);
     }

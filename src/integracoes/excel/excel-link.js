@@ -5,7 +5,8 @@
   const A=window.vosAnalysis,X=window.vosExport,S=window.vosSync,P=window.vosAssistant;
   const {el,btn}=window.vosComum,$=s=>document.querySelector(s);
   const byId=id=>Fro.fleet().find(s=>s.id===id);
-  const current=()=>P.ship()?.id;
+  // O navio que está na tela. Em Conferir VOS pode não ser o do lançamento.
+  const current=()=>window.vosDeck.shown();
   const {clock}=window.vosComum;
   const localTime=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   const clean=s=>s.replace(/[\\/:*?"<>|]/g,'-');
@@ -88,15 +89,15 @@
   }
   const manageButton=btn('Planilha VOS',()=>manage(current()),'xl-link');
   const saveButton=btn('Salvar no Excel',()=>save(current()),'xl-write');
-  const turnoverButton=btn('Passar turno',()=>turnover(current()),'xl-turnover');
+  const turnoverButton=btn('Passar turno',()=>window.vosBloco.passagem(current()),'xl-turnover');
   const n4=$('.deck-update');
   // Na faixa do navio, que fica presa no topo: a planilha em uso está sempre à vista.
-  const slot=el('div','','xl-slot');slot.append(manageButton);$('.book-nav .book-add').after(slot);
+  const slot=el('div','','xl-slot');slot.append(manageButton);n4.before(slot);
   n4.after(saveButton);window.vosDeck.menu.append(turnoverButton);
   manageButton.setAttribute('aria-haspopup','dialog');
   saveButton.setAttribute('aria-keyshortcuts','Control+s');
   function paint(){
-    const ship=P.ship();
+    const ship=byId(current());
     if(!ship)return;
     const link=links.get(ship.id);
     let pending=false;
@@ -121,8 +122,8 @@
   let timer;
   const schedule=()=>{clearTimeout(timer);timer=setTimeout(paint,260);};
   for(const event of ['vos-progress-updated','vos-rates-updated','vos-records-synced','vos-fleet-updated','vos-equipment-updated','storage'])window.addEventListener(event,schedule);
-  window.addEventListener('vos-context',()=>{schedule();if(!links.has(current()))restore(current());});
-  window.addEventListener('vos-view',e=>{if(e.detail==='phrases')restore(current());});
+  for(const event of ['vos-context','vos-analysis-ship'])window.addEventListener(event,()=>{schedule();if(!links.has(current()))restore(current());});
+  window.addEventListener('vos-view',e=>{if(e.detail==='phrases'||e.detail==='analysis'){restore(current());schedule();}});
   window.addEventListener('vos-ship-removed',async e=>{
     const id=e.detail.id;
     if(!window.indexedDB||JSON.parse(localStorage.getItem('vos-auto-ships-v1')||'{}').archive?.some(s=>s.id===id))return;
@@ -172,7 +173,7 @@
   async function offer(ship,file,handle,starts){
     if(!window.indexedDB)return null;
     if(starts.some(s=>s.date!==starts[0].date||s.shift!==starts[0].shift))
-      return {text:'Os ternos começam em escalas diferentes nesta planilha. Baixar VOS gera uma nova.'};
+      return {text:'Os ternos começam em períodos diferentes nesta planilha. Baixar VOS gera uma nova.'};
     // Dois navios abertos em seguida: o segundo espera o primeiro terminar de guardar.
     while(busy)await new Promise(done=>setTimeout(done,60));
     const start=starts[0];
@@ -447,16 +448,29 @@
     if(!links.has(id))await restore(id);
     const ship=byId(id),link=links.get(id);
     const saved=await run(ship,()=>link?persist(ship,link):generate(ship));
-    if(saved&&handoff)turnover(id);
+    if(saved&&handoff)window.vosBloco.passagem(id);
     return saved;
   }
   document.addEventListener('keydown',event=>{
-    if(!event.ctrlKey||event.key.toLowerCase()!=='s'||event.altKey||event.shiftKey||!['phrases','analysis'].includes(document.body.dataset.view)||!current())return;
+    if(!event.ctrlKey||event.key.toLowerCase()!=='s'||event.altKey||event.shiftKey||!['ships','phrases','analysis'].includes(document.body.dataset.view))return;
     event.preventDefault();
-    if(event.repeat||busy||$('dialog[open]'))return;
+    if(event.repeat||busy)return;
+    // Janela da hora, Bloco, Desempenho e Histórico saem da frente. As outras são perguntas: ficam.
+    const open=$('dialog[open]');
+    if(open){
+      if(open.id==='mov-dialog'){if(!window.vosMovimentos.release())return;}
+      else if(open.matches('.bloco'))window.vosBloco.fechar();
+      else if(open.matches('.historico')||open.querySelector('.desempenho:not([hidden])'))open.close();
+      else return;
+    }
+    if(document.body.dataset.view==='ships'){
+      const all=window.vosFrota.fleet();
+      return all.length===1?save(all[0].id):Est.notify(all.length?'Abra o navio que quer salvar no Excel.':'Nenhum navio para salvar.');
+    }
+    if(!current())return;
     if(document.body.dataset.view==='analysis')return $('.av-export')?.click();
-    if($('.phrase-panel.book-open'))return Est.notify('Volte ao terno para salvar a planilha.');
     if(document.activeElement?.matches('input,select,textarea'))document.activeElement.blur();
+    if($('.phrase-panel.book-open')&&!window.vosStatement.saveOpen())return;
     save(current());
   });
   function handoff(ship){
@@ -478,37 +492,20 @@
       const bay=places[eq]?.bay;
       const evt=model.records.filter(x=>x.gang===gang).flatMap(x=>[...x.n4,...x.n4second]).filter(e=>e.eq===eq&&e.bay).sort((a,b)=>b.t-a.t)[0];
       const place=bay?'Bay '+bay:evt?'Última bay N4 '+Fro.bayFor(ship.id)(evt.bay)+' às '+clock(evt.t):'Bay a conferir';
-      lines.push(P.name(r)+' · '+(eq||'Sem equipamento')+' · '+(r.driver||'Sem operador')+' · '+place);
+      lines.push(P.name(r)+' · '+(eq?window.vosComum.equipment(eq):'Sem equipamento')+' · '+(r.driver||'Sem operador')+' · '+place);
     }
     lines.push('Tampas abertas · '+(open.join(' · ')||'nenhuma registrada')+(hatch.unknown||hatch.shortages.length?' · conferir histórico':''));
-    const gaps=P.movementGaps(model.records,ship.id);
+    const gaps=window.vosMovimentos.pending(ship);
     // A mesma lista de Conferir VOS.
     const issues=A.groups(A.whole(ship).todo).map(([i,...more])=>[i.r,i.message+(more.length?' · '+(more.length+1)+' horas':''),i]);
-    for(const g of gaps)issues.push([g.r,'Conferir intervalo N4 · '+clock(g.a)+' – '+clock(g.b)]);
+    for(const g of gaps)issues.push([Per.period(ship.id,g.gang,window.vosIntervalos.home(g)),'Conferir intervalo N4 · '+clock(g.a)+' – '+clock(g.b),null,g]);
     return {lines,issues};
   }
-  function turnover(id){
-    const ship=byId(id);
-    if(!ship||busy)return;
-    const link=links.get(id);
-    show(ship,'Passagem de turno');
-    const state=link?status(ship,link):'Ainda sem planilha';
-    const bar=el('div','','xl-file');
-    bar.append(el('strong',state),el('small',link?.name||'Baixar VOS gera a planilha deste navio.'));
-    const {lines,issues}=handoff(ship),summary=el('div','','xl-lines');
-    for(const line of lines)summary.append(el('div',line));
-    body.append(bar,summary,el('strong',issues.length?'Conferir · '+issues.length:'Sem alertas nos lançamentos'));
-    const text=[ship.name+(ship.vos?.voyage?' · '+ship.vos.voyage:''),state,...lines];
-    for(const [r,problem,item] of issues){
-      const label=P.name(r)+' · '+problem;
-      text.push(label);
-      body.append(btn(label+' →',()=>{box.close();window.vosRecords.open(ship,r,item?.field,item?.code);},'xl-alert'));
-    }
-    const copy=btn('Copiar resumo',async()=>{
-      try{await navigator.clipboard.writeText(text.join('\n'));msg.textContent='Resumo copiado.';}
-      catch{const input=el('textarea');input.value=text.join('\n');body.append(input);input.focus();input.select();msg.textContent='Use Ctrl+C para copiar o resumo.';}
-    });
-    footer.append(copy,primary(link?.handle?'Salvar e conferir':'Baixar VOS',()=>{box.close();save(id,true);}));
+  // A passagem de turno inteira, em linhas de texto. Quem monta a mensagem é o Bloco da operação.
+  function report(ship){
+    const {lines,issues}=handoff(ship),link=links.get(ship.id),shown=issues.slice(0,12);
+    return ['Planilha · '+(link?status(ship,link):'ainda sem planilha'),...lines,
+      ...(issues.length?['Conferir:',...shown.map(([r,problem])=>'- '+P.name(r)+' · '+problem),...(issues.length>shown.length?['- e mais '+(issues.length-shown.length)+' em Conferir VOS']:[])]:['Sem pendências nos lançamentos'])];
   }
   // O navio inteiro mudou de data: a planilha guarda as mesmas linhas, com o 1º período novo.
   async function redate(id,start){
@@ -525,6 +522,6 @@
   }
   // Vínculo já carregado, sem esperar: a tela mostra na hora se há planilha.
   const peek=id=>{const link=links.get(id),ship=byId(id);return link&&ship?{name:link.name,status:status(ship,link),direct:!!link.handle}:null;};
-  window.vosLink={peek,manage,save,copy,redate,continueShip,offer,handoff,describe};
+  window.vosLink={peek,manage,save,copy,redate,continueShip,offer,handoff,report,describe};
   restore(current());paint();
 })();

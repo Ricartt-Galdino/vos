@@ -2,7 +2,7 @@
 // Devolve o que a pessoa informou; não grava nada. A frase sai do mesmo modelo dos botões do VOS.
 (()=>{
   'use strict';
-  const Per=window.vosPeriodo,Val=window.vosValores,Fro=window.vosFrota,Lan=window.vosLancamento;
+  const Per=window.vosPeriodo,Val=window.vosValores,Fro=window.vosFrota,Lan=window.vosLancamento,Nav=window.vosNavio,Reg=window.vosRegistros;
   const P=window.vosAssistant,R=window.vosRecords;
   if(!P||!R)return;
   const {el,btn,clock,equipment,plural}=window.vosComum;
@@ -38,8 +38,10 @@
   }
 
   // code: sigla escolhida. v: valores sugeridos. free: primeiro trecho do intervalo ainda sem horário.
-  function create({ship,gap,code,v={},key,keys,bays,free}){
-    const form={node:null,read,changed(){}},change=()=>form.changed();
+  // gap.manual: parada sem intervalo do N4. kept: horário e ternos já escolhidos ao trocar de sigla.
+  // brief: passo de uma sequência. O movimento e a bay já estão no título; sobra o que só a pessoa sabe.
+  function create({ship,gap,code,v={},key,keys,bays,free,kept,brief=false}){
+    const form={node:null,read,move(k){target=k;},changed(){}},change=()=>form.changed();
     const node=el('div','','mov-form'),timed=P.stops.includes(code),values={};let target=key,own='',same=null;
     const row=(...items)=>{const box=el('div','','mov-campos');box.append(...items);node.append(box);return box;};
     const update=()=>{sync();change();};
@@ -52,17 +54,19 @@
     const live=k=>({texts:window.vosEstado.texts(),values:Val.overrides,bases:Val.bases,key:k});
     const time=digits('',3),note=el('small','','mov-conta');let timeBox,sync=()=>{};
 
-    if(!timed&&keys.length>1){
+    if(!timed&&!brief&&keys.length>1){
       const c=choice('Lançar em',keys.map(k=>[k,Per.label(slot(k))]),key,()=>{target=c.value;update();});c.box.classList.add('mov-hora');node.append(c.box);
     }
     if(code==='HCT'){
-      ask('action','Movimento',[['Abertura','Abertura'],['Fechamento','Fechamento']],v.action);
+      if(brief){values.action=()=>v.action;values.bay=()=>v.bay;}
+      else ask('action','Movimento',[['Abertura','Abertura'],['Fechamento','Fechamento']],v.action);
       const known=Lan.row(live(key),key,shipCrane());
-      row(count('count','Tampas',v.count||(known.missingPhrases.includes('HCT')?known.shown.HCM:'')||''),bay('bay','Bay',v.bay??(gap.next.bay||'')),timeBox=field('Tempo (min)',time));
+      row(count('count','Tampas',v.count||(known.missingPhrases.includes('HCT')?known.shown.HCM:'')||''),...brief?[]:[bay('bay','Bay',v.bay??(gap.next.bay||''))],timeBox=field('Tempo (min)',time));
     }
     if(code==='CMO'){
       const pass=v.from&&v.to&&window.vosLaunch?.position?.().house(v.from,v.to),known=Number(localStorage.getItem('vos-casaria-v1:'+ship.id));
-      row(bay('from','Da bay',v.from??gap.prev.bay),bay('to','Para a bay',v.to??(gap.next.bay!==gap.prev.bay?gap.next.bay:'')),timeBox=field('Tempo (min)',time));
+      if(brief){values.from=()=>v.from;values.to=()=>v.to;row(timeBox=field('Tempo (min)',time));}
+      else row(bay('from','Da bay',v.from??gap.prev.bay),bay('to','Para a bay',v.to??(gap.next.bay!==gap.prev.bay?gap.next.bay:'')),timeBox=field('Tempo (min)',time));
       if(/^STS/.test(crane()))ask('casaria','Passou pela casaria?',[['Não','Não'],['Sim','Sim']],pass?'Sim':known?'Não':'');
       else values.casaria=()=>'Não';
     }
@@ -87,22 +91,30 @@
       row(count('gbmQuantity','Gearboxes'),where,missing);
       sync=()=>{where.hidden=way.value!=='Desceu';missing.hidden=full.value!=='Não';};
     }
-    let begin,finish,phrase,gangs=[];
+    let begin,finish,phrase,gangs=[],swap=null;
     if(timed){
-      begin=el('input');finish=el('input');begin.type=finish.type='time';begin.value=clock(free.a);finish.value=clock(free.b);
+      begin=el('input');finish=el('input');begin.type=finish.type='time';begin.value=kept?.from||clock(free.a);finish.value=kept?.to||(free.b?clock(free.b):'');
       row(field('Início',begin),field('Fim',finish));
-      phrase=el('textarea');phrase.rows=2;phrase.maxLength=1500;phrase.value=R.phraseFor(code).replace(/^[^:]+:\s*/,'');
-      node.append(field('Frase para o VOS',phrase));
+      phrase=el('textarea');phrase.rows=2;phrase.maxLength=1500;// JDL e SFT descontam das horas: o motivo é de quem viu, sem frase pronta.
+      const own=code==='JDL'||code==='SFT';
+      if(own)phrase.placeholder='Escreva o que aconteceu';else phrase.value=R.phraseFor(code).replace(/^[^:]+:\s*/,'');
+      if(kept?.text)phrase.value=kept.text;
+      node.append(field(own?'O que aconteceu? Vai para o VOS':'Frase para o VOS',phrase));
       const examples=el('div','','mov-frases');node.append(examples);
-      window.vosLearning?.(code).then(({phrases})=>{
+      if(!own)window.vosLearning?.(code).then(({phrases})=>{
         if(!node.isConnected||!phrases.length)return;
         examples.append(el('small','Usadas pela equipe'));
         for(const g of phrases.slice(0,3)){const text=g.line.replace(/^[^:]+:\s*/,'');examples.append(btn(text,()=>{phrase.value=text;change();}));}
       }).catch(()=>{});
       if(ship.gangs>1){
         const box=el('fieldset','','mov-opcoes mov-ternos');box.append(el('legend','Ternos parados'));
-        for(let g=1;g<=ship.gangs;g++){const l=el('label'),i=el('input');i.type='checkbox';i.value=String(g);i.checked=g===gap.gang;i.onchange=change;gangs.push(i);l.append(i,el('span',g+'º'));box.append(l);}
+        for(let g=1;g<=ship.gangs;g++){const l=el('label'),i=el('input');i.type='checkbox';i.value=String(g);i.checked=kept?.chosen?kept.chosen.includes(g):g===gap.gang;i.onchange=change;gangs.push(i);l.append(i,el('span',g+'º'));box.append(l);}
+        if(gap.manual)box.append(btn('Ternos em uso',()=>{for(const i of gangs)i.checked=inUse(+i.value);change();},'mov-link'));
         node.append(box);
+      }
+      if(gap.manual){
+        const box=el('label','','mov-mesmo');swap=el('input');swap.type='checkbox';swap.onchange=change;box.hidden=true;
+        box.append(swap,'Substituir o '+code+' que já está nessas horas');node.append(box);
       }
     }
     const already=el('label','','mov-mesmo');same=el('input');same.type='checkbox';same.checked=true;same.onchange=update;already.append(same,el('span'));already.hidden=true;
@@ -117,13 +129,36 @@
       const base=Date.parse(new Date(gap.a).toISOString().slice(0,10)+'T'+text+'Z'),middle=(gap.a+gap.b)/2;
       return [base-day,base,base+day].sort((x,y)=>Math.abs(x-middle)-Math.abs(y-middle))[0];
     }
+    // Terno requisitado ou com lançamento no período da hora aberta.
+    function inUse(gang){
+      const at=Per.decode(key),slot={...at,gang};
+      return Nav.requested(slot,!!Val.equipmentFor({equipment:ship.equipment?.[gang-1]},Per.keyOf(slot)),ship)||
+        Reg.records(ship).some(r=>r.gang===gang&&r.date===at.date&&r.shift===at.shift&&Nav.requested(r,true,ship));
+    }
+    // Horas com esta sigla sem horário: só nelas dá para trocar em vez de somar.
+    function replaceable(a,b,chosen){
+      const extra=Fro.prefs(ship.id).extra||{},pattern=new RegExp('^\\s*'+code+'\\s*:','im');
+      return chosen.some(g=>P.split(a,b).some(({time})=>{
+        const k=Per.keyOf(Per.period(ship.id,g,time)),row=Lan.row(live(k),k,ship.equipment?.[g-1]||'');
+        return (row.minutes[code]>0||pattern.test(row.text||''))&&!extra[k]?.intervals?.some(i=>i.code===code);
+      }));
+    }
     function read(){
+      if(!gap.manual)return collect();
+      const got=collect(),can=!got.error&&replaceable(got.start,got.end,got.gangs);
+      swap.parentElement.hidden=!can;
+      return {...got,replace:can&&swap.checked,from:begin.value,to:finish.value,chosen:gangs.length?gangs.filter(i=>i.checked).map(i=>+i.value):null};
+    }
+    function collect(){
       if(timed){
         const text=phrase.value.trim();
         if(!begin.value||!finish.value)return {code,error:'Informe o início e o fim da parada.'};
-        const a=near(begin.value),b=near(finish.value);
+        const a=near(begin.value);let b=near(finish.value);
+        // Parada longa que vira a noite.
+        if(gap.manual&&b<a)b+=day;
         if(b<=a)return {code,error:'O fim precisa ser depois do início.'};
         if(!text)return {code,error:'Escreva a frase da parada.'};
+        if((code==='JDL'||code==='SFT')&&!/\p{L}{3}/u.test(text))return {code,error:'Escreva o motivo do '+code+'.'};
         const chosen=gangs.length?gangs.filter(i=>i.checked).map(i=>+i.value):[gap.gang];
         if(!chosen.length)return {code,error:'Escolha pelo menos um terno.'};
         return {code,timed,start:a,end:b,phrase:text,line:code+': '+text,gangs:chosen,minutes:(b-a)/minute};

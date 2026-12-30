@@ -6,26 +6,18 @@
 
   /* Barra do navio e dos ternos */
   html body:not(#_):not(#_) .phrase-panel>:is(.vos-breadcrumb,.book-nav){margin:0;min-height:48px;border-bottom:1px solid var(--line);background:var(--surface);box-shadow:none}
-  html body:not(#_):not(#_) .phrase-panel>.vos-breadcrumb{border-radius:var(--r-4) 0 0 0}
   html body:not(#_):not(#_) .phrase-panel>.book-nav{gap:4px;border-radius:0 var(--r-4) 0 0}
   html body:not(#_):not(#_) .phrase-panel .book-nav #terno-selector{gap:4px;align-items:center}
   html body:not(#_):not(#_) .phrase-panel .book-nav :is(#terno-selector button[data-gang]:not([hidden]),button:first-child){
     display:inline-flex;flex-direction:row;align-items:center;align-self:center;gap:7px;height:32px;min-height:0;min-width:0;margin:0;padding:0 13px;border-radius:var(--r-3);font-size:var(--t-3)!important}
   html body:not(#_):not(#_) .phrase-panel .book-nav #terno-selector button[data-gang] small{margin:0;font-size:12px!important}
   html body:not(#_):not(#_) .phrase-panel .book-nav :is(#terno-selector button,button:first-child)::after{content:none}
-  html body:not(#_):not(#_) .phrase-panel.book-open .book-nav>button:first-child{background:var(--terno-cheio)!important;color:var(--on-solid)!important}
-  html body:not(#_):not(#_) .phrase-panel .book-nav .xl-link.linked{border-radius:var(--r-full)!important;background:var(--green-soft)}
-  html body:not(#_):not(#_) .phrase-panel .book-nav .xl-link.pending{border-radius:var(--r-full)!important;background:var(--amber-soft)}
 
   /* Resto do cartão do topo */
   html body:not(#_):not(#_) .phrase-panel:not(.book-open){--pin-fundo:var(--surface)}
-  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>:is(.gang-hours,.deck-panel,.period-strip){padding-inline:14px;border-radius:0;background:var(--surface);box-shadow:none}
-  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>.period-strip{gap:12px;padding-bottom:14px;margin-bottom:8px;background:var(--bg)}
-  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>.period-strip::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:0 0 var(--r-4) var(--r-4);background:var(--surface)}
-  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>.period-strip::after{background:linear-gradient(var(--bg),transparent)}
-  html body:not(#_):not(#_) .phrase-panel .period-strip .book-summary{gap:10px;border:0;border-radius:0;overflow:visible;background:none}
-  html body:not(#_):not(#_) .phrase-panel .period-strip .book-summary .book-card{border:1px solid var(--line);border-radius:var(--r-4);background:var(--surface-2)}
-  html body:not(#_):not(#_) .phrase-panel .period-strip .mph-panel{border-color:var(--line);border-radius:var(--r-4)}
+  html body:not(#_):not(#_) .desempenho .book-summary{gap:10px;border:0;border-radius:0;overflow:visible;background:none}
+  html body:not(#_):not(#_) .desempenho .book-summary .book-card{border:1px solid var(--line);border-radius:var(--r-4);background:var(--surface-2)}
+  html body:not(#_):not(#_) .desempenho .mph-panel{border-color:var(--line);border-radius:var(--r-4)}
 
   /* Períodos: o cartão contorna, a tabela continua a mesma */
   html body:not(#_):not(#_) .period-stack section:is(.period-active,.period-past){margin-bottom:8px;border-radius:var(--r-4);overflow:clip;background:var(--surface);box-shadow:var(--cartao)}
@@ -38,13 +30,6 @@
   html body:not(#_):not(#_) .phrase-panel :is(.excel-panel,.period-stack,.period-tools-bar),html body:not(#_):not(#_) .phrase-panel>.sheet-remarks{background-color:transparent}
 }
 /* Sem a faixa presa no topo (tela estreita ou baixa), o cartão segue sem vãos */
-@media screen and (min-width:801px) and (max-width:1200px),screen and (min-width:801px) and (max-height:619px){
-  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>.period-strip{position:relative;z-index:0}
-}
-@media screen and (min-width:801px) and (max-width:1200px){
-  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>:is(.gang-hours,.deck-panel){margin:0;padding-block:8px}
-  html body:not(#_):not(#_) .phrase-panel:not(.book-open)>.period-strip{margin-top:0}
-}
 
 /* ---------- Tabela leve ----------
    Fundo branco, fios bem claros, linhas mais altas. Nomes, colunas e o vermelho e verde das siglas não mudam. */

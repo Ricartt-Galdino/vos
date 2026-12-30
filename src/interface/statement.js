@@ -25,7 +25,7 @@
   const addGang=btn('+',()=>tabs.querySelector('button[data-gang][hidden]')?.click(),'book-add');
   addGang.hidden=true;
   const showPeriods=btn('16 períodos',periods,'book-periods');
-  nav.append(addGang,showPeriods);
+  nav.append(addGang,H.bar);
   const dialog=el('dialog','','book-dialog');
   document.body.append(dialog);
   let data;
@@ -56,9 +56,9 @@
     const confirm=btn('Marcar NOT REQUESTED',()=>{
       notice.remove();select.value=select.classList.contains('req-select')?'NOT REQUESTED':'0';apply();
     });
-    notice.append(el('span',r.gang+'º terno · '+Per.dateLabel(start(r))+' · '+range(start(r))+' — Excluir este período dos totais e do Excel? Os registros serão mantidos.'),cancel,confirm);
+    notice.append(el('span',r.gang+'º terno · '+Per.dateLabel(start(r))+' · '+range(start(r))+' — Tirar este período dos totais e do Excel? Os lançamentos continuam guardados.'),cancel,confirm);
     if(select.closest('.book-period'))select.closest('.book-period').after(notice);
-    else H.bar.before(notice);
+    else nav.after(notice);
     cancel.focus();
   }
   function request(value,r=ctx()){
@@ -84,6 +84,12 @@
   // trocar de navio/terno, salva sozinho (ou avisa se algo impede).
   let pendingBook=null;
   window.vosEstado.pendingEdits.push(()=>!!pendingBook?.dirty());
+  // Ctrl+S no Resumo: grava os dados do navio antes de ir para a planilha.
+  function saveOpen(){
+    if(!pendingBook?.dirty())return true;
+    if(pendingBook.save())return true;
+    Est.notify('Dados do navio não salvos: confira o nome e First/Last Move.');return false;
+  }
   function leave(){
     if(pendingBook?.dirty()){
       if(!confirm('Os dados do navio têm alterações não salvas.\n\nOK: salvar e voltar ao terno\nCancelar: continuar editando'))return;
@@ -108,9 +114,9 @@
     const form=el('form','','start-picker'),date=el('input'),shift=el('select');
     date.type='date';date.required=true;date.value=iso(base).slice(0,10);date.setAttribute('aria-label','Data inicial');
     for(const n of [7,13,19,1])shift.append(new Option(range(n*hour),n));
-    shift.value=new Date(base).getUTCHours();shift.setAttribute('aria-label','Escala inicial');
+    shift.value=new Date(base).getUTCHours();shift.setAttribute('aria-label','Período inicial');
     form.append(el('b','1º período'),date,shift,el('button','Aplicar'));
-    const info=el('p','A escala inicial vale para todos os ternos. Os registros mantêm a data e a hora originais.');
+    const info=el('p','O período inicial vale para todos os ternos. Os registros mantêm a data e a hora originais.');
     form.onsubmit=e=>{
       e.preventDefault();const t=start({date:date.value,shift:+shift.value});
       if(!Number.isFinite(t)||data.entries.some(p=>start(p)<t||start(p)>=t+16*block)){
@@ -427,7 +433,7 @@
     pendingBook={dirty:()=>dirty,save(){
       const current=Fro.fleet().find(s=>s.id===ship.id),patch=current&&patchFor(current);
       if(!patch||!window.vosEstado.updateShip(ship.id,patch))return false;
-      dirty=false;return true;
+      dirty=false;draw();saved.textContent='Salvo neste navegador';return true;
     }};
     form.onsubmit=e=>{
       e.preventDefault();
@@ -466,9 +472,7 @@
     const origin=ship.vos?.start??Math.min(...times,...entries.map(start));
     data={id:r.id,origin,entries,totals,gauges,items,keys:new Set(entries.map(p=>p.key))};
     if(!summary.isConnected){
-      const strip=panel.querySelector('.period-strip');
-      strip.querySelector('.mph-panel').before(summary);H.bar.after(warning);
-      // "Repetir DRIVER" e "Troca de guindaste" saíram da barra do terno.
+      window.vosMph.panel.before(summary);nav.after(warning);
     }
     // Terno que veio na planilha aparece, mesmo com o período NOT REQUESTED.
     let lastGang=Math.max(Number(r.gang)||1,ship.imported?Number(ship.gangs)||1:1);
@@ -493,7 +497,7 @@
     }
     const name=Ter.driverAt(r);
     fill.disabled=!name; // botão fora da tela; mantido para não quebrar referências
-    fill.title=name?'Repetir '+name+' de '+Per.label(Per.stamp(r))+' até o fim da escala ou a próxima troca':'Escolha o operador da hora';
+    fill.title=name?'Repetir '+name+' de '+Per.label(Per.stamp(r))+' até o fim do período ou a próxima troca':'Escolha o operador da hora';
     const moves={cntrs:0,total:0,weighted:0,work:0,gross:0,net:0};
     for(const p of points){
       const v=p.row.values,m=p.row.minutes,a=p.adjust,n=(v.LOAD||0)+(v.DISCH||0)+(a.load2||0)+(a.disch2||0);
@@ -518,5 +522,5 @@
       }
     }
   }
-  window.vosStatement={review,openMain,confirmRequest,render,close,periods,requested,request,shifts,slots,change,gut};
+  window.vosStatement={periodsButton:showPeriods,review,openMain,saveOpen,confirmRequest,render,close,periods,requested,request,shifts,slots,change,gut};
 })();

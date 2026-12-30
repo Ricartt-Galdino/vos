@@ -6,11 +6,11 @@
 button,select,input,textarea,summary,a,[role=button]{touch-action:manipulation}
 
 /* Estados de botões, itens do menu e cartões mudam suavemente */
-button,.nav-item,summary,select,input,textarea,.av-cell,.ship-card,.port-link{
+button,summary,select,input,textarea,.av-cell,.ship-card{
   transition:background-color var(--quick) var(--ease),border-color var(--quick) var(--ease),
     color var(--quick) var(--ease),box-shadow var(--quick) var(--ease),opacity var(--quick) var(--ease)
 }
-button:not(:disabled):active,.nav-item:active{transform:translateY(1px)}
+button:not(:disabled):active{transform:translateY(1px)}
 
 /* Planilha: o destaque de coluna acompanha o clique sem "salto" (a linha ativa desliza em interface.css) */
 .vos-sheet .sheet-value,.vos-sheet [data-field]{
@@ -29,7 +29,6 @@ dialog[open]::backdrop{animation:vos-fade var(--soft) var(--ease)}
 @keyframes vos-fade{from{opacity:0}to{opacity:1}}
 
 /* Menu lateral desliza em vez de pular */
-#main-sidebar{transition:transform var(--soft) var(--ease)}
 
 /* Rolagem: listas internas rolam suave; a página continua instantânea para os atalhos */
 .mph-chart,.safety-list{scroll-behavior:smooth;overscroll-behavior:contain}

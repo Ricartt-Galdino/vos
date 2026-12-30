@@ -4,13 +4,9 @@
 .book-nav button,.book-main button,.book-dialog button,.book-warning button{font:600 12px/1.25 var(--f-ui);color:var(--text);border:1px solid var(--line-2);border-radius:var(--r-1);cursor:pointer;background:var(--surface);padding:7px 12px}
 .book-nav #terno-selector{gap:var(--s-1)}
 .book-nav #terno-selector:before{display:none}
-.book-nav #terno-selector button[data-gang],.book-nav>button:first-child{border:1px solid var(--line-3);border-bottom:none;border-radius:var(--r-2) var(--r-2) 0 0;padding:9px 14px;font:700 12px/1.2 var(--f-ui)}
-.book-nav>button:first-child{text-transform:uppercase}
-.book-nav>button:nth-last-child(2){margin-left:auto}
-.book-nav>button:nth-last-child(-n+2){margin-bottom:5px;padding:5px 10px}
+.book-nav #terno-selector button[data-gang]{border:1px solid var(--line-3);border-bottom:none;border-radius:var(--r-2) var(--r-2) 0 0;padding:9px 14px;font:700 12px/1.2 var(--f-ui)}
 .book-nav button:hover,.book-nav #terno-selector button[data-gang]:hover,.book-dialog button:hover,.book-main button:hover{filter:brightness(.94)}
-.phrase-panel:not(.book-open)>.book-main,.phrase-panel.book-open>:not(.vos-breadcrumb,.book-main,.book-nav),.gang-hours label:first-child,.book-warning[hidden]{display:none!important}
-.phrase-panel.book-open .breadcrumb-gang,.phrase-panel.book-open .breadcrumb-separator{display:none}
+.phrase-panel:not(.book-open)>.book-main,.phrase-panel.book-open>:not(.book-main,.book-nav),.gang-hours label:first-child,.book-warning[hidden]{display:none!important}
 .book-main{padding:14px 0;display:grid;grid-template-columns:minmax(300px,1fr) minmax(330px,1.45fr);gap:18px}
 .book-title{grid-column:1/-1;justify-content:space-between;border-bottom:2px solid var(--strong);padding-bottom:10px}
 .book-title h2{font-size:19px;margin:0;text-transform:uppercase;color:var(--text);letter-spacing:.4px}
@@ -67,9 +63,7 @@
 .book-summary .book-card>div{font-size:var(--t-1);padding:4px 6px;gap:2px}
 .book-summary .book-card h4{font-size:10px;white-space:nowrap;padding:5px 2px}
 .book-summary{grid-template-columns:1fr 1.24fr .74fr;gap:var(--s-1)}
-.phrase-panel .period-strip{display:grid;grid-template-columns:minmax(180px,20%) minmax(320px,33%) 1fr;gap:10px}
-.phrase-panel .period-strip .period-list{min-width:0;max-width:100%;margin:0}
-.phrase-panel .period-strip .period-line{min-height:94px;flex-basis:100%}
+.desempenho .period-strip{display:grid;grid-template-columns:minmax(180px,20%) minmax(320px,33%) 1fr;gap:10px}
 .gang-hours{margin:6px 0 9px}
 .gang-hours button{min-height:28px}
 .phrase-panel .excel-panel .excel-blocks.vos-sheet{
@@ -96,7 +90,7 @@
 .vos-sheet [data-field=DRIVER] select,.vos-sheet [data-field=CHANGE] button{width:100%;min-width:0;height:100%;padding:0 3px;font:600 11px var(--f-ui);border:0;background:transparent;color:inherit;text-align:center;cursor:pointer}
 .phrase-panel .sheet-scroll{scroll-padding-left:283px}
 @media(max-width:1450px){
- .phrase-panel .period-strip{grid-template-columns:minmax(174px,18%) minmax(300px,34%) 1fr}
+ .desempenho .period-strip{grid-template-columns:minmax(174px,18%) minmax(300px,34%) 1fr}
 }
 @media(min-width:1200px) and (max-width:1630px){
 
@@ -114,13 +108,13 @@
  .sheet-copy-bar button[data-copy-block]{display:flex;align-items:center;justify-content:center;gap:5px;flex:1;padding:6px;}
 }
 @media(max-width:1150px){
- .phrase-panel .period-strip{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
- .phrase-panel .period-strip .mph-panel{grid-column:1/-1}
+ .desempenho .period-strip{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+ .desempenho .mph-panel{grid-column:1/-1}
  .book-main{grid-template-columns:1fr}
 }
 @media(max-width:680px){
- .phrase-panel .period-strip{display:flex;flex-direction:column;align-items:stretch}
- .phrase-panel .period-strip .mph-panel{flex:auto}
+ .desempenho .period-strip{display:flex;flex-direction:column;align-items:stretch}
+ .desempenho .mph-panel{flex:auto}
  .book-metrics{grid-template-columns:1fr}
  .book-nav #terno-selector{overflow:auto;flex-wrap:nowrap;min-width:0;width:100%}
  .book-nav #terno-selector button[data-gang]{white-space:nowrap}
@@ -131,8 +125,6 @@
 }
 
 /* Operação por navio */
-#sidebar-context .port-link{width:100%;text-align:left;font-size:var(--t-3)}
-#sidebar-context .port-link strong{overflow-wrap:anywhere}
 .book-nav{align-items:flex-end;}
 .book-nav #terno-selector button[data-gang]{display:grid;gap:3px;min-width:88px;background:var(--surface);border-color:var(--line-2);color:var(--text)}
 .book-nav #terno-selector button.port-unused[aria-pressed=false]{background:transparent;color:var(--text-2);border-color:transparent}
@@ -144,12 +136,11 @@
 
 @media(max-width:800px){
  body[data-view=ships]{--nav:60px}
- body[data-view=ships] #nav-backdrop{top:60px}
 }
 
 /* Períodos empilhados. Apenas o período em edição contém campos do VOS. */
-@media(min-width:1151px){.phrase-panel .period-strip{grid-template-columns:minmax(360px,39%) minmax(0,1fr)}}
-@media(min-width:681px) and (max-width:1150px){.phrase-panel .period-strip{grid-template-columns:1fr}}
+@media(min-width:1151px){.desempenho .period-strip{grid-template-columns:minmax(360px,39%) minmax(0,1fr)}}
+@media(min-width:681px) and (max-width:1150px){.desempenho .period-strip{grid-template-columns:1fr}}
 /* Uma única régua para o editor, as prévias e as colunas fixas. */
 .period-stack{
  min-width:0;--hour-w:64px;--req-w:35px;--crane-w:72px;--driver-w:112px;
@@ -201,7 +192,7 @@
 
 
 .period-stack .period-head{flex-wrap:wrap}
-.period-stack .period-head :is(.period-delete,.period-move){display:grid;place-items:center;width:28px;height:26px;border:0;border-radius:var(--r-1);color:var(--text-3);background:transparent;padding:0}
+.period-stack .period-head :is(.period-delete,.period-move,.period-copy){display:grid;place-items:center;width:28px;height:26px;border:0;border-radius:var(--r-1);color:var(--text-3);background:transparent;padding:0}
 .period-stack .period-delete:hover,.period-stack .period-delete:focus-visible{background:var(--red-soft);color:var(--red-text)}
 .period-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:7px;flex:1 0 100%;font:12px var(--f-ui);background:var(--surface-2);color:var(--red-text);padding:8px 10px;border:1px solid var(--red-line);border-radius:var(--r-1)}
 .period-confirm span{flex:1 1 270px}
@@ -249,7 +240,7 @@
 .book-auto.on-date{right:34px}
 
 /* Mudar a data do período */
-.period-stack .period-head .period-move:hover,.period-stack .period-head .period-move:focus-visible{background:var(--blue-soft);color:var(--blue-text)}
+.period-stack .period-head :is(.period-move,.period-copy):is(:hover,:focus-visible){background:var(--blue-soft);color:var(--blue-text)}
 .period-move-box{color:var(--text);border-color:var(--line-2);gap:10px;padding:var(--s-3)}
 .period-move-box>strong{flex:1 0 100%;font-size:var(--t-3)}
 .period-move-fields{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;flex:1 0 100%}
@@ -258,3 +249,4 @@
 .period-move-fields :is(input[type=date],select){height:32px;padding:0 9px;border:1px solid var(--line-2);border-radius:var(--r-1);background:var(--field);color:var(--text);font:500 13px var(--f-ui)}
 .period-move-box small{flex:1 1 270px;font:500 12px/1.45 var(--f-ui);color:var(--text-2)}
 .period-confirm button.period-go{color:var(--on-strong);background:var(--blue-solid);border-color:var(--blue-solid)}
+.period-stack .period-head .period-copy.period-copied{color:var(--green-text)}

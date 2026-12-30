@@ -57,7 +57,7 @@
     reportProblem();
   });
   function reportProblem(){
-    showToast('Algo não funcionou como esperado. Os dados já salvos continuam no navegador.',{
+    showToast('Algo deu errado. O que já estava salvo continua guardado.',{
       level:'error',
       actions:[['Ver detalhes',()=>open('problems')],['Recarregar',()=>location.reload()]]
     });
@@ -399,7 +399,7 @@
     const backup=el('section',null,'safety-card');
     backup.id='safety-storage';
     backup.append(el('h3','Backup em arquivo'));
-    backup.append(el('p','Baixe um backup ao fim de cada turno ou antes de limpar o navegador. O arquivo .json leva todos os navios, horários, frases e configurações para outro PC.'));
+    backup.append(el('p','Baixe ao fim de cada turno. O arquivo leva tudo para outro PC, menos os prints.'));
     const row=el('div',null,'safety-row');
     const input=el('input');input.type='file';input.accept='.json,application/json';input.hidden=true;
     const message=el('p','','safety-message');message.setAttribute('role','status');
@@ -425,7 +425,7 @@
     const autos=el('section',null,'safety-card');
     autos.id='safety-snapshots';
     autos.append(el('h3','Cópias automáticas'));
-    autos.append(el('p','O VOS guarda uma cópia alguns minutos após cada alteração e antes de importações e restaurações. Ficam as 10 mais recentes e uma por dia na última semana.'));
+    autos.append(el('p','O VOS guarda cópias sozinho. Ficam as 10 últimas e uma por dia da última semana.'));
     const list=el('div',null,'safety-list');list.append(el('p','Carregando…','safety-muted'));
     autos.append(list);
     const autoMessage=el('p','','safety-message');autoMessage.setAttribute('role','status');
@@ -543,7 +543,7 @@
       if(old)old.replaceWith(indicator);else header.append(indicator);
       updateIndicator();
     }
-    const settings=document.querySelector('.sidebar-nav-settings');
+    const settings=document.querySelector('.menu-ajustes');
     if(settings&&!document.getElementById('nav-safety')){
       const nav=el('button',null,'nav-item');
       nav.id='nav-safety';nav.type='button';nav.setAttribute('aria-haspopup','dialog');
@@ -564,7 +564,7 @@
     }
     if(sessionStorage.getItem('vos-safety-restored')){
       sessionStorage.removeItem('vos-safety-restored');
-      showToast('Dados restaurados. Se precisar desfazer, a versão anterior está em Dados e backup → Cópias automáticas.',{level:'ok',sticky:false,actions:[['Ver cópias',()=>open('snapshots')]]});
+      showToast('Dados restaurados. A versão anterior está em Cópias automáticas.',{level:'ok',sticky:false,actions:[['Ver cópias',()=>open('snapshots')]]});
     }
     // Primeira cópia da sessão: registra o estado em que o VOS foi aberto.
     if(!automated)setTimeout(()=>checkpoint('Ao abrir o VOS'),1500);

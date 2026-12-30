@@ -36,14 +36,14 @@
       // Cartão reaproveitado para outro navio: não grava por cima da planilha do anterior.
       if(link.ship!==norm(Nav.noName)&&norm(ship.name)!==link.ship||link.voyage&&ship.vos?.voyage&&norm(ship.vos.voyage)!==link.voyage)
         throw Object.assign(Error('O nome ou a viagem mudou: a planilha é de '+[link.ship,link.voyage].filter(Boolean).join(' · ')+'.'),{renamed:true});
-      if(book.shift&&book.shift!==link.shift)throw Error('A escala inicial do Excel mudou. Confira a planilha e refaça o vínculo.');
+      if(book.shift&&book.shift!==link.shift)throw Error('O período inicial do Excel mudou. Confira a planilha e refaça o vínculo.');
       for(const c of ['C4','C6'])if(link.prior[key(book.main,c)]&&!book.main.values[c])throw Error('A identificação do arquivo mudou. Vincule a planilha novamente.');
     }
   }
   function begin(ship,book,date,shift){
     validate(ship,book);
     if(!date||!Number.isFinite(Per.stamp({date,shift}))||![1,7,13,19].includes(shift)||book.shift&&book.shift!==shift)
-      throw Error('Confira a data e a escala do 1º período da planilha.');
+      throw Error('Confira a data e o horário do 1º período da planilha.');
     const link={id:ship.id,ship:norm(ship.name),voyage:norm(ship.vos?.voyage||book.main.values.C6),
       date,shift,epoch:book.epoch,prior:index(book),owned:{},kept:{}};
     // O que o site tinha ao vincular: mostra depois quem mudou cada campo.
@@ -71,7 +71,7 @@
   function describe(link,tab,ref){
     if(tab.name==='OPERATIONAL BREAKDOWN')return 'Resumo · '+ref;
     const gang=tab.name[0]+'º terno';
-    if(ref==='G7'||ref==='G8'||ref==='D19')return gang+' · '+({G7:'FIRST CNTR',G8:'LAST CNTR',D19:'Escala'})[ref];
+    if(ref==='G7'||ref==='G8'||ref==='D19')return gang+' · '+({G7:'FIRST CNTR',G8:'LAST CNTR',D19:'Período'})[ref];
     const n=Number(ref.match(/\d+$/)[0])-19;
     const t=Per.stamp({date:link.date,shift:link.shift})+(Math.floor(n/9)*6+n%9)*3600000;
     return gang+' · '+Per.dateLabel(t)+' · '+Per.label(t)+' · '+headings[col(ref)];
@@ -117,7 +117,7 @@
       if(tab===book.main&&(['C4','C6'].includes(ref)&&norm(old)===norm(want)||samePier(ref,old,want)))continue;
       // The importer trims text. Preserve Excel's original whitespace on a round trip.
       if(!Object.hasOwn(owned,id)&&typeof old==='string'&&typeof want==='string'&&same(old.trim(),want.trim()))continue;
-      if(ref==='D19'&&tab.used)throw Error('Escala diferente em '+name+'. Confira o primeiro período.');
+      if(ref==='D19'&&tab.used)throw Error('Período diferente em '+name+'. Confira o primeiro período.');
       const previous=link.kept[id];
       if(previous&&same(previous.excel,old)&&same(previous.site,want)){
         kept[id]=previous;continue;

@@ -34,7 +34,7 @@
   // Motivo para não mover, ou '' quando pode.
   function problem(ship,gangs,from,to){
     if(!Number.isFinite(to))return 'Informe a data.';
-    if(to===from)return 'Escolha uma data ou escala diferente da atual.';
+    if(to===from)return 'Escolha uma data ou um período diferente do atual.';
     for(const g of gangs){
       if(content(ship,g,from).n4)return g+'º terno: há movimentos do N4 neste período. A data deles vem do terminal, por isso não muda aqui.';
       const there=content(ship,g,to);

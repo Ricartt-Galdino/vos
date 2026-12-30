@@ -6,7 +6,6 @@
 .n4-guide button{padding:5px 9px;min-height:28px;font-size:var(--t-2);border-radius:var(--r-1);background:var(--amber-soft);color:var(--amber-text);border:1px solid var(--amber-line)}
 .n4-guide .deck-check{background:var(--surface-2);color:var(--blue-text);border-color:var(--blue-line)}
 .n4-guide button:hover{outline:1px solid currentColor}
-.phrase-panel .vos-breadcrumb :is(.breadcrumb-gang + .breadcrumb-separator,.breadcrumb-hour,.equipment-control){display:none!important}
 .vos-sheet .sheet-value[data-field=CRANE] select{width:100%;height:100%;padding:0 2px;cursor:pointer;border:0;background:transparent;color:inherit;font:inherit;text-align:center}
 .vos-sheet .sheet-label[data-field=HORA] select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .vos-sheet .sheet-label[data-field=HORA] span{font-weight:bold;}
@@ -14,7 +13,6 @@
 @media(min-width:801px){
   body[data-view=phrases] main{padding:var(--s-3) var(--s-4) var(--s-6)!important}
 }
-.phrase-panel .vos-breadcrumb{margin:0 -14px 0;padding:8px 14px;min-height:51px}
 .phrase-panel .equipment-chip{font-size:15px;letter-spacing:.2px}
 .phrase-panel .phrase-schedule{padding:0;border:0}
 .phrase-schedule #terno-selector{width:auto;min-width:0;gap:var(--s-1);max-width:100%}
@@ -113,7 +111,6 @@ html body:not(#_):not(#_) .phrase-panel .vos-sheet .excel-cells input[data-zero-
 }
 @media(max-height:810px) and (min-width:900px){
   .excel-panel .excel-blocks.vos-sheet{--row-height:28px;--focus-height:37px;grid-template-rows:35px 46px var(--hour-tracks) 29px}
-  .phrase-panel .vos-breadcrumb{padding-block:5px;min-height:45px}
   .phrase-panel .pa-tools,.phrase-panel #phrase-buttons{margin-block:6px}
 }
 @media(max-width:1199px){
@@ -130,7 +127,6 @@ html body:not(#_):not(#_) .phrase-panel .vos-sheet .excel-cells input[data-zero-
 }
 @media(max-width:800px){
   main .phrase-panel{padding-inline:7px}
-  .phrase-panel .vos-breadcrumb{margin-inline:-7px;padding-inline:8px;gap:6px}
   .sheet-remarks{gap:6px;flex-wrap:wrap;justify-content:space-between}
   .sheet-remarks span{font-size:var(--t-1)}
   .phrase-panel #phrase-buttons{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}
@@ -139,11 +135,9 @@ html body:not(#_):not(#_) .phrase-panel .vos-sheet .excel-cells input[data-zero-
 }
 @media(max-width:540px){
   .sheet-remarks span{display:none}
-  .phrase-panel .breadcrumb-gang,.phrase-panel .equipment-chip{font-size:var(--t-3)}
+  .phrase-panel .equipment-chip{font-size:var(--t-3)}
   .phrase-schedule #terno-selector button{padding-inline:7px}
 }
-
-body[data-view=phrases] #global-context-controls .global-scale{display:none}
 .period-line{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;font-size:var(--t-2)}
 .period-list:empty{display:none}
 .period-list .period-line{width:100%;padding:9px 12px;background:var(--surface-2);border:1px solid var(--line);color:var(--text);border-radius:var(--r-1);margin:0 0 4px;line-height:1.3;scroll-margin-top:160px;text-align:left}
@@ -156,7 +150,6 @@ body[data-view=phrases] #global-context-controls .global-scale{display:none}
 @media(max-width:720px){.period-list .period-line{gap:5px 10px}.period-line span:last-child{margin-left:0;width:100%}}
 
 /* Preenchimento e consulta */
-.phrase-panel .vos-breadcrumb .breadcrumb-date{display:none}
 .pa-context .other-hatches{font-size:var(--t-2);color:var(--text-2)}
 .pa-context .other-hatches summary{cursor:pointer;padding:6px 0}
 .pa-context .other-hatches button{margin:2px}
@@ -190,7 +183,6 @@ body[data-view=phrases] #global-context-controls .global-scale{display:none}
 .vos-sheet .sheet-label.has-entry::after{content:"✓";position:absolute;right:2px;top:2px;font:bold 10px var(--f-ui)}
 .vos-sheet input.column-hover{outline:2px solid var(--accent);outline-offset:-2px}
 .vos-sheet .sheet-label[role=button]:is(:hover,:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
-body>header{border-color:var(--line-3)}
 .phrase-panel{color:var(--text)}
 .phrase-panel .period-list{display:flex;gap:var(--s-2);overflow-x:auto;scrollbar-width:thin;padding:2px 0 10px}
 .phrase-panel .period-list .period-line{
@@ -220,9 +212,6 @@ body>header{border-color:var(--line-3)}
 
 /* Gráfico horário do terno */
 .period-strip{display:flex;gap:14px;align-items:center;min-width:0;margin:6px 0 8px}
-.phrase-panel .period-strip .period-list{flex:0 1 auto;padding:3px 0}
-.phrase-panel .period-strip .period-line{flex:1 0 194px;gap:6px 8px;padding:8px 10px;align-content:center}
-.period-strip .period-line strong{min-width:0}
 .mph-panel{flex:1 1 460px;min-width:0;border:1px solid var(--line);border-radius:var(--r-3);padding:5px 10px;background:var(--surface);font:12px var(--f-ui);color:var(--text);font-variant-numeric:tabular-nums}
 .mph-head{display:flex;align-items:center;flex-wrap:wrap}
 .mph-head b{color:var(--text);font-size:var(--t-3)}
@@ -253,16 +242,6 @@ body>header{border-color:var(--line-3)}
 .mph-dialog button{cursor:pointer}
 .mph-dialog footer button:last-child{background:var(--strong);color:var(--on-strong)}
 .mph-shortcuts{display:flex;gap:6px}
-.phrase-panel .period-strip .period-line b{white-space:nowrap;font-size:var(--t-4)}
-@media(min-width:1001px) and (max-width:1450px){
- .phrase-panel .period-strip .period-line{gap:5px}
- .period-strip .period-line small:before{width:28px}
-}
-@media(max-width:1450px){
- .period-strip:has(.period-line:nth-child(3)){display:block}
- .phrase-panel .period-strip .period-list:has(.period-line:nth-child(3)){max-width:100%;margin-bottom:4px}
- .phrase-panel .period-strip:has(.period-line:nth-child(3)) .period-line{min-height:56px}
-}
 @media(max-width:1199px){
  .period-strip{display:block}
 }
@@ -357,10 +336,37 @@ body>header{border-color:var(--line-3)}
 .mph-head .mph-goals{margin-left:auto}
 /* Seleção de várias células */
 .sheet-range-info{font:12px/1.5 var(--f-ui);display:inline-block}
-.n4-guide .gap-ok{background:var(--green-soft);color:var(--green-text);border-color:var(--green-line)}
 /* Guindaste e operador: digita como as outras células, a setinha abre a lista */
 .vos-sheet .sheet-value:is([data-field=CRANE],[data-field=DRIVER]) input{width:100%;min-width:0;height:100%;padding:0 2px 0 4px;border:0;background:transparent;color:inherit;font:inherit;text-align:center;cursor:text;outline:none}
 .vos-sheet .sheet-value[data-field=DRIVER] input{font:600 11px var(--f-ui)}
 .vos-sheet .sheet-value:is([data-field=CRANE],[data-field=DRIVER]) input:focus{background:var(--surface)}
 .vos-sheet .sheet-value:is([data-field=CRANE],[data-field=DRIVER]) input::-webkit-calendar-picker-indicator{opacity:.55;cursor:pointer;margin:0;width:12px}
 .vos-sheet .sheet-value:is([data-field=CRANE],[data-field=DRIVER]) input:hover::-webkit-calendar-picker-indicator{opacity:1}
+
+/* Metas: ternos e períodos abaixo da meta, com os intervalos sem explicação. */
+.meta-quadro{display:grid;gap:var(--s-1)}
+.meta-periodo{border-top:1px solid var(--line)}
+.meta-periodo>summary{display:grid;grid-template-columns:16px minmax(0,1fr) auto minmax(96px,auto);align-items:center;gap:var(--s-3);padding:9px 0 9px 10px;border-left:3px solid var(--crew);cursor:pointer;list-style:none}
+.meta-periodo>summary::-webkit-details-marker{display:none}
+.meta-periodo>summary:hover{background:var(--surface-2)}
+.mph-dialog :is(.meta-nome,.meta-gross,.meta-quando){display:grid;gap:1px;min-width:0}
+.meta-gross{text-align:right}
+.meta-periodo .meta-gross b{color:var(--red-text)}
+html body:not(#_) .mph-dialog:is(:focus,:focus-visible){outline:0!important}
+.meta-titulo{font-size:var(--t-4)}
+.meta-barra{height:6px;margin:var(--s-1) 0 0 13px;border-radius:var(--r-full);background:var(--amber-soft);overflow:hidden}
+.meta-barra i{display:block;height:100%;background:var(--green)}
+.meta-prontos{border-top:1px solid var(--line)}
+.meta-prontos>summary{padding:var(--s-3) 0;color:var(--text-2);font-size:var(--t-3);cursor:pointer}
+.meta-pronto{display:flex;justify-content:space-between;gap:var(--s-3);padding:7px 0 7px 10px;border-left:3px solid var(--crew)}
+.meta-mais>div{display:grid;gap:14px;padding-bottom:var(--s-2)}
+.meta-periodo summary b{font-size:var(--t-3)}
+.mph-dialog :is(.meta-periodo,.meta-pronto) small{margin:0;font-size:var(--t-2);color:var(--text-2)}
+.meta-conta{justify-self:end;font-size:var(--t-2);padding:3px 8px;border-radius:var(--r-1);background:var(--amber-soft);color:var(--amber-text);font-weight:600}
+.mph-dialog .meta-periodo p{margin:var(--s-2) 0 var(--s-2) 13px;font-size:var(--t-3);color:var(--text-2)}
+html body:not(#_) .mph-dialog .meta-vao{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:var(--s-3);width:calc(100% - 13px);margin:0 0 6px 13px;padding:8px 12px;border:1px solid var(--line-2);border-radius:var(--r-2);background:var(--surface);color:var(--text);text-align:left;font-weight:400}
+html body:not(#_) .mph-dialog .meta-vao:hover{border-color:var(--blue)}
+@media(max-width:560px){
+  .meta-periodo>summary{gap:var(--s-2);grid-template-columns:16px minmax(0,1fr) auto}
+  .meta-conta{grid-column:2/4;justify-self:start}
+}

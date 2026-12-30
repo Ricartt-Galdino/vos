@@ -47,15 +47,18 @@
     const id=code.replace(/^S0*(\d)$/,'STS0$1').replace(/^M0*(\d)$/,'MHC0$1');
     return id&&Val.equipmentOptions.includes(id)?id:'';
   }
+  const codeOf=raw=>['EXPORT','LOAD','CARGA','L','UNIT_LOAD'].includes(raw)?'LOAD':['IMPORT','DISCH','DSCH','DISCHARGE','DESCARGA','D','UNIT_DISCH'].includes(raw)?'DISCH':'';
   // Carga e descarga da hora, separando as do guindaste que entrou na TROCA.
   function tally(g){
     const n=(code,second)=>g.events.filter(x=>x.code===code&&(!!g.swap&&x.eq===g.swap.second)===second).length;
     return Object.assign(g,{load:n('LOAD',false),disch:n('DISCH',false),load2:n('LOAD',true),disch2:n('DISCH',true)});
   }
-  function prepare(ship,records,map,epoch,visit,aliases=new Map(),assignments,swaps=new Map(),cuts=new Map()){
+  function prepare(ship,records,map,epoch,visit,aliases=new Map(),assignments,swaps=new Map(),cuts=new Map(),whole=records){
     const plan=P.snapshot(),data=plan.data,groups=new Map(),skipped=[],seen=new Map(),byGkey=new Map();
     const savedKeys=new Map(),touched=new Set();
-    let duplicates=0,knownVisit=tidy(visit);
+    // Baixas já importadas que voltaram diferentes. O VOS mostra; quem decide é a pessoa.
+    const changes=[],present=new Set(),spans=new Map();
+    let duplicates=0,filled=0,knownVisit=tidy(visit);
     for(const [k,list] of Object.entries(data.events)){
       if(Per.decode(k)?.id!==ship.id)continue;
       for(const event of list){
@@ -70,15 +73,17 @@
     for(const [index,row] of records.entries()){
       const get=k=>map[k]?tidy(row[map[k]]):'';
       const raw=get('code'),unit=get('unit').replace(/\s/g,'');
-      const code=['EXPORT','LOAD','CARGA','L','UNIT_LOAD'].includes(raw)?'LOAD':['IMPORT','DISCH','DSCH','DISCHARGE','DESCARGA','D','UNIT_DISCH'].includes(raw)?'DISCH':'';
+      const code=codeOf(raw);
       const crane=craneCode(get('equipment')),eq=aliases.get(crane)??suggestion(crane);
       const direction=code==='LOAD'?'to':'from';
       const t=parseDate(get('time'),epoch),slot=map[direction]?get(direction):get('bay');
-      const match=/^(?:V-(.+)-)?(\d{2,3})\d{2}(\d{2})$/.exec(slot);
+      const match=/^(?:V-(.+)-)?(\d{2,3})(\d{2})(\d{2})$/.exec(slot);
       const route=get('visit')||match?.[1]||'';
       const reason=msg=>skipped.push((unit||'Registro '+(index+1))+' · '+msg);
       const gkey=get('eventId'),previous=byGkey.get(gkey);
       if(map.exclude&&!['NO','N','NAO','FALSE','0'].includes(get('exclude'))){
+        const was=previous||seen.get(JSON.stringify([unit,code,t]));
+        if(savedKeys.has(was)&&!present.has(was)){present.add(was);changes.push({kind:'excluida',old:was,next:null,key:savedKeys.get(was)});}
         reason(previous?'Exclusão no N4 de movimento já importado. Confira o lançamento anterior.':'Excluído ou sem confirmação no campo Exclude.');
         continue;
       }
@@ -87,17 +92,40 @@
       if(!unit||!code||!eq||!Number.isFinite(t)){reason('Confira unidade, tipo, equipamento ou horário.');continue;}
       if(map[direction]&&!match){reason('Posição a bordo inválida na '+(direction==='to'?'carga':'descarga')+'.');continue;}
       if(map.visit&&!get('visit')&&!match?.[1]){reason('Viagem não informada.');continue;}
-      if(match?.[1]&&route!==match[1]){reason('A viagem da posição diverge da viagem informada.');continue;}
+      if(match?.[1]&&route!==match[1]){reason('Este movimento é de outra viagem.');continue;}
       if(route)visits.add(route);
       if(knownVisit&&route&&route!==knownVisit){reason('Viagem diferente de '+knownVisit);continue;}
       const bay=match?String(+match[2]):/^\d{1,3}$/.test(slot)?String(+slot):'';
-      const event={t,eq,code,bay,route,tier:match?+match[3]:0,id:JSON.stringify([unit,code,t])};
+      const event={t,eq,code,bay,route,tier:match?+match[4]:0,id:JSON.stringify([unit,code,t])};
+      // Fila a bordo e posição no pátio (Y-ITAJAI-3B2262 vira 3B2262). Só para mostrar: não entram em conta nenhuma.
+      const other=direction==='to'?'from':'to',yard=/^Y-[^-]+-(.+)$/.exec(map[other]?get(other):'')?.[1];
+      if(match)event.row=match[3];
+      if(yard)event.yard=yard;
       if(gkey)event.gkey=gkey;
       const old=previous||seen.get(event.id);
-      if(old){
+      if(!spans.has(eq))spans.set(eq,{first:t,last:t,codes:new Set()});
+      const span=spans.get(eq);span.first=Math.min(span.first,t);span.last=Math.max(span.last,t);span.codes.add(code);
+      if(old&&savedKeys.has(old)){
+        const again=present.has(old);present.add(old);
+        if(again){duplicates++;continue;}
+        // Arquivo sem a posição a bordo não diz que ela mudou; e posição que faltava no VOS é completada abaixo.
+        const moved=!!bay&&!!old.bay&&(old.bay!==bay||!!old.tier&&!!event.tier&&old.tier!==event.tier);
+        if(old.id!==event.id||![old.n4eq,old.eq].includes(eq)||moved){
+          if(!bay)Object.assign(event,{bay:old.bay,tier:old.tier});
+          changes.push({kind:'mudou',old,next:event,key:savedKeys.get(old)});touched.add(savedKeys.get(old));duplicates++;continue;
+        }
+      }else if(old){
         if(old.id!==event.id||(old.n4eq||old.eq)!==eq||old.bay!==bay||old.tier!==event.tier||old.gkey&&gkey&&old.gkey!==gkey)
-          throw Error(unit+' · mesmo movimento com dados divergentes. Confira o arquivo antes de importar.');
-        if(savedKeys.has(old))touched.add(savedKeys.get(old));
+          throw Error(unit+' · aparece duas vezes no arquivo com dados diferentes. Confira antes de importar.');
+      }
+      if(old){
+        if(savedKeys.has(old)){
+          touched.add(savedKeys.get(old));
+          // Importado antes de o site guardar pátio e fila: completa só o que falta.
+          const missing=['bay','tier','row','yard'].filter(k=>event[k]&&!old[k]);
+          for(const k of missing)old[k]=event[k];
+          if(missing.length)filled++;
+        }
         duplicates++;
         continue;
       }
@@ -132,8 +160,71 @@
       g.events.push(event);g.added++;
     }
     if(!knownVisit&&visits.size>1)throw Error('Há mais de uma viagem no arquivo. Separe por viagem antes de importar.');
+    lost();
+    const changed=changes.map(detail).filter(c=>!c.next||c.what.length);
     for(const g of groups.values())tally(g);
-    return {plan,touched,groups:[...groups.values()].sort((a,b)=>a.r.time-b.r.time||a.r.gang-b.r.gang),duplicates,skipped,visit:knownVisit||[...visits][0]};
+    return {plan,touched,changes:changed,groups:[...groups.values()].sort((a,b)=>a.r.time-b.r.time||a.r.gang-b.r.gang),duplicates,filled,skipped,visit:knownVisit||[...visits][0]};
+    // Baixa que estava no VOS e não veio no arquivo, dentro do trecho que ele cobre. Se o mesmo contêiner
+    // aparece em outro horário, foi o horário que mudou: não pode contar duas vezes.
+    function lost(){
+      const left=[...savedKeys].filter(([e])=>!present.has(e));
+      if(!left.length||!spans.size)return;
+      const ids=new Set(),gkeys=new Set();let first=Infinity,last=-Infinity;
+      for(const row of whole){
+        const get=k=>map[k]?tidy(row[map[k]]):'',t=parseDate(get('time'),epoch);
+        ids.add(JSON.stringify([get('unit').replace(/\s/g,''),codeOf(get('code')),t]));gkeys.add(get('eventId'));
+        if(Number.isFinite(t)){first=Math.min(first,t);last=Math.max(last,t);}
+      }
+      for(const [old,key] of left){
+        const span=spans.get(old.n4eq||old.eq),[unit,code]=JSON.parse(old.id);
+        if(!span||!span.codes.has(code)||ids.has(old.id)||old.gkey&&gkeys.has(old.gkey)||old.t<first||old.t>last)continue;
+        let next=null;
+        for(const [k,g] of groups){
+          const i=g.events.findIndex(e=>!savedKeys.has(e)&&e.id.startsWith(JSON.stringify([unit,code]).slice(0,-1)+','));
+          if(i<0)continue;
+          [next]=g.events.splice(i,1);
+          if(!--g.added){groups.delete(k);if(data.events[k]?.length)touched.add(k);}
+          break;
+        }
+        if(next)changes.push({kind:'mudou',old,next,key});
+        else if(old.t>span.first&&old.t<span.last)changes.push({kind:'sumiu',old,next:null,key});
+      }
+    }
+    // O que mudou, em palavras, e se dá para passar para o VOS sem mexer em mais nada.
+    function detail(c){
+      const {old,next}=c,[unit,code]=JSON.parse(old.id),r=Per.decode(c.key),what=[];
+      const zone=e=>e.tier>=80?'deck':e.tier>=2?'porão':'',names={LOAD:'carga',DISCH:'descarga'},pretty=window.vosComum.equipment;
+      Object.assign(c,{unit,code,gang:r.gang,time:Per.stamp(r),to:c.key,can:false,on:false,what,id:'baixa:'+old.id+'>'+(next?[next.id,next.eq,next.bay,next.tier].join('/'):c.kind)});
+      if(!next)return c;
+      const [unit2,code2]=JSON.parse(next.id),moved=![old.n4eq,old.eq].includes(next.eq);
+      if(unit2!==unit)what.push('contêiner '+unit+' → '+unit2);
+      if(code2!==code)what.push(names[code]+' → '+names[code2]);
+      if(moved)what.push(pretty(old.eq)+' → '+pretty(next.eq));
+      if(clock(next.t)!==clock(old.t)||Math.abs(next.t-old.t)>=hour)what.push('horário '+clock(old.t)+' → '+clock(next.t));
+      if(next.bay!==old.bay)what.push('bay '+(old.bay||'—')+' → '+(next.bay||'—'));
+      else if(zone(next)!==zone(old))what.push((zone(old)||'—')+' → '+(zone(next)||'—'));
+      else if(next.tier!==old.tier)what.push('altura a bordo');
+      if(moved||code2!==code)return c;
+      c.to=Per.keyOf(Per.period(ship.id,r.gang,Math.floor(next.t/hour)*hour));
+      const matches=k=>data.events[k]?.length&&data.bases[k]?.mph?.change!=='TROCA'&&Number(data.values[k]?.[code]||0)===data.events[k].filter(e=>e.code===code).length;
+      c.can=c.to===c.key||!!matches(c.key)&&!!matches(c.to);
+      return c;
+    }
+  }
+  // Passa para o VOS as baixas que a pessoa aceitou, depois das horas novas já gravadas em d.
+  function adopt(d,list){
+    for(const c of list){
+      const from=d.events[c.key]||[],next={...c.next,eq:c.old.eq};
+      if(!from.some(e=>e.id===c.old.id))throw Error('Os movimentos mudaram. Importe o arquivo outra vez.');
+      if(c.old.n4eq)next.n4eq=c.old.n4eq;
+      for(const k of ['row','yard'])if(!next[k]&&c.old[k])next[k]=c.old[k];
+      const rest=from.filter(e=>e.id!==c.old.id);
+      if(c.to===c.key){d.events[c.key]=order([...rest,next]);continue;}
+      d.events[c.key]=rest;d.events[c.to]=order([...(d.events[c.to]||[]),next]);
+      const {code}=c.old,a=d.values[c.key]??={},b=d.values[c.to]??={},left=Number(a[code]||0)-1;
+      if(left>0)a[code]=String(left);else delete a[code];
+      b[code]=String(Number(b[code]||0)+1);
+    }
   }
   function apply(result,selected){
     if(!selected.length)throw Error('Escolha ao menos uma hora.');
@@ -342,5 +433,5 @@
   }
   const fixes=ship=>readFixes()[ship]||[];
   window.vosN4Fix={move,undo,fixes};
-  window.vosMoves={tally,open,summary,prepare,apply,parseDate,fields,craneCode,suggestion};
+  window.vosMoves={tally,open,summary,prepare,adopt,apply,parseDate,fields,craneCode,suggestion};
 })();

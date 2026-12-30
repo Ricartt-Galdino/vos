@@ -9,12 +9,16 @@
   const panel=el('section','','mph-panel'),head=el('div','','mph-head'),status=el('strong','','mph-reading');
   const chart=el('div','','mph-chart'),adjust=btn('Ajustar hora',edit);
   const hourChip=el('span','','mph-hour'),legend=el('span','','mph-goal'),useful=el('span','','mph-minutes');
-  const goals=btn('Metas do navio',showGoals);goals.classList.add('mph-goals');goals.title='Metas do navio · Ctrl+M';
+  const goals=btn('Desempenho',showGoals);goals.classList.add('mph-goals');goals.title='Desempenho e metas do navio · Ctrl+M';
   const note=el('span','','mph-verdict');
-  head.append(el('b','MPH por hora'),hourChip,status,legend,useful,note); // 'Metas do navio' fica em Mais (painel.js).  'Ajustar hora' removido do cabeçalho a pedido; o botão segue criado para o restante do código.
+  head.append(el('b','MPH por hora'),hourChip,status,legend,useful,note); // 'Ajustar hora' removido do cabeçalho a pedido; o botão segue criado para o restante do código.
   panel.append(head,chart);
   const dialog=el('dialog','','mph-dialog'),form=el('form');
-  dialog.append(form);document.body.append(dialog);
+  // Indicadores e gráfico das horas, que antes ficavam sempre abertos acima da grade.
+  const above=el('div','','desempenho'),strip=el('div','','period-strip');strip.append(panel);above.append(strip);
+  dialog.append(above,form);document.body.append(dialog);
+  // Leitura curta da hora, no cartão da hora (escrever.js).
+  const brief=btn('',showGoals,'hora-mph');brief.title='Ver o desempenho · Ctrl+M';
   let current,signature;
   let totals;
   function verdict(j){
@@ -32,8 +36,26 @@
     const causes=nd.filter(k=>p.stops[k]>0).sort((a,b)=>p.stops[b]-p.stops[a]);
     box.append(line,el('p',j.stopped+' min de paradas não dedutíveis · MPH líquido '+(j.net==null?'—':fmt.format(j.net))));
     if(j.deficit>1e-9)box.append(el('p','Déficit de '+fmt.format(j.deficit)+' mov. · Paradas explicam '+fmt.format(Math.min(j.deficit,j.explained))+' mov. · Sem explicação '+fmt.format(Math.max(0,j.deficit-j.explained))+' mov.'));
-    if(j.missingMinutes)box.append(el('small',j.missingMinutes+' min sem justificativa · Equivalência do déficit restante, arredondada para cima. Confira as ocorrências reais.'));
     if(causes.length)box.append(el('small',causes.map(k=>k+' · '+Val.descriptions[k]+' ('+p.stops[k]+' min)').join('  /  ')));
+    return box;
+  }
+  // A conta da hora aberta em quatro linhas. A diferença para a meta é matemática e o intervalo do N4 é
+  // pista: só o que foi lançado aparece como paralisação.
+  let conta=null;
+  function account(ship){
+    const p=current,box=el('section','','mph-conta'),list=el('dl'),j=justification({...p,stops:p.row.minutes}),missing=remaining(p);
+    const line=(name,value,note,cls='')=>{const row=el('div','',cls),dd=el('dd');dd.append(el('b',value));if(note)dd.append(el('span',note));row.append(el('dt',name),dd);list.append(row);return dd;};
+    box.append(el('h4','A conta de '+Per.label(p.time)+' · '+p.gang+'º terno · '+(window.vosComum.equipment(p.row.equipment)||'sem guindaste')),list);
+    line('Realizada',fmt.format(p.value)+' MPH',fmt.format(p.moves)+' movimentos × 60 ÷ '+p.minutes+' min úteis');
+    if(missing&&j)line('Diferença para a meta',(missing===1?'1 movimento':missing+' movimentos'),'Para '+p.target+' MPH. Equivale a '+(j.stopped+j.missingMinutes)+' min parados. É conta, não paralisação.');
+    else line('Diferença para a meta','Meta atingida','Meta de '+p.target+' MPH');
+    const slot={date:p.date,shift:p.shift,hour:p.hour,gang:p.gang},gaps=window.vosMovimentos.model(ship,slot).top.filter(g=>g.long);
+    const seen=line('Intervalos no N4',gaps.length?gaps.map(g=>clock(g.a)+' – '+clock(g.b)+' ('+g.length+' min)').join(' · '):'Nenhum longo','Intervalo é pista, não paralisação.');
+    const open=gaps.find(g=>g.view.state==='falta');
+    if(open)seen.append(btn('Revisar',()=>openGap(open,window.vosMetas.periodOf(slot)),'mph-revisar'));
+    const stops=Object.entries(p.row.minutes).filter(([k,n])=>n>0&&k!=='GUT').sort((a,b)=>b[1]-a[1]),{missingTimes,missingPhrases}=p.row;
+    const left=[missingTimes.length&&'Falta tempo · '+missingTimes.join(', '),missingPhrases.length&&'Falta descrição · '+missingPhrases.join(', ')].filter(Boolean).join('. ');
+    line('Paralisações lançadas',stops.length?stops.map(([k,n])=>k+' '+n+' min').join(' · '):'Nenhuma',left||(j&&missing?verdict(j):''),left?'falta':'');
     return box;
   }
   function gauges(ship){
@@ -74,17 +96,34 @@
     }
     return grid;
   }
-  function showGoals(){
-    const ship=window.vosAssistant.ship();
-    const title=el('h3','Metas · '+ship.name);
+  // Abre o intervalo na janela de movimentações e volta para cá quando ela fecha.
+  function openGap(g,period){
+    dialog.close();
+    window.vosMovimentos.review(g,()=>showGoals(period));
+  }
+  // Sem intervalo medido: leva à hora, com o cursor nas Observações. Ctrl+M volta ao mesmo período.
+  function openHour(r){
+    dialog.close();
+    window.vosRecords.open(window.vosAssistant.ship(),r);
+    document.getElementById('phrase-result').focus();
+  }
+  function showGoals(opened){
+    const ship=window.vosAssistant.ship(),slot=Est.schedule();
+    const back=typeof opened==='string';
+    above.hidden=false;
+    if(!back)opened=window.vosMetas.periodOf({...slot,gang:Number(Est.context().gang)});
+    const title=el('h3','Desempenho · '+ship.name);
     title.id='mph-title';dialog.setAttribute('aria-labelledby',title.id);
     const header=el('div','','goal-header'),caption=el('div');
-    caption.append(title,el('small','Todos os ternos e períodos'));
+    caption.append(title);
     header.append(caption);
-    form.replaceChildren(header,gauges(ship));
+    // À vista os quatro gráficos e o que falta; o resto fica em Mais detalhes.
+    const rest=el('details','','goal-more meta-mais'),inside=el('div');
+    rest.append(el('summary','Mais detalhes'),inside);
+    form.replaceChildren(gauges(ship));above.replaceChildren(header,strip);
 
     const volumes=el('details','','goal-more');
-    if(totals.skipped)form.append(el('strong','Parcial · '+totals.skipped+' hora(s) sem equipamento ou com dados inválidos.'));
+    if(totals.skipped)inside.append(el('strong','Parcial · '+totals.skipped+' hora(s) sem equipamento ou com dados inválidos.'));
     if(ship.predicted){
       const section=el('section','','mph-volume'),expected={...ship.predicted},done={...totals.volume};
       section.append(el('b','Registrado no site / previsto no Excel'));
@@ -101,18 +140,12 @@
       }
       volumes.append(el('summary','Volumes previstos'),section);
     }
-    if(!current.reason&&remaining(current)){
-      const hour=el('section','','mph-analysis');
-      const detail=explainRow('Hora '+Per.label(current.time),{...current,stops:current.row.minutes});
-      hour.append(el('b','Hora selecionada · '+current.gang+'º terno · '+current.row.equipment),detail);
-      const {missingTimes,missingPhrases}=current.row;
-      if(missingTimes.length)hour.append(el('small','Falta tempo · '+missingTimes.join(', ')));
-      if(missingPhrases.length)hour.append(el('small','Falta descrição · '+missingPhrases.join(', ')));
-      form.append(hour);
-    }
+    const board=window.vosMetas.board(ship,totals.periods,{openGap,openHour,opened});
+    if(!current.reason)form.append(conta=account(ship));
+    if(totals.periods.size)form.append(board);
     if(totals.cranes.size){
       const analysis=el('section','','mph-analysis');
-      analysis.append(el('b','Paradas por guindaste'),el('small','A porcentagem indica quanto da diferença para a meta as paradas explicam.'));
+      analysis.append(el('b','Paradas por guindaste'));
       for(const eq of [...totals.cranes.keys()].sort())analysis.append(explainRow(eq,totals.cranes.get(eq)));
       const shifts=el('details','','mph-shifts');
       shifts.append(el('summary','Conferir por período e terno'));
@@ -125,18 +158,23 @@
         shifts.append(explainRow(date.slice(5).split('-').reverse().join('/')+' · '+pad(shift)+'–'+pad(shift+6)+' · '+gang+'º terno',p));
       }
       analysis.append(shifts);
-      form.append(analysis);
+      inside.append(analysis);
     }
 
-    if(volumes.childElementCount)form.append(volumes);
+    if(volumes.childElementCount)inside.append(volumes);
+    if(inside.childElementCount)form.append(rest);
     form.append(btn('Fechar',()=>dialog.close()));
     form.onsubmit=e=>e.preventDefault();form.oninput=null;
     dialog.showModal();
     dialog.scrollTop=0;
+    // O foco fica na janela, não na primeira linha: Tab segue daí.
+    dialog.tabIndex=-1;dialog.focus({preventScroll:true});
+    if(back)board.querySelector('details[open]')?.scrollIntoView?.({block:'nearest'});
   }
   function edit(){
     const p=current;
     if(!p)return;
+    above.hidden=true;
     const title=el('h3',p.gang+'º terno · '+Per.label(p.time)+' · '+(p.row.equipment||'Sem guindaste'));
     title.id='mph-title';dialog.setAttribute('aria-labelledby',title.id);
     form.replaceChildren(title,el('p','Cada tampa vale 1,5 movimento. Somam-se carga, descarga, gearboxes, excessos e movimentos do segundo guindaste.'));
@@ -197,7 +235,7 @@
       if(row.hasData&&report.requested(slot,true,ship))points.push(p);
     });
     const entries=[...others.filter(p=>report.requested({...p,id:ctx.id},true,ship)),...points];
-    totals=gross(entries);
+    totals=gross(entries);window.vosMetas.keep(ctx.id,entries);
     if(entries.length&&!totals.skipped){
       const times=entries.map(p=>Per.stamp(Per.decode(p.key)));
       const interval=(Date.parse(ship?.vos?.C15+'Z')-Date.parse(ship?.vos?.C14+'Z'))/3600000;
@@ -212,6 +250,8 @@
       }
     }
     report.render(ctx,ship,points,entries,totals,gauges,times,items);
+    // A hora mudou com a janela aberta: a conta acompanha.
+    if(dialog.open&&conta?.isConnected&&!current.reason){const next=account(ship);conta.replaceWith(next);conta=next;}
     const sig=JSON.stringify([current.key,current.target,points.map(p=>[p.time,p.row.equipment,p.moves,p.minutes,p.reason,p.row.minutes])]);
     if(signature===sig)return;
     signature=sig;
@@ -227,7 +267,7 @@
       legend.textContent='meta '+current.target;
       legend.title='Linha tracejada no gráfico';
       useful.textContent=current.minutes+' min';
-      useful.title='Tempo útil da hora: 60 min menos HLT, SFT, WTH, JDL e o tempo fora da escala.';
+      useful.title='Tempo útil da hora: 60 min menos HLT, SFT, WTH, JDL e o tempo fora do período.';
     }
     const missing=current.reason?0:remaining(current);
     const j=!current.reason&&justification({...current,stops:current.row.minutes});
@@ -245,7 +285,9 @@
     }
     note.className='mph-verdict '+tone;
     note.textContent=text;
-    note.title=title?title+' Veja a análise completa em Metas do navio.':'';
+    note.title=title;
+    brief.className='hora-mph '+tone;brief.title=(title?title+' ':'')+'Ver o desempenho · Ctrl+M';
+    brief.replaceChildren(...(current.reason?[]:[el('b',fmt.format(current.value)),el('span',' / '+current.target+' MPH')]),el('small',text));
     adjust.disabled=!current.row.hasData;
     chart.replaceChildren();
     if(!points.length){
@@ -305,14 +347,14 @@
     if(Math.abs(from)>=1&&mark?.animate&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
       slide={from,move:mark.animate([{transform:'translateX('+from+'px)'},{transform:'none'}],{duration:190,easing:'cubic-bezier(.3,.75,.25,1)'})};
   }
-  window.vosMph={render,calculate,panel,gross,remaining,justification,edit,goals};
+  window.vosMph={brief,volume:()=>totals?.volume,render,calculate,panel,gross,remaining,justification,edit,goals};
   // Ctrl+M abre (ou fecha) as metas do navio selecionado.
   document.addEventListener('keydown',e=>{
     if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.isComposing||e.key.toLowerCase()!=='m')return;
     e.preventDefault();
     if(dialog.open&&dialog.querySelector('#mph-title')){dialog.close();return;}
     if(document.querySelector('dialog[open]'))return;
-    if(!window.vosAssistant.ship()){Est.notify('Selecione um navio para ver as metas.');return;}
+    if(!window.vosAssistant.ship()){Est.notify('Selecione um navio para ver o desempenho.');return;}
     showGoals();
   });
 })();

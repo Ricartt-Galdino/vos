@@ -1,22 +1,9 @@
 /* Navigation and common controls */
-body>header>small{font-size:var(--t-1);color:var(--text-4)}
-body[data-view=ships] #global-context-controls>.global-control:first-child{display:none}
-#main-sidebar #nav-automatic{font-size:12.5px}
-#main-sidebar .sidebar-nav-settings{border:0;padding:0;margin:0}
-#other-tools summary{list-style:none;color:var(--text-4);cursor:pointer;padding:9px 13px;font-size:var(--t-3);font-weight:600;border-radius:var(--r-2)}
-#other-tools summary:before{display:inline-block;content:"•••";width:28px;letter-spacing:1px}
-#other-tools summary:after{content:"⌄";float:right}
-#other-tools[open] summary:after{transform:rotate(180deg)}
-#other-tools[open]{border-radius:var(--r-3)}
 body main{padding-inline:clamp(16px,2vw,32px)}
 :is(#ships-view,#overview-view,#analysis-view,#learning-view,#automatic-view){width:100%;margin-inline:auto}
 
 /* Keep the crew and hour in view while checking the two Excel ranges. */
 main .phrase-panel{margin:0 auto;}
-.phrase-panel .vos-breadcrumb{position:sticky;top:calc(var(--nav) + 4px);z-index:12;border:0;border-bottom:1px solid var(--line);border-left:5px solid var(--accent)}
-.vos-breadcrumb .breadcrumb-gang{font-size:18px;padding:6px 12px}
-.vos-breadcrumb .breadcrumb-hour,.vos-breadcrumb .breadcrumb-ship{font-size:var(--t-6)}
-.vos-breadcrumb .equipment-control{font-weight:650}
 .phrase-panel .phrase-schedule{align-items:center;}
 .phrase-schedule :is(#phrase-hours,#terno-selector){gap:5px}
 .phrase-schedule #phrase-hours button{min-height:44px;padding:5px 10px;font-weight:600}
@@ -77,26 +64,13 @@ main .phrase-panel{margin:0 auto;}
 }
 @media(max-width:800px){
   body main{padding-inline:12px}
-  .vos-breadcrumb .breadcrumb-date{display:none}
-  .vos-breadcrumb :is(.breadcrumb-hour,.breadcrumb-gang,.breadcrumb-ship){font-size:15px}
   .phrase-panel .pa-commands{width:100%;gap:5px}
   .phrase-panel .pa-tools button,.pa-more>summary{padding:6px;font-size:var(--t-1)}
   .phrase-panel .phrase-bottom button{padding-inline:8px}
   #automatic-view .af-box{padding:var(--s-3)}
 }
 @media(max-width:640px){
-  body:has(#global-context-controls:not([hidden])){--nav:132px}
-  body:has(#global-context-controls:not([hidden]))>header{height:var(--nav);align-content:center;gap:3px 10px}
-  body>header #global-context-controls{display:grid;grid-template-columns:1fr 1fr;padding:0;overflow:visible}
-  #global-context-controls :is(.schedule-toolbar,.global-control,.schedule-toolbar label){width:100%;min-width:0;margin:0;gap:5px;display:flex;align-items:center}
-  #global-context-controls :is(.global-control span,.schedule-toolbar label:before){font-size:9px;letter-spacing:.3px;margin:0}
-  #global-context-controls :is(#global-ship-select,#phrase-date){width:100%;min-width:0;max-width:none;padding:6px;font-size:var(--t-2)}
-  body[data-view=ships] #global-context-controls .schedule-toolbar{grid-column:1/-1}
-  #global-context-controls .global-scale{grid-column:1/-1}
-  #global-context-controls #phrase-shifts{flex:1;}
-  #global-context-controls #phrase-shifts button{flex:1;}
   .pa-commands .pa-more{margin-left:auto}
-  .phrase-panel .vos-breadcrumb{top:calc(var(--nav) + 4px)}
   .phrase-panel .excel-content .excel-block .excel-cells[data-block=stops]{grid-template-columns:repeat(6,minmax(44px,1fr));row-gap:var(--s-2)}
   .phrase-panel .excel-content .excel-block .excel-cells[data-block=moves]{grid-template-columns:repeat(4,minmax(48px,1fr));row-gap:var(--s-2)}
   .excel-panel .excel-block-heading h4{font-size:var(--t-2)}

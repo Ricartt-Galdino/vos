@@ -166,10 +166,20 @@
     return l;
   }
 
+  // Anotações do rádio que caem no intervalo do N4: mesmo navio, mesmo terno ou guindaste (ou sem dizer qual), até 10 min de distância.
+  // É pista: não confirma o motivo nem a duração.
+  function perto(notas,g,navio,folga=10*MIN){
+    const longe=n=>{const a=local(n.inicio),b=n.fim!=null?local(n.fim):a;return Math.max(0,g.a-b,a-g.b);};
+    return notas.filter(n=>n.navio===navio&&n.texto&&(!n.terno||n.terno===g.gang)&&(!n.guindaste||equipment(n.guindaste)===equipment(g.eq))&&longe(n)<=folga)
+      .sort((x,y)=>longe(x)-longe(y)||Number(!x.terno)-Number(!y.terno)||x.inicio-y.inicio);
+  }
+
   // Texto da passagem de turno, pronto para o WhatsApp. chave: turno (data@início).
-  function passagem(notas,chave,agora=Date.now()){
+  // navios: números de cada navio, já escritos em linhas, para sair junto do que veio do rádio.
+  function passagem(notas,chave,agora=Date.now(),navios=[]){
     const [data,inicio]=chave.split('@'),pad=n=>String(n%24).padStart(2,'0');
-    const grupos=new Map(),por=n=>{const k=n.navio||'';if(!grupos.has(k))grupos.set(k,{nome:n.navio?n.navioNome||'Navio':'Geral',aberto:[],feito:[]});return grupos.get(k);};
+    const grupos=new Map(navios.map(n=>[n.id,{nome:n.nome,linhas:n.linhas,aberto:[],feito:[]}]));
+    const por=n=>{const k=n.navio||'';if(!grupos.has(k))grupos.set(k,{nome:n.navio?n.navioNome||'Navio':'Geral',linhas:[],aberto:[],feito:[]});return grupos.get(k);};
     const ordem=[...notas].sort((a,b)=>Number(!a.navio)-Number(!b.navio)||a.inicio-b.inicio);
     const frase=n=>(quem(n)?quem(n)+': ':'')+(n.texto||'Print, ver no VOS');
     for(const n of ordem){
@@ -178,13 +188,13 @@
     }
     const linhas=['*Passagem '+pad(+inicio)+'×'+pad(+inicio+6)+' · '+data.split('-').reverse().slice(0,2).join('/')+'*'];
     for(const g of grupos.values()){
-      if(!g.aberto.length&&!g.feito.length)continue;
-      linhas.push('','*'+g.nome+'*');
+      if(!g.linhas.length&&!g.aberto.length&&!g.feito.length)continue;
+      linhas.push('','*'+g.nome+'*',...g.linhas);
       if(g.aberto.length)linhas.push('Em aberto:',...g.aberto.map(n=>'- '+frase(n)+' (desde '+(agora-n.inicio>LONGE?Per.dateLabel(local(n.inicio)).slice(0,5)+' ':'')+hora(n.inicio)+(n.retorno?', esperando retorno':'')+')'));
       if(g.feito.length)linhas.push('Resolvido:',...g.feito.map(n=>'- '+hora(n.inicio)+' a '+hora(n.fim)+' '+frase(n)+' ('+duracao(minutosDe(n.inicio,n.fim))+')'));
     }
     if(linhas.length===1)linhas.push('Nada anotado neste turno.');
     return linhas.join('\n');
   }
-  window.vosNotasRegras={ler,escrever,lugar,mover,sugerir,fimTurno,separar,buscar,parada,porHora,passagem,duracao,minutosDe,quem,hora,local,turno};
+  window.vosNotasRegras={ler,escrever,lugar,mover,sugerir,fimTurno,separar,buscar,parada,porHora,perto,passagem,duracao,minutosDe,quem,hora,local,turno};
 })();

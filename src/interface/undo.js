@@ -27,11 +27,11 @@
     const step=new Map([...pending].filter(([k,v])=>v!==localStorage.getItem(k)));
     pending=null;
     if(!step.size)return;
-    done.push(step);if(done.length>LIMIT)done.shift();
+    step.at=Date.now();done.push(step);if(done.length>LIMIT)done.shift();
     undone.length=0;
   }
   function apply(step){
-    const back=new Map();
+    const back=new Map();back.at=step.at;
     if(step.side)back.side=[step.side[1],step.side[0]];
     restoring=true;
     try{
@@ -82,7 +82,7 @@
   // Gravações da abertura da página não são passos do usuário.
   const arm=()=>setTimeout(()=>{ready=true;},1500);
   document.readyState==='complete'?arm():window.addEventListener('load',arm,{once:true});
-  window.vosUndo={undo,redo,pair,flush:close,size:()=>({undo:done.length+(pending?1:0),redo:undone.length})};
+  window.vosUndo={undo,redo,pair,keys,steps:()=>{close();return done.slice();},flush:close,size:()=>({undo:done.length+(pending?1:0),redo:undone.length})};
 })();
 // Fechar a aba com edição pela metade (Resumo do navio, FIRST/LAST sem Aplicar): o navegador pergunta.
 window.addEventListener('beforeunload',e=>{

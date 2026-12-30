@@ -153,12 +153,16 @@ html body:not(#_) .bloco input[type=checkbox]{width:16px;height:16px;margin:0;ac
 .bloco-previa li{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
 html body:not(#_) .bloco .bloco-alerta{margin-top:var(--s-2);color:var(--amber-text)}
 html body:not(#_) .bloco .bloco-falta{color:var(--text-2)}
-.bloco-acoes{display:flex;gap:var(--s-2)}
+.bloco-acoes{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+.bloco-escolhas{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--s-2)}
+.bloco-marcas{display:flex;flex-wrap:wrap;gap:var(--s-2) var(--s-4)}
+.bloco-marca{display:flex;align-items:center;gap:var(--s-2);font-size:var(--t-3);cursor:pointer}
+html body:not(#_) .bloco .bloco-marca input{flex:none;width:16px;height:16px;min-height:0;margin:0;accent-color:var(--blue-solid)}
 html body:not(#_) .bloco :is(.bloco-principal,.bloco-secundario){height:38px;padding:0 var(--s-4);border:1px solid transparent;border-radius:var(--r-2);font-size:var(--t-4);font-weight:600}
 html body:not(#_) .bloco .bloco-principal{background:var(--blue-solid);color:var(--on-solid)}
 html body:not(#_) .bloco .bloco-principal:hover{background:var(--blue-hover)}
 html body:not(#_) .bloco .bloco-principal:disabled{background:var(--surface-4);color:var(--text-3);cursor:default}
 html body:not(#_) .bloco .bloco-secundario{border-color:var(--line-3);background:var(--surface);color:var(--text)}
-html body:not(#_) .bloco textarea.bloco-texto-passagem{flex:1;min-height:340px;resize:vertical;font-size:var(--t-4)}
+html body:not(#_) .bloco .bloco-painel textarea.bloco-texto-passagem{flex:1;height:min(46vh,420px);min-height:220px;resize:vertical;font-size:var(--t-4)}
 
 @media (max-width:900px){.bloco-topo{flex-wrap:wrap}.bloco-escala{flex:1}.bloco-abas{order:1;flex:1 0 100%;margin-left:0}.bloco-corpo{display:block;overflow-y:auto}.bloco-listas,.bloco-lado{overflow:visible}.bloco-lado{border-left:0;border-top:1px solid var(--line-2)}.bloco-linha{grid-template-columns:1fr 1fr}.bloco-largo{grid-column:1/-1}}

@@ -22,9 +22,9 @@
     if(node&&node!==document.body)node.blur();
     return ()=>{
       const {hour}=window.vosEstado.schedule();
-      const select=picker&&document.querySelector('.sheet-value[data-row="'+hour+'"][data-field="'+picker+'"] select');
+      const select=picker&&document.querySelector('.sheet-value[data-row="'+hour+'"][data-field="'+picker+'"] input');
       if(field)window.vosPeriodSheet.select(hour,field);
-      else if(select)select.focus({preventScroll:true});
+      else if(select){select.focus({preventScroll:true});select.select();}
       else if(remarks)$('phrase-result').focus({preventScroll:true});
       else document.querySelector('#phrase-hours [aria-pressed=true]')?.focus({preventScroll:true});
     };
@@ -38,7 +38,7 @@
       const start=new Date(Per.stamp({...before,hour:0})+step*6*HOUR);
       const next={date:start.toISOString().slice(0,10),shift:start.getUTCHours(),hour:step>0?0:5};
       R.switchHour(next.date,next.shift,next.hour);
-      Est.notify('Escala '+String(next.shift).padStart(2,'0')+'–'+String((next.shift+6)%24).padStart(2,'0')+' · '+next.date.split('-').reverse().join('/'));
+      Est.notify('Período '+String(next.shift).padStart(2,'0')+'–'+String((next.shift+6)%24).padStart(2,'0')+' · '+next.date.split('-').reverse().join('/'));
     }
     restore();
   }

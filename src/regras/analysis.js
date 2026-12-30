@@ -6,7 +6,7 @@
   const regras=window.vosConferencia,{fleet,prefs,bayFor}=window.vosFrota;
   // Palpites: ajudam a revisar, mas não deixam o VOS errado. Vão para Observações, em
   // Conferir VOS, e não contam como pendência em lugar nenhum.
-  const soft=new Set(['drop','repeat','productivity','bay-share','weather','shared-line','yard-load','hsc-no-move','bay-map','n4-hold','detail','outside']);
+  const soft=new Set(['drop','driver-pace','repeat','productivity','bay-share','weather','shared-line','yard-load','hsc-no-move','bay-map','n4-hold','detail','outside']);
   function signature(data){
     const input=JSON.stringify(data);
     let a=2166136261,b=5381;
@@ -102,10 +102,22 @@
     // O navio é conferido inteiro, não importa quem lançou (regra 6). O que veio da planilha só é identificado.
     const taken=Math.max(Number(ship.vos?.handover)||0,Number(options.handover)||0)||null;
     const before=r=>taken!==null&&r.time<taken&&!touched(r);
+    // O "Está certo assim" guarda o texto do aviso. Estes foram reescritos em 30/12/2026: a marca antiga
+    // continua valendo porque a identificação ainda usa o texto de antes. Não tirar.
+    const textoDaMarca=message=>[
+      [/Embarcou (\d+) gearbox(?:es)? a mais do que havia em terra\./,'Saldo insuficiente para o embarque. Gearboxes em falta: $1.'],
+      [/movimento no porão da bay (\S+), mas ninguém lançou a abertura da tampa\. Veja também as bays vizinhas\./,'porão na bay $1 sem abertura registrada nessa bay. Confira bays vizinhas e saldo inicial.'],
+      [/WTH lançado só em alguns ternos\. Os outros também pararam\?/,'Clima registrado em apenas parte dos ternos com atividade.'],
+      [/Duas paradas no mesmo horário\. Sem repetir, dá /,'Há intervalos sobrepostos. O tempo sem repetição é de '],
+      [/HCT incompleto: falta dizer se abriu ou fechou, quantas tampas ou a bay\./,'HCT sem ação, quantidade ou bay identificável.'],
+      [/Falta o guindaste nesta hora\. Escolha em CRANE\./,'Movimento ou paralisação sem guindaste. Selecione o CRANE.'],
+      [/Mais de uma passagem de serviço no período\./,'Mais de uma passagem de serviço na escala.'],
+      [/Confira a carga deste terno até o fim do período\./,'Confira a carga deste terno até o fim da escala.']
+    ].reduce((t,[novo,antigo])=>t.replace(novo,antigo),message);
     function flag(r,level,rule,message,code='',field='',links=[],carry=false,line=''){
       if(!r||(!final&&!r.current&&!carry))return;
       const refs=[...new Set([r,...links])];
-      const id=signature([r.key,rule,code,field,message,signatureOf(refs),settingsSignature]);
+      const id=signature([r.key,rule,code,field,textoDaMarca(message),signatureOf(refs),settingsSignature]);
       if(seen.has(id))return;
       seen.add(id);
       const issue={id,r,level,rule,message,code,field,refs,line,soft:level==='warn'&&soft.has(rule),checked:Boolean(options.checked?.[id]),before:before(r)};
@@ -126,6 +138,7 @@
     regras.quebra(ctx);
     regras.virada(ctx);
     regras.sequencia(ctx);
+    regras.operadores(ctx);
     regras.produtividade(ctx);
     issues.sort((a,b)=>Number(a.checked)-Number(b.checked)||Number(a.level==='warn')-Number(b.level==='warn')||a.r.time-b.r.time||a.r.gang-b.r.gang);
     const pending=issues.filter(i=>!i.checked&&!i.soft);
@@ -201,8 +214,11 @@
   // Está pronto para o servidor? Conta como erro o que o VOS marca como erro e o que a planilha marca com ✖,
   // mesmo que a pessoa tenha respondido "Está certo assim": o Excel não sabe dessa resposta.
   const excelErrors=new Set(['driver','not-requested','crane-share','cntr']);
+  const blocks=i=>i.level==='error'||excelErrors.has(i.rule);
+  // As três listas da conferência, iguais em Conferir VOS, no painel e no número do menu: o que a planilha
+  // marca com ✖, o que vale investigar e o que é só informação. kept: marcado como certo, mas ainda ✖ no Excel.
+  const sort=all=>({excel:groups(all.todo.filter(blocks)),look:groups(all.todo.filter(i=>!blocks(i))),info:groups(all.notes),kept:groups(all.checked.filter(blocks))});
   function verdict(all){
-    const blocks=i=>i.level==='error'||excelErrors.has(i.rule);
     const errors=groups([...all.todo,...all.checked].filter(blocks)).length;
     const warnings=groups([...all.todo.filter(i=>!blocks(i)),...all.notes.filter(i=>i.rule==='blank')]).length+all.vessel.length;
     return {state:!all.hours?'empty':!all.over?'open':errors?'error':warnings?'warn':'ok',errors,warnings,
@@ -229,5 +245,5 @@
     return [...slots.values()].sort((a,b)=>a.time-b.time);
   }
   const throughHour=(ship,schedule)=>analyze(ship,schedule,false,null,stamp(schedule));
-  window.vosAnalysis={noName:window.vosNavio.noName,analyze,whole,verdict,groups,periods,throughHour,stamp,label,dateLabel,shiftKey,keyOf,decodeKey:decode,reloadSettings:()=>{window.vosFrota.reload();bump();},invalidate:bump};
+  window.vosAnalysis={noName:window.vosNavio.noName,analyze,whole,verdict,sort,groups,periods,throughHour,stamp,label,dateLabel,shiftKey,keyOf,decodeKey:decode,reloadSettings:()=>{window.vosFrota.reload();bump();},invalidate:bump};
 })();

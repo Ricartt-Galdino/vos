@@ -31,7 +31,7 @@
   const brief={DISCH:'Desc.',HCM:'Mov. tampa',HCT:'Tempo tampa',HLL:'Qtd. exc.',HLT:'Tempo exc.',CMO:'Transl.',HSC:'Pass. serv.',CBR:'Quebra guind.',WCH:'Rem. praça',WCY:'Fila term.',WCB:'Quebra pátio',SFT:'Segur.',JDL:'Navio / trip.',UNS:'Falha TPAs',CHANGE:'Alter.'};
   const inputs=new Map(),rows=[],totals=new Map();
   const period=el('select');
-  period.setAttribute('aria-label','Escolher escala');
+  period.setAttribute('aria-label','Escolher período');
   const hh=n=>String(n%24).padStart(2,'0');
   for(const start of [7,13,19,1]){
     period.append(new Option(hh(start)+'00 x '+hh(start+6)+'00',String(start)));
@@ -182,7 +182,7 @@
       if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&!event.altKey&&event.key.toLowerCase()==='d'){
         event.preventDefault();
         const above=i>0&&rows[i-1]?.get(code)?.querySelector('input')?.value;
-        if(!above){Est.notify(i?'A hora de cima está vazia nesta coluna.':'Primeira hora da escala · não há hora acima.');return;}
+        if(!above){Est.notify(i?'A hora de cima está vazia nesta coluna.':'Primeira hora do período · não há hora acima.');return;}
         node.value=above;commitPicker(node,i,code);node.select();
         return;
       }
@@ -218,12 +218,12 @@
     copyBar.append(...grid.querySelectorAll('button[data-copy-block]'));
     scroll.before(copyBar);
     grid.classList.add('vos-sheet');
-    grid.setAttribute('role','group');grid.setAttribute('aria-label','Dados por hora da escala');
-    const corner=el('strong','Escala','sheet-band');
+    grid.setAttribute('role','group');grid.setAttribute('aria-label','Dados por hora do período');
+    const corner=el('strong','Período','sheet-band');
     grid.prepend(corner);
     // Keep a single set of editable inputs. Only its grid row changes.
     const columns=['HORA','REQ','CRANE','DRIVER',...E.copyFields.moves,'GUT',...E.copyFields.stops,'TOTAL','CHANGE'];
-    const labelFor=field=>legends[field]||({HORA:'Escala',REQ:'Período',CRANE:'Guindaste',DRIVER:'Operador',GUT:'Auto',TOTAL:'Paradas',CHANGE:'Alteração'})[field];
+    const labelFor=field=>legends[field]||({HORA:'Hora',REQ:'Período',CRANE:'Guindaste',DRIVER:'Operador',GUT:'Auto',TOTAL:'Paradas',CHANGE:'Alteração'})[field];
     const req=el('select','','req-select');
     req.setAttribute('aria-label','Requisição do período');
     for(const value of ['NOT REQUESTED','REQUESTED'])req.append(new Option(value,value));
@@ -241,13 +241,13 @@
         label.onclick=()=>{req.focus();try{req.showPicker?.();}catch{}};
       }
       if(field==='HORA'){
-        label.title='Escolher escala';
-        label.lastChild.textContent='Escala ▾';
+        label.title='Escolher período';
+        label.lastChild.textContent='Período ▾';
         label.append(period);
       }
       grid.append(label);
       if(index>0&&index<4)continue;
-      const total=el('div',index?'':'Total da escala','sheet-sum');
+      const total=el('div',index?'':'Total do período','sheet-sum');
       total.dataset.field=field;
       total.style.gridColumn=index?String(index+1):'1 / 5';
       if(index)totals.set(field,total);
@@ -542,7 +542,7 @@
           const v=valueAt(active-1,code);
           input.value=v;input.dispatchEvent(new Event('input',{bubbles:true}));input.select();
           if(!v)notify('A hora de cima está vazia nesta coluna.');
-        }else notify('Primeira hora da escala · não há hora acima.');
+        }else notify('Primeira hora do período · não há hora acima.');
         return true;
       }
       return false;
@@ -591,11 +591,26 @@
           picker.addEventListener('keydown',event=>{if(event.altKey?event.key==='ArrowDown':event.key?.length===1&&!event.ctrlKey&&!event.metaKey)link();});
           picker.addEventListener('dblclick',()=>{link();picker.select();try{picker.showPicker?.();}catch{}});
           picker.placeholder='—';picker.maxLength=64;picker.dataset.picker=code;
-          picker.addEventListener('focus',()=>{picker.dataset.before=picker.value;picker.select();});
+          picker.addEventListener('focus',()=>{
+            picker.dataset.before=picker.value;picker.select();
+            // Entrou no operador ou no guindaste de outra hora: as Observações e o resto da tela vão junto.
+            if(i!==active){hours.children[i].click();if(document.activeElement!==picker)picker.focus({preventScroll:true});picker.select();}
+          });
           picker.addEventListener('change',()=>commitPicker(picker,i,code));
           // Escolher na lista grava na hora (o valor bate exatamente com uma opção).
           picker.addEventListener('input',()=>{if(optionsFor(code).includes(picker.value))commitPicker(picker,i,code);});
           pickerKeys(picker,i,code);cell.append(picker);
+          if(code==='DRIVER'){
+            // Repete o nome nas horas seguintes que já têm lançamento e estão sem operador.
+            const fill=el('button','↓','repetir-operador');fill.type='button';fill.tabIndex=-1;fill.hidden=true;
+            fill.onclick=()=>{
+              const hours=JSON.parse(fill.dataset.hours||'[]'),slot={...window.vosEstado.context(),...window.vosEstado.schedule(),hour:i},name=Ter.driverAt(slot);
+              if(!name||!hours.length)return;
+              window.vosUndo?.flush();window.gangHours.setDriver(slot,name,hours);window.vosUndo?.flush();
+              Est.notify(name+' em mais '+(hours.length===1?'1 hora':hours.length+' horas')+' · Ctrl+Z desfaz');
+            };
+            cell.append(fill);
+          }
         }else if(code==='CHANGE'){
           const change=el('button');change.type='button';
           change.onclick=()=>{select(i);window.vosStatement.change();};
@@ -608,7 +623,7 @@
     const controls=el('div','','sheet-actions');
     $('summary-drawer').append(controls);
     controls.append(panel.querySelector('.excel-recalculate'));
-    $('summary-drawer').append(el('span','Atalhos na grade · Setas andam  ·  Arraste ou Shift+setas para selecionar  ·  Ctrl+C copia o intervalo  ·  Ctrl+D repete de cima  ·  Puxe o canto da célula para repetir nas outras horas  ·  Botão direito abre o menu  ·  Ctrl+Home e Ctrl+End vão às pontas  ·  Ctrl+V cola do Excel  ·  Ctrl+Z desfaz  ·  Ctrl+Y refaz  ·  Ctrl+M metas  ·  Enter ↓  ·  Shift + Enter ↑  ·  Tab →  ·  Alt + ← → hora  ·  Alt + 1 a 5 terno  ·  Alt + P próxima pendência','sheet-hint'));
+    $('summary-drawer').append(el('span','Atalhos na grade · Setas andam  ·  Arraste ou Shift+setas para selecionar  ·  Ctrl+C copia o intervalo  ·  Ctrl+D repete de cima  ·  Puxe o canto da célula para repetir nas outras horas  ·  Botão direito abre o menu  ·  Ctrl+Home e Ctrl+End vão às pontas  ·  Ctrl+V cola do Excel  ·  Ctrl+Z desfaz  ·  Ctrl+Y refaz  ·  Ctrl+M metas  ·  Enter ↓  ·  Shift + Enter ↑  ·  Tab →  ·  Alt + ← → hora  ·  Alt + 1 a 5 terno  ·  Alt + P Bloco da operação  ·  Alt + T o que falta','sheet-hint'));
   }
   function sheetData(states,slot,requested){
     const summary={TOTAL:0};
@@ -635,7 +650,22 @@
     const m=(hour*60+minute)%1440;
     return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
   }
-  window.vosPeriodSheet={sheetData,select,changeTime};
+  // De onde veio o número: N4, planilha, cálculo da frase ou digitado.
+  let eventsRaw=null,events={};
+  function sourceOf(key,code,value){
+    if(value==null||value===''||!fields.includes(code))return '';
+    const raw=localStorage.getItem('vos-n4-moves-v1')||'{}';
+    if(raw!==eventsRaw){eventsRaw=raw;events=window.vosComum.read('vos-n4-moves-v1');}
+    const kind=Val.originOf(key,code),list=events[key];
+    if((code==='LOAD'||code==='DISCH')&&list?.length){
+      const second=Ter.adjust(key).second,n=list.filter(e=>e.code===code&&(!second||e.eq!==second)).length;
+      return Number(value)===n?'Do N4':kind==='excel'?'Veio da planilha · N4 tem '+n:'Digitado à mão · N4 tem '+n;
+    }
+    const spans=(window.vosFrota.prefs(Per.decode(key)?.id).extra?.[key]?.intervals||[]).filter(i=>i.code===code),at=Per.stamp(Per.decode(key));
+    if(spans.length)return 'Registrado com horário · '+spans.map(i=>window.vosComum.clock(at+i.start*60000)+'–'+window.vosComum.clock(at+i.end*60000)).join(', ');
+    return kind==='excel'?'Veio da planilha':kind==='manual'?'Digitado à mão':'Calculado da frase';
+  }
+  window.vosPeriodSheet={sheetData,select,changeTime,sourceOf};
   // Troca de linha sem nada pular: todas as linhas têm a mesma altura e os valores
   // ficam parados. Só a faixa da linha ativa e o contorno da célula deslizam, por
   // transform (interface.css). Trocar de terno, escala ou navio posiciona direto.
@@ -695,6 +725,14 @@
             if(document.activeElement!==picker)picker.value=name;picker.setAttribute('aria-label','Operador '+r.label);
             picker.title=name?name+' · '+r.label:'Digite o nome ou dê dois cliques para ver a lista · '+r.label;
             cell.classList.toggle('missing-driver',requested&&r.hasData&&!!r.equipment&&!name);
+            picker.placeholder=requested&&r.hasData&&r.equipment&&!name?'Informar':'—';
+            const fill=cell.lastChild,next=[];
+            for(const o of name&&requested?states.slice(r.index+1):[]){
+              if(Ter.driverAt({...slot,hour:o.index}))break;
+              if(o.hasData&&o.equipment)next.push(o.index);
+            }
+            fill.hidden=!next.length;fill.dataset.hours=JSON.stringify(next);
+            fill.title='Repetir '+name+' em '+next.map(n=>states[n].label).join(', ');fill.setAttribute('aria-label',fill.title);
           }else if(code==='CHANGE'){
             // Mostra o que houve e a hora; vazio fica só um "+" discreto.
             const b=cell.firstChild,kind=adjust.change;
@@ -742,7 +780,7 @@
         }
         const help=missing?'Falta tempo':r.invalid.includes(code)?'Valor inválido':r.missingPhrases.includes(code)?'Falta frase':shown;
         const title=code==='CRANE'?'Alterar o guindaste só em '+r.label:
-          r.label+' · '+(code==='TOTAL'?'Total de paradas':Val.descriptions[code]||code)+(help!==''?' · '+help:'');
+          r.label+' · '+(code==='TOTAL'?'Total de paradas':Val.descriptions[code]||code)+(help!==''?' · '+help:'')+(origin?' · '+sourceOf(slotKey,code,value):'');
         if(cell.title!==title)cell.title=title;
       }
     }

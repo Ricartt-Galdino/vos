@@ -42,6 +42,7 @@
     }
     const main=sheets.get('OPERATIONAL BREAKDOWN'),gangs=names.map(n=>sheets.get(n));
     messages(main&&gangs[0]);
+    if(W.isOld(gangs[0].values))throw Error('Esta planilha é do modelo antigo do VOS. Baixar VOS gera uma no modelo atual.');
     const anchors=[],dates=[];
     // Na BASE 4.6 o período inicial dos outros ternos é uma fórmula que copia o da 1ST GANG.
     for(const g of gangs.slice(1).filter(Boolean))g.follows=/<c\s[^>]*?\br="D19"[^>]*><f>(?:'|&apos;)1ST GANG(?:'|&apos;)!\$?D\$?19<\/f>/.test(g.raw);
@@ -70,14 +71,14 @@
     // modelo e o D19 de exemplo não travam a escala. O 1º período é escolhido.
     const fresh=!norm(main.values.C4)&&gangs.every(g=>!g||!g.busy.size&&!g.occupied.has('G7')&&!g.occupied.has('G8'));
     if(fresh){for(const g of gangs)if(g)g.used=false;anchors.length=0;dates.length=0;}
-    if(new Set(anchors).size>1)throw Error('Os ternos preenchidos começam em escalas diferentes. Confira D19 no Excel.');
+    if(new Set(anchors).size>1)throw Error('Os ternos preenchidos começam em períodos diferentes. Confira D19 no Excel.');
     const shift=anchors[0],date=fresh?undefined:dates[0]||W.firstDate(W.timestamp(main.values.C14,epoch),shift);
     return {zip,wb,tabs,strings,main,gangs,epoch,shift,date,fresh,ambiguous:new Set(dates).size>1};
   }
   function plan(book,ship,rows,date,shift,activate){
     const {main,gangs,epoch}=book;
     const start=Per.stamp({date,shift,hour:0});
-    if(!Number.isFinite(start)||!starts.includes(shift)||book.shift&&shift!==book.shift)throw Error('Confira a primeira escala do arquivo.');
+    if(!Number.isFinite(start)||!starts.includes(shift)||book.shift&&shift!==book.shift)throw Error('Confira o primeiro período do arquivo.');
     if(norm(main.values.C4)&&norm(main.values.C4)!==norm(ship.name))throw Error('O arquivo pertence a '+main.values.C4+'. Selecione o navio correspondente.');
     const changes=new Map(),notes=new Set(),preserved=[],log=[],settings=[],held=new Set(),omitted=new Map();
     // Valor do site que não cabe na planilha: a célula fica como está, sem ser apagada.
@@ -155,7 +156,7 @@
         const bare=Nav.onlyRemarks(r,group);
         if(!bare&&(!v.equipment||!r.driver))notes.add(tag+' · Confira guindaste e operador.');
         if(g.occupied.has('H'+j)&&v.equipment&&norm(g.values['H'+j]).replace(/ /g,'')!==v.equipment){
-          notes.add(tag+' · Guindaste diferente no Excel. Linha inteira preservada.');continue;
+          notes.add(tag+' · Guindaste diferente no Excel. Não mexi nessa linha.');continue;
         }
         blocks.add(b);enabled.push(r);hours++;
         if(!bare){put(g,'H'+j,v.equipment);put(g,'I'+j,r.driver);}
@@ -185,7 +186,7 @@
         }
       }
       if((enabled.length||blocks.size||timed||gang===1)&&g.shift!==shift&&!g.follows){
-        if(g.used||g.formula.has('D19')||!activate||(!g.shift&&g.occupied.has('D19')))throw Error('A escala inicial de '+g.name+' não coincide. Confira a escala e a opção para preparar períodos vazios.');
+        if(g.used||g.formula.has('D19')||!activate||(!g.shift&&g.occupied.has('D19')))throw Error('O período inicial de '+g.name+' não coincide. Confira o período e a opção para preparar períodos vazios.');
         put(g,'D19',label(shift),true);
       }
       if(!enabled.length&&!timed)continue;

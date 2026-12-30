@@ -146,13 +146,21 @@
     return Number.isSafeInteger(minutes)&&minutes>=0&&minutes<=1440?Val.format(minutes):null;
   }
   const crane=v=>str(v).toUpperCase().replace(/[\s-]/g,'').replace(/^(STS|MHC)(\d)$/,'$10$2');
+  // Modelo antigo (antes da BASE 4.0): 12 períodos em vez de 16. A tabela PERIOD vem na linha 129,
+  // onde o atual ainda tem períodos, e de AH a AM há contas auxiliares no lugar de TROCA, SAIU e ENTROU.
+  const isOld=c=>str(c.G129).toUpperCase()==='PERIOD';
   function parseGang({result:c,errors},gang,epoch,reference){
+    const old=isOld(c),blocks=old?12:16;
+    if(old){
+      c={...c};errors=new Set([...errors].filter(a=>!/^A[H-M]\d/.test(a)));
+      for(const a of Object.keys(c))if(/^A[H-M]\d/.test(a))delete c[a];
+    }
     for(const [index,col] of cols.entries())if(str(c[col+'14']).toUpperCase()!==codes[index])
       fail('Layout diferente da base VOS no '+gang+'° terno. Confira a coluna '+col+' ('+codes[index]+').');
     const shift=Number(/^(\d{1,2})(?:\s*:?\s*00)?\s*[x×–-]/i.exec(str(c.D19))?.[1]||/^(\d{1,2})[x×]/i.exec(str(c.E19))?.[1]);
     const rows=[],notes=[];
     let lastEquipment='';
-    for(let block=0;block<16;block++){
+    for(let block=0;block<blocks;block++){
       for(let i=0;i<6;i++){
         const n=19+9*block+i,values={},issues=[],bad=[];
         const primary=crane(c['H'+n]),second=crane(c['AJ'+n]);
@@ -202,7 +210,7 @@
           mph.second=second;
           mph.share=c['AH'+(159+n)];
         }
-        if(errors.has('I'+(159+n))||['AM','AK','AL'].some(col=>errors.has(col+n))){
+        if(!old&&errors.has('I'+(159+n))||['AM','AK','AL'].some(col=>errors.has(col+n))){
           mph.error=true;
           issues.push('MPH indisponível · erro de fórmula no Excel');
         }
@@ -265,16 +273,19 @@
       if(Number.isSafeInteger(value)&&value>=0)predicted[code]=value;
     }
     if(Object.keys(predicted).length)ship.predicted=predicted;
-    const groups=[],warnings=[];
+    const groups=[],warnings=[];let old=false,sixth=0;
     for(const [idx,name] of ['1ST','2ND','3RD','4TH','5TH','6TH'].entries()){
       if(!sheets.has(name+'GANG'))continue;
-      const group=parseGang(await load(name+'GANG'),idx+1,epoch,reference);
+      const sheet=await load(name+'GANG'),group=parseGang(sheet,idx+1,epoch,reference);
+      if(isOld(sheet.result))old=true;
+      // Navio antigo que usou o 6º terno abre com os outros cinco, e a abertura avisa.
+      if(idx===5&&old){sixth=group.rows.length;continue;}
       if(idx===5&&group.rows.length)fail('Há registros no 6° terno. O VOS local suporta até cinco ternos por navio.');
       warnings.push(...group.notes.map(s=>group.gang+'° terno · '+s));
       if(group.rows.length)groups.push(group);
     }
     if(!groups.length&&!blank)fail('Nenhum lançamento encontrado. Escolha a planilha preenchida e salva pela equipe.'+(warnings.length?' Confira as fórmulas no Excel.':''));
-    return {ship,groups,warnings};
+    return {ship,groups,warnings,old,sixth};
   }
   // Tipo do arquivo, para levar cada um à tela certa: 'backup' (.json), 'vos'
   // (planilha VOS), 'sheet' (outro Excel, como o MoveEvent) ou 'unknown'.
@@ -287,5 +298,5 @@
       return names.has('1STGANG')&&names.has('OPERATIONALBREAKDOWN')?'vos':'sheet';
     }catch{return 'unknown';}
   }
-  window.vosWorkbook={read:(f,{blank=false}={})=>read(f,false,blank),kind,moves:f=>read(f,true),archive,nodes,rich,cells,cols,codes,firstDate,timestamp};
+  window.vosWorkbook={read:(f,{blank=false}={})=>read(f,false,blank),kind,moves:f=>read(f,true),archive,nodes,rich,cells,isOld,cols,codes,firstDate,timestamp};
 })();

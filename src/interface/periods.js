@@ -571,7 +571,7 @@
     window.vosPeriodView.release();
     const mine=++typing,until=performance.now()+900,min=viewTop(),start=box.getBoundingClientRect().top;
     (function keep(){
-      if(mine!==typing||document.activeElement!==box||document.querySelector('dialog[open]'))return;
+      if(mine!==typing||document.activeElement!==box||document.querySelector('dialog[open]:not(.nao-prende)'))return;
       const now=box.getBoundingClientRect(),top=Math.max(min,Math.min(start,innerHeight-12-now.height)),drift=now.top-top;
       if(Math.abs(drift)>=1)window.scrollBy({top:drift,behavior:'instant'});
       if(performance.now()<until)requestAnimationFrame(keep);

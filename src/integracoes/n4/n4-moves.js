@@ -433,5 +433,5 @@
   }
   const fixes=ship=>readFixes()[ship]||[];
   window.vosN4Fix={move,undo,fixes};
-  window.vosMoves={tally,open,summary,prepare,adopt,apply,parseDate,fields,craneCode,suggestion};
+  window.vosMoves={tally,open,summary,prepare,adopt,apply,parseDate,fields,codeOf,craneCode,suggestion};
 })();

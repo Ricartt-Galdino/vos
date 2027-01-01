@@ -5,6 +5,8 @@
   const {parseHatchMovements,separateOccurrences,canonicalLine,gearVerbs,summarizeOccurrences,hatchBalances,hatchLine,buildOperationPhrase,defaults,addedPhrases}=window.vosOcorrencias;
   const key='vos-phrases-v2';
   const guidedCodes=new Set(['HCT','CMO','HSC','WCH','HLT','GBM']);
+  // Nestas, o clique no botão escreve só a sigla e quem lança completa a frase.
+  const codeOnly=new Set(['GBM','HLT','CBR','WCH','WCY','WCB','SFT','WTH','JDL','UNS','WR','OTH']);
   const uid=()=>globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2);
   let entries=Object.entries(defaults).map(([name,text])=>({id:uid(),name,text}));
   try {
@@ -376,20 +378,16 @@
   const summaryDrawer=document.createElement('dialog');
   summaryDrawer.id='summary-drawer';
   summaryDrawer.setAttribute('aria-label','Resumo de ocorrências');
-  const closeSummary=document.createElement('button');
-  closeSummary.type='button';closeSummary.textContent='Fechar ×';closeSummary.className='summary-dismiss';
-  closeSummary.onclick=()=>summaryDrawer.close();
-  summaryDrawer.onclick=e=>{
-    if(e.target!==summaryDrawer)return;
-    const rect=summaryDrawer.getBoundingClientRect();
-    if(e.clientX<rect.left||e.clientX>rect.right)summaryDrawer.close();
-  };
-  summaryDrawer.append(closeSummary,summaryPanel);
+  summaryDrawer.append(summaryPanel);
   section.append(summaryDrawer);let summaryScope='hour';
   const summaryButton=document.createElement('button');
   summaryButton.type='button';summaryButton.textContent='Resumo de ocorrências';summaryButton.id='open-summary';
   summaryButton.setAttribute('aria-haspopup','dialog');summaryButton.setAttribute('aria-controls',summaryDrawer.id);
-  summaryButton.onclick=()=>{summaryDrawer.showModal();summaryDrawer.scrollTop=0;};
+  // Acompanha a hora de Lançamentos: muda junto quando a pessoa troca de hora ou de terno.
+  summaryButton.onclick=()=>{
+    if(window.vosJanelas.modal())return;
+    window.vosJanelas.abrir(summaryDrawer,{tipo:'ocorrencias',chave:'ocorrencias',unica:true,titulo:'Resumo de ocorrências',curto:'Ocorrências',larg:780,alt:760});
+  };
   summaryDrawer.after(summaryButton);
   function summaryNode(tag,text,className) {
     const node=document.createElement(tag);
@@ -464,12 +462,12 @@
   }
   const movementTotal=values=>(values.LOAD||0)+(values.DISCH||0);
   function openSummaryHour(index) {
-    if(summaryDrawer.open)summaryDrawer.close();
+    window.vosJanelas.ceder(summaryDrawer);
     if(index!==phraseHour)switchHour(phraseDate,phraseShift,index);
     $('phrase-hours').querySelector('[aria-pressed=true]')?.focus();
   }
   function reviewMissingTime(index,code){
-    if(summaryDrawer.open)summaryDrawer.close();
+    window.vosJanelas.ceder(summaryDrawer);
     if(index!==phraseHour)switchHour(phraseDate,phraseShift,index);
     reviewCode=code;reviewKey=contextKey();refreshPhraseHighlight();
     const lines=phraseInput.value.split('\n');
@@ -702,6 +700,17 @@
     window.vosExcel.flashFields(entry.name.trim().toUpperCase());
     typed=true;phraseDone();
   }
+  // Escreve "CBR: " e deixa o cursor no lugar da frase. Sigla que já está sem frase é reaproveitada.
+  function startLine(entry){
+    const code=entry.name.trim().toUpperCase(),result=$('phrase-result'),empty=new RegExp('^'+code+':[ \\t]*$','im');
+    if(!empty.test(result.value)){
+      remember();
+      result.value=groupSameCodes(result.value+(result.value&&!result.value.endsWith('\n')?'\n':'')+code+': ');
+      selected.push(entry.id);lastText=result.value;updateText();window.vosExcel.flashFields(code);
+    }
+    const at=empty.exec(result.value),end=at?at.index+at[0].length:result.value.length;
+    typed=true;result.focus();result.setSelectionRange(end,end);
+  }
   const hatchDialog=document.createElement('dialog');hatchDialog.id='hct-dialog';hatchDialog.setAttribute('aria-labelledby','hct-title');
   hatchDialog.innerHTML='<form id="hct-form"><div class="gang-heading"><div><p>HCT · MOVIMENTAÇÃO DE TAMPAS</p><h2 id="hct-title">O que foi realizado?</h2></div><button type="button" id="hct-close" aria-label="Fechar">✕</button></div><fieldset><legend>Abertura ou fechamento?</legend><div class="hct-options"><label><input type="radio" name="hct-operation" value="Abertura" required> Abertura</label><label><input type="radio" name="hct-operation" value="Fechamento" required> Fechamento</label></div></fieldset><fieldset><legend>Quantas tampas?</legend><div id="hct-quantities"></div><label class="wizard-field" for="hct-quantity">Quantidade (para mais de 5, digite aqui)<input id="hct-quantity" type="number" min="1" step="1" inputmode="numeric" required placeholder="Digite a quantidade"></label></fieldset><label class="wizard-field" for="hct-bay">Bay<input id="hct-bay" type="text" inputmode="numeric" pattern="[0-9]+" maxlength="3" placeholder="Ex.: 62" required></label><div id="hct-preview" role="status">Escolha a operação, a quantidade e informe a bay.</div><div class="gang-actions"><button type="button" id="hct-cancel">Cancelar</button><button type="submit" class="primary">Adicionar frase</button></div></form>';
   document.body.append(hatchDialog);let hatchEntry=null,hatchOpener=null;
@@ -855,7 +864,10 @@
   });
   function renderButtons(){
     $('phrase-buttons').replaceChildren();
-    entries.forEach(e=>{const b=document.createElement('button');b.type='button';labelPhraseButton(b,e);b.title=e.text;b.dataset.id=e.id;b.addEventListener('click',()=>{if(e.name.trim().toUpperCase()==='HCT'){openHatch(e);return;}if(['CMO','HSC','WCH','HLT','GBM'].includes(e.name.trim().toUpperCase())){openOperation(e);return;}appendPhrase(e,formatPhrase(e));});$('phrase-buttons').append(b);});
+    entries.forEach(e=>{const b=document.createElement('button');b.type='button';labelPhraseButton(b,e);b.dataset.id=e.id;const code=e.name.trim().toUpperCase();if(!codeOnly.has(code))b.title=e.text;
+      // 'vos-form' vem dos atalhos do VOS, que abrem a janela já preenchida.
+      const form=()=>{if(code==='HCT')openHatch(e);else if(guidedCodes.has(code))openOperation(e);else appendPhrase(e,formatPhrase(e));};
+      b.addEventListener('vos-form',form);b.addEventListener('click',()=>codeOnly.has(code)?startLine(e):form());$('phrase-buttons').append(b);});
     if(!entries.length){const empty=document.createElement('span');empty.textContent='Nenhum botão cadastrado. Use a aba lateral para adicionar.';$('phrase-buttons').append(empty);}updateText();
   }
   function renderDraft(focusId){
@@ -867,6 +879,7 @@
       const label=document.createElement('label');label.textContent='Nome do botão';const name=document.createElement('input');name.type='text';name.maxLength=40;name.value=entry.name;name.placeholder='Ex.: CBR';name.dataset.entry=entry.id;name.addEventListener('input',()=>{entry.name=name.value;title.textContent=name.value.trim()||'Novo botão';name.removeAttribute('aria-invalid');});label.append(name);card.append(label);
       const guided=guidedCodes.has(entry.name.trim().toUpperCase());name.readOnly=guided;
       const textLabel=document.createElement('label');textLabel.textContent=guided?'Modelo da frase guiada':'Frase ao selecionar';const text=document.createElement('textarea');text.rows=3;text.maxLength=1500;text.value=guided?(entry.template||'{frase}'):entry.text;text.placeholder=guided?'{frase} Observação adicional.':'Ex.: Parada devido à quebra de guindaste.';text.addEventListener('input',()=>{if(guided)entry.template=text.value;else entry.text=text.value;text.removeAttribute('aria-invalid');});textLabel.append(text);card.append(textLabel);
+      if(!guided&&codeOnly.has(entry.name.trim().toUpperCase())){text.value='';text.disabled=true;text.placeholder='O clique escreve só a sigla.';}
       if(guided){const help=document.createElement('small');help.className='guided-template-help';help.textContent='Guiada pelas respostas. Mantenha {frase} no início e adicione seu texto depois. A sigla é fixa para preservar os cálculos.';card.append(help);}
       list.append(card);
       if(entry.id===focusId)requestAnimationFrame(()=>name.focus());

@@ -17,7 +17,7 @@
   const current=(ship,r)=>Val.equipmentFor({id:ship.id,gang:r.gang,equipment:ship.equipment?.[r.gang-1]||''},Per.keyOf(r));
   const fields=['time','code','equipment','unit','from','to','visit','eventId','eventType','exclude'];
   async function readFiles(files){
-    const records=[],cranes=new Map(),visits=new Set(),positions=new Set();
+    const records=[],sheets=[],cranes=new Map(),visits=new Set(),positions=new Set();
     let epoch,signature,map;
     for(const file of files){
       let found=false;
@@ -49,8 +49,12 @@
           const c=cranes.get(id);
           c.first=Math.min(c.first,time);c.last=Math.max(c.last,time);c.times.add(Math.floor(time/hour)*hour);
           const place=[item.from,item.to].map(slot=>/^V-.+-(\d{2,3})\d{4}$/i.exec(String(slot).trim())).find(Boolean);
-          c.moves.push({t:time,bay:place?String(+place[1]):''});
+          const code=N.codeOf(window.vosComum.semAcento(String(item.code??'').trim().toUpperCase())),unit=String(item.unit??'').replace(/\s/g,'').toUpperCase();
+          c.moves.push({t:time,bay:place?String(+place[1]):'',code,id:unit&&JSON.stringify([unit,code,time]),gkey:String(item.eventId??'').trim()});
         }
+        // O N4 escreve no alto quantos itens exportou e quando: serve para conferir o arquivo.
+        const top=table.rows.slice(0,i).flatMap(row=>Object.values(row)).join(' '),made=/(\d{4})-(\d\d)-(\d\d)/.exec(top);
+        sheets.push({name:file.name,rows:table.rows.length-i-1,listed:+(/(\d+)\s+item/i.exec(top)?.[1]??NaN),made:made?Date.UTC(+made[1],made[2]-1,+made[3]):0});
         found=true;
       }
       if(!found)throw Error(file.name+' · Selecione o MoveEvent com Crane CHE, From Position e To Position. Para outros formatos, use Lançamentos → Mais → Outros formatos N4.');
@@ -58,7 +62,7 @@
     if(!visits.size)for(const pos of positions)visits.add(pos);
     if(visits.size>1)throw Error('Há viagens diferentes. Escolha arquivos de uma única viagem.');
     if(!cranes.size||cranes.size>30)throw Error('Confira as colunas de horário, equipamento e exclusão.');
-    return {records,cranes,epoch,map,visit:[...visits][0]};
+    return {records,cranes,epoch,map,visit:[...visits][0],files:sheets};
   }
   function matches(ship,c){
     const gangs=new Set();
@@ -196,7 +200,7 @@
       }
       if(g.swap&&old.change&&old.change!=='TROCA'){g.conflict=true;g.notes.push('Substitui '+old.change+' já lançado nesta hora');}
       if(was&&!pair.includes(was)&&!g.follows){g.conflict=true;g.notes.push('Trocar '+equipment(was)+' nesta hora');}
-      if(g.conflict&&g.added)g.notes.push('Substitui LOAD '+(g.values.LOAD??'—')+' e DISCH '+(g.values.DISCH??'—'));
+      if(g.conflict&&g.added&&(g.values.LOAD!=null||g.values.DISCH!=null))g.notes.push('Substitui LOAD '+(g.values.LOAD??'—')+' e DISCH '+(g.values.DISCH??'—'));
       // Hora já importada, sem baixa nova: fica guardada, e as sugestões dela só entram se a pessoa marcar.
       g.old=!g.added&&!g.swapped&&!g.moved;
       g.selected=!g.blocked&&!g.conflict&&!g.old;
@@ -301,7 +305,7 @@
           .some(m=>resolve(m[1])===from&&resolve(m[2])===bay);
         if(!done){
           const manualCMO=g.values.CMO!=null||/^\s*CMO\s*:/im.test(g.before);
-          g.actions.push({code:'CMO',from,bay,t,on:!manualCMO&&!!last&&t-last.t<=hour&&(last.gang==null||last.gang===g.r.gang),casaria:false});
+          g.actions.push({code:'CMO',eq,from,bay,t,on:!manualCMO&&!!last&&t-last.t<=hour&&(last.gang==null||last.gang===g.r.gang),casaria:false});
         }
       }
       const key=g.r.time+'@'+bay;
@@ -313,6 +317,15 @@
         seenHatches.add(key+'@'+zone);
         g.actions.push({code:'HCT',bay,t,opening,qty:'',open});
       }
+    }
+    // Uma baixa só em outra bay, entre duas da mesma bay, costuma ser erro de quem baixou: o translado fica por conta da pessoa.
+    const paths=new Map();
+    for(const e of sorted(stream)){if(!e.bay)continue;if(!paths.has(e.eq))paths.set(e.eq,[]);paths.get(e.eq).push({t:e.t,bay:resolve(e.bay)});}
+    for(const g of groups)for(const a of g.actions){
+      if(a.code!=='CMO')continue;
+      const path=paths.get(a.eq),i=path.findIndex(x=>x.t===a.t&&x.bay===a.bay),alone=n=>n>0&&path[n+1]&&path[n-1].bay===path[n+1].bay&&path[n].bay!==path[n-1].bay;
+      const n=alone(i)?i:alone(i-1)?i-1:-1;
+      if(n>0){a.lone=path[n].bay;a.on=false;}
     }
   }
   function phrases(g){
@@ -397,13 +410,13 @@
       }
     }
   }
-  const changed=g=>g.selected&&!g.blocked&&(g.added||g.swapped||g.moved||phrases(g).length||g.setStart);
+  const changedHour=g=>g.selected&&!g.blocked&&(g.added||g.swapped||g.moved||phrases(g).length||g.setStart);
   function remarks(g,lines){
     const existing=g.before?g.before.split('\n'):[];
     return R.groupSameCodes([existing.join('\n'),...lines].filter(Boolean).join('\n'));
   }
   function apply(result){
-    const {ship,groups}=result,chosen=groups.filter(changed),adopted=(result.changes||[]).filter(c=>c.on);
+    const {ship,groups}=result,chosen=groups.filter(changedHour),adopted=(result.changes||[]).filter(c=>c.on);
     if(!chosen.length&&!result.filled&&!adopted.length)throw Error('Nenhuma alteração selecionada.');
     const plan=JSON.parse(JSON.stringify(result.plan)),d=plan.data;
     linkHours(ship,d,chosen,result.leaves);
@@ -453,6 +466,11 @@
   function toggle(node,text){
     const wrap=el('label','','af-inline');wrap.append(node,document.createTextNode(text));return wrap;
   }
+  const draws={file:'M13 2H5v20h14V8zM13 2v6h6M8 12h8M8 16h8',arrow:'M4 12h16m-6-6 6 6-6 6',info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v6M12 7v.1',swap:'M3 8h18l-5-5m5 13H3l5 5',go:'M9 5l7 7-7 7',ok:'M4 12l5 5L20 6',time:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2',links:'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',eye:'M2 12Q12 -3 22 12Q12 27 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'};
+  function icon(name){
+    const box=el('span','','rv-icone');box.setAttribute('aria-hidden','true');
+    box.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+draws[name]+'"/></svg>';return box;
+  }
   const dateTime=t=>Per.dateLabel(t)+' · '+clock(t);
   const color=['','var(--terno-1)','var(--terno-2)','var(--terno-3)','var(--terno-4)','var(--terno-5)'];
   let version=0,requestedShip='';
@@ -466,18 +484,36 @@
   const drawer=el('dialog','','deck-import'),anchor=document.createComment('N4');
   drawer.setAttribute('aria-label','Atualizar movimentos N4');
   page.before(anchor);document.body.append(drawer);
-  const back=btn('← Voltar ao preenchimento',()=>drawer.close());
-  drawer.append(back);
+  const J=window.vosJanelas;
+  let renovar=()=>{},mexeu=false;
   function restore(){
     if(page.parentNode!==drawer)return;
     version++;anchor.after(page);page.hidden=true;
-    window.dispatchEvent(new CustomEvent('vos-analysis-ship',{detail:''}));
+    renovar=()=>{};mexeu=false;
     P.refresh();
   }
-  drawer.addEventListener('close',restore);
+  drawer.addEventListener('close',()=>{if(!drawer.open)restore();});
+  let requestedShipOpen='';
+  // Um lançamento feito em outro lugar muda a base da prévia: ela é refeita, com as escolhas da pessoa.
+  let refazer=0;
+  function dadosMudaram(){
+    if(!drawer.open)return;
+    clearTimeout(refazer);refazer=+setTimeout(()=>{
+      if(!drawer.open)return;
+      if(/** @type {Element|null} */(document.activeElement)?.matches('.deck-import :is(input,select,textarea)'))return dadosMudaram();
+      const y=drawer.scrollTop;renovar();drawer.scrollTop=y;
+    },160);
+  }
+  for(const nome of ['vos-context','vos-records-synced','vos-equipment-updated','vos-rates-updated','vos-analysis-settings'])window.addEventListener(nome,dadosMudaram);
   window.vosAutomatic.inline=(id,files)=>{
-    requestedShip=id;drawer.append(page);page.hidden=false;
-    start(files);drawer.showModal();page.querySelector('.af-file button')?.focus();drawer.scrollTop=0;
+    // Uma importação por vez: a que está aberta não é trocada por engano.
+    if(drawer.open&&!files){J.de(drawer)?.mostrar();if(requestedShipOpen===id)return;if(J.de(drawer)?.o.podeFechar())return Est.notify('Conclua ou descarte a importação aberta antes de começar outra.');}
+    else if(drawer.open&&J.de(drawer)?.o.podeFechar()){J.de(drawer).mostrar();return Est.notify('Conclua ou descarte a importação aberta antes de começar outra.');}
+    requestedShip=id;requestedShipOpen=id;mexeu=false;drawer.append(page);page.hidden=false;
+    start(files);
+    const nome=Fro.fleet().find(s=>s.id===id)?.name,texto={titulo:'Importar MoveEvent'+(nome?' · '+nome:''),curto:'Importar N4'};
+    J.abrir(drawer,{tipo:'importar',chave:'importar',unica:true,larg:1160,alt:800,...texto,podeFechar:()=>mexeu?'A importação ainda não foi concluída.':'',aoVoltar:()=>renovar()}).rotular(texto);
+    page.querySelector('.af-file button')?.focus();drawer.scrollTop=0;
   };
   function knownShips(fleet,visit){
     if(!visit)return [];
@@ -521,26 +557,44 @@
     // O que a pessoa preencheu acompanha o guindaste e a hora, não o terno: trocar o terno ou responder
     // a uma pergunta de troca não pode zerar tampas, translados nem tempos.
     const hourDraft=g=>[g.r.time,g.eq,g.cut?.change||''].join('@'),actionDraft=a=>[a.code,a.t,a.bay,a.opening??'',a.from??''].join('@');
+    // O que a pessoa já fez nesta conferência: aba, hora aberta e quadros abertos.
+    let chosen=false,linksOpen=false,previewOpen=false,movesOpen=false,appliedRows=[],steps=[],totals=null,totalsShip='';
+    const hours=new Map(),oldOpen=new Set();
+    renovar=()=>{
+      const agora=Fro.fleet(),id=picker.value;
+      if(!agora.some(s=>s.id===id))return void J.de(drawer)?.fechar(true);
+      fleet.splice(0,fleet.length,...agora);if(input&&content.querySelector('.rv-rodape'))render(true);
+    };
+    content.addEventListener('change',()=>{mexeu=true;});content.addEventListener('input',()=>{mexeu=true;});
+    content.addEventListener('click',e=>{if(/** @type {Element} */(e.target).closest('button:not(.rv-abre,.rv-terno,.rv-link)')&&content.querySelector('.rv-rodape'))mexeu=true;});
     function render(keepLinks=false){
 
       const ship=fleet.find(s=>s.id===picker.value);
-      window.dispatchEvent(new CustomEvent('vos-analysis-ship',{detail:ship.id}));
+      // Em janela, a importação não muda o navio que está em Lançamentos.
+      if(page.parentNode!==drawer)window.dispatchEvent(new CustomEvent('vos-analysis-ship',{detail:ship.id}));
       if(!input)return;
       if(input.matches.length&&!input.matches.includes(ship.id)){
         content.replaceChildren(el('p','Viagem vinculada a '+fleet.filter(s=>input.matches.includes(s.id)).map(s=>s.name).join(' / ')+'. Confira o navio.','af-error'));
         return;
       }
+      const focused=content.contains(document.activeElement)&&document.activeElement.getAttribute('aria-label');
+      status.textContent='';
       const cranes=[...input.cranes.values()];
+      if(!keepLinks||totalsShip!==ship.id){totals=arrivals(ship,cranes);totalsShip=ship.id;}
       if(!keepLinks){
-        applied.clear();drafts.clear();activeId='';
+        applied.clear();drafts.clear();hours.clear();oldOpen.clear();activeId='';appliedRows=[];steps=[];chosen=linksOpen=previewOpen=movesOpen=false;
         for(const c of cranes)c.gang=matches(ship,c)||'';
-        input.swaps=swaps(ship,input).map(s=>({...s,yes:known(ship,s)??(refused(ship).includes(s.id)?false:undefined)}));
-        input.changes=[];
+        input.swaps=[];input.changes=[];
+      }
+      // Os dois guindastes no mesmo terno e na mesma hora também podem ser troca que a bay não mostrou.
+      for(const s of swaps(ship,{cranes:new Map(cranes.map(c=>[c.id,{...c,gang:Number(c.gang)||c.gang}]))})){
+        if(input.swaps.some(o=>o.id===s.id))continue;
+        const yes=known(ship,s)??(refused(ship).includes(s.id)?false:undefined);
+        // Sem resposta, a hora já aparece como troca; importar só depois do sim.
+        input.swaps.push({...s,yes:yes??true,ask:yes===undefined});
       }
       input.changes=S.find(ship,input);
       for(const s of input.changes)if(s.yes===undefined&&refused(ship).includes(s.id))s.yes=false;
-      const swapBox=swapQuestions(ship);
-      if([...input.swaps,...input.changes].some(s=>s.yes===undefined)){content.replaceChildren(swapBox);return;}
       // Guindastes ligados por uma troca viram uma conferência só, no mesmo terno.
       // Quem veio de outro terno entra na mesma conferência, mas cada terno (set) tem a sua escolha.
       const units=cranes.map(c=>({sets:[[c]]}));
@@ -556,189 +610,260 @@
         for(const set of u.sets)set.sort((a,b)=>a.first-b.first);
         u.sets.sort((a,b)=>a[0].first-b[0].first);u.cranes=u.sets.flat();u.id=u.cranes[0].id;
         u.name=()=>u.sets.map(set=>set.map(c=>c.eq?equipment(c.eq):c.id).join(' → ')).join(' + ');
+        const has=eq=>u.cranes.some(c=>c.eq===eq);
+        u.swaps=input.swaps.filter(s=>has(s.second)||s.yes&&has(s.first));
+        u.moves=input.changes.filter(s=>has(s.eq)||s.yes===undefined&&has(s.follow));
+        u.asks=()=>[...u.swaps.filter(s=>s.ask),...u.moves.filter(s=>s.yes===undefined)];
       }
-      if(!units.some(u=>u.id===activeId))activeId=units[0].id;
-      const panel=el('section','','af-box'),grid=el('div','','af-cranes'),review=el('div');
-      const tabs=el('div','','af-picker');
-      panel.classList.add('af-choose');panel.append(tabs,grid);content.replaceChildren(...(swapBox?[swapBox]:[]),panel,review);
       const choices=[['','Escolher terno'],...Array.from({length:5},(_,i)=>[i+1,(i+1)+'° TERNO']),['auto','Seguir horários do VOS'],['skip','Ignorar equipamento']];
-      const unitNow=()=>units.find(u=>u.id===activeId);
-      let unit=unitNow(),active=unit.cranes[0];
-      function switchTo(id){
-        activeId=id;render(true);if(drawer.open)drawer.scrollTop=0;else window.scrollTo({top:0});
-      }
-      // O que cada equipamento traz de novo. Sem novidade, ele não entra na fila de conferência.
-      const news=new Map(),look=u=>{
-        if(u.cranes.every(c=>c.gang==='skip'))return {added:0,extra:0};
-        if(u.sets.some(set=>!set[0].gang))return null;
-        try{
-          const r=readUnit(u);
-          return {added:r.groups.reduce((n,g)=>n+g.added,0),extra:r.changes.length+r.groups.filter(g=>g.conflict||g.blocked||g.swapped||g.moved).length,changes:r.changes.length};
-        }catch{return null;}
-      };
       const readUnit=u=>preview(ship,{...input,every:input.records,records:input.records.filter(row=>u.cranes.some(c=>c.id===N.craneCode(row.equipment))),cranes:new Map(u.cranes.map(c=>[c.id,c]))});
-      const quiet=u=>{const n=news.get(u.id);return !!n&&!n.added&&!n.extra;};
       let previous={};
       try{previous=JSON.parse(localStorage.getItem('vos-n4-moves-v1')||'{}');}catch{}
-      const fill=u=>{
-        const share=()=>{
-          for(const set of u.sets)for(const other of set)other.gang=set[0].gang;
-          // Quem entrou por uma troca fica no terno em que o outro estava naquele momento.
-          for(const s of input.swaps.filter(s=>s.yes).sort((a,b)=>a.start-b.start)){
-            const next=u.cranes.find(x=>x.eq===s.second);
-            if(next&&next.first>=s.start&&Number(next.gang))next.gang=S.gangAt(input,s.first,s.start)||next.gang;
-          }
-        };
+      const shifted=set=>input.changes.some(s=>s.yes&&s.kind==='T'&&set.some(x=>x.eq===s.eq));
+      const share=u=>{
+        for(const set of u.sets)for(const other of set)other.gang=set[0].gang;
+        // Quem entrou por uma troca fica no terno em que o outro estava naquele momento.
+        for(const s of input.swaps.filter(s=>s.yes).sort((a,b)=>a.start-b.start)){
+          const next=u.cranes.find(x=>x.eq===s.second);
+          if(next&&next.first>=s.start&&Number(next.gang))next.gang=S.gangAt(input,s.first,s.start)||next.gang;
+        }
+      };
+      for(const u of units){
         for(const set of u.sets){
-          const c=set[0],joined=set.length>1,shifts=input.changes.some(s=>s.yes&&s.kind==='T'&&set.some(x=>x.eq===s.eq));
+          const c=set[0],joined=set.length>1,shifts=shifted(set);
           if(!keepLinks||!c.gang||Number(c.gang)>5||(joined||shifts)&&!Number(c.gang)&&c.gang!=='skip')
             c.gang=shifts&&S.origin(ship,input,c.eq)||(joined?jointGang(ship,set):matches(ship,c))||recentGang(ship,c,previous);
           if(shifts&&c.gang==='auto')c.gang='';
         }
-        share();news.set(u.id,look(u));return share;
-      };
-      const shares=new Map(units.map(u=>[u.id,fill(u)]));
-      if(!keepLinks&&quiet(unit)){
-        activeId=(units.find(u=>!quiet(u))||unit).id;unit=unitNow();active=unit.cranes[0];
+        share(u);
+        // O que o equipamento traz de novo. Sem novidade, ele não entra na fila de conferência.
+        u.skip=u.sets.every(set=>set[0].gang==='skip');u.open=u.sets.some(set=>!set[0].gang);
+        u.news=u.skip?{added:0,extra:0,gangs:[]}:null;
+        if(!u.skip&&!u.open)try{
+          const r=readUnit(u);
+          u.news={added:r.groups.reduce((n,g)=>n+g.added,0),extra:r.changes.length+r.groups.filter(g=>g.conflict||g.blocked||g.swapped||g.moved).length,changes:r.changes.length,gangs:[...new Set(r.groups.map(g=>g.r.gang))]};
+        }catch{}
+        u.quiet=!!u.news&&!u.news.added&&!u.news.extra&&!u.asks().length;
+        const own=[...new Set(u.sets.map(set=>Number(set[0].gang)).filter(Boolean))];
+        u.gangs=own.length?own:(u.news?.gangs||[]);
+        u.label=u.gangs.length?u.gangs.map(g=>g+'º').join(' + ')+(u.gangs.length>1?' ternos':' terno'):'';
+      }
+      units.sort((a,b)=>(a.gangs[0]||9)-(b.gangs[0]||9)||a.cranes[0].first-b.cranes[0].first);
+      if(!chosen||!units.some(u=>u.cranes.some(c=>c.id===activeId)))activeId=(units.find(u=>!u.quiet&&!applied.has(u.id))||units[0]).id;
+      const unit=units.find(u=>u.cranes.some(c=>c.id===activeId));activeId=unit.id;
+      const following=()=>units.find(u=>u!==unit&&!applied.has(u.id)&&!u.skip&&!u.quiet);
+
+      const card=el('section','','rv'),review=el('div');
+      card.style.setProperty('--gang',color[unit.gangs[0]]||'var(--blue)');
+      card.append(header(ship,cranes));
+      const tabs=el('div','','rv-ternos');
+      for(const u of units){
+        const tab=btn('',()=>{if(u!==unit||applied.has(u.id))switchTo(u.id);},'rv-terno'),done=applied.has(u.id);
+        tab.dataset.crane=u.id;tab.setAttribute('aria-pressed',String(u===unit));
+        tab.style.setProperty('--gang',color[u.gangs[0]]||'var(--blue)');
+        tab.append(el('b',u.label||(u.skip?'Ignorado':'Sem terno')),el('span',u.name()));
+        const n=u.news;
+        if(done){const ok=el('em','✓');ok.title='Já importado';tab.append(ok);}
+        else if(n)tab.append(el('em',n.added?String(n.added):n.extra?n.extra+' a conferir':'sem novidade'));
+        if(!done&&(u.asks().length||u.open)){const dot=el('i');dot.title=u.open?'Falta escolher o terno':'Pergunta sem resposta';tab.append(dot);}
+        tabs.append(tab);
+      }
+      const need=units.some(u=>u.open),links=el('div','','rv-vinculos'),show=need||linksOpen;
+      const toggleLinks=btn('Vínculos',()=>{linksOpen=!show;render(true);},'rv-link rv-abre-vinculos');
+      toggleLinks.prepend(icon('links'));toggleLinks.disabled=need;toggleLinks.setAttribute('aria-expanded',String(show));tabs.append(toggleLinks);
+      card.append(tabs);
+      if(show){
+        links.append(el('p',need?'O N4 informa só o guindaste. Diga em que terno cada um trabalhou.':'Em que terno cada guindaste trabalhou.'));
+        for(const u of units)for(const set of u.sets)links.append(linkBox(u,set));
+        card.append(links);
       }
       overview();
-      for(const u of units){
-        const c=u.cranes[0],share=shares.get(u.id);
-        const tab=btn('',()=>{if(c!==active)switchTo(c.id);});
-        tab.setAttribute('aria-pressed',String(c===active));
-        tab.dataset.crane=c.id;
-        tabs.append(tab);
-        const rename=()=>{
-          const n=news.get(u.id);tab.textContent=(applied.has(c.id)?'✓ ':'')+u.name();tab.classList.toggle('af-quieto',quiet(u)&&!applied.has(c.id));
-          if(!applied.has(c.id)&&n)tab.append(el('small',n.added?'+'+n.added:n.extra?n.extra+' a conferir':'sem novidade'));
-        };
-        rename();
-        if(c!==active)continue;
-        const refreshes=[];
-        grid.classList.toggle('af-pair',u.sets.length>1);
-        for(const set of u.sets){
-        const c=set[0],joined=set.length>1,shifts=input.changes.some(s=>s.yes&&s.kind==='T'&&set.some(x=>x.eq===s.eq));
-        const box=el('div','','af-link'),meta=el('div');
+      card.append(review);
+      content.replaceChildren(card,fileLine());
+      run();
+      if(focused)content.querySelector('[aria-label="'+CSS.escape(focused)+'"]')?.focus({preventScroll:true});
+
+      function switchTo(id){
+        activeId=id;chosen=true;previewOpen=movesOpen=false;render(true);if(drawer.open)drawer.scrollTop=0;else window.scrollTo({top:0});
+      }
+      function linkBox(u,set){
+        const c=set[0],joined=set.length>1,shifts=shifted(set);
+        const box=el('div','','rv-vinculo'),meta=el('div');box.style.setProperty('--gang',color[c.gang]||'var(--line-3)');
         const known=N.suggestion(c.id),shown=joined?set.map(x=>equipment(x.eq)).join(' → '):known?equipment(known):c.id;
-        if(!known&&!joined||u.sets.length>1)meta.append(el('strong',shown));
-        meta.append(el('span',clock(c.first)+' – '+clock(Math.max(...set.map(x=>x.last)))+(shifts?' · terno em que começou':'')));
+        meta.append(el('strong',shown),el('span',clock(c.first)+' – '+clock(Math.max(...set.map(x=>x.last)))+(shifts?' · terno em que começou':'')));
+        const again=()=>{linksOpen=true;share(u);render(true);};
         const eq=select(Val.equipmentOptions.map(id=>[id,id?equipment(id):'Equipamento']),c.eq,'Equipamento '+c.id);
         // Código conhecido já diz qual é o equipamento: só falta o terno.
-        eq.hidden=joined||!!known;box.classList.toggle('af-known',eq.hidden);
+        eq.hidden=joined||!!known;
+        eq.onchange=()=>{c.eq=eq.value;c.gang=matches(ship,c);again();};
         const gang=select(joined||shifts?choices.filter(([k])=>k!=='auto'):choices,c.gang,'Terno de '+shown);
-        const refresh=()=>{box.style.setProperty('--gang',color[c.gang]||'var(--line-3)');rename();};
-        eq.onchange=()=>{c.eq=eq.value;c.gang=matches(ship,c);share();if(askAgain())return;news.set(u.id,look(u));overview();gang.value=c.gang;refresh();run();};
-        gang.onchange=()=>{c.gang=gang.value;share();if(askAgain())return;news.set(u.id,look(u));overview();for(const f of refreshes)f();run();};
-        refreshes.push(refresh);refresh();box.append(meta,eq,gang);
+        gang.onchange=()=>{c.gang=gang.value;again();};
+        box.append(meta,eq,gang);
         // O VOS não percebeu, mas o guindaste mudou de terno: a pessoa aponta em qual mudança de bay foi.
         const spots=joined||!c.eq||c.gang==='skip'?[]:S.places(ship,input,c.eq);
         if(spots.length){
           const pick=select([['','Mudou de terno?'],...spots.map((s,i)=>[String(i),clock(s.start)+' · bay '+s.from+' → '+s.bay])],'','Mudou de terno · '+shown);
-          pick.className='af-shift';
           pick.onchange=()=>{const s=spots[pick.value];if(!s)return;input.changes=input.changes.filter(x=>x.id!==s.id);input.changes.push(s);render(true);};
           box.append(pick);
         }
-        grid.append(box);
-        }
+        return box;
       }
-
-      // Uma linha com o que o arquivo traz, somando todos os equipamentos.
+      // Só aparece quando há algo além de baixas novas: nada novo, ou baixas que mudaram no N4.
       function overview(){
-        const list=[...news.values()].filter(Boolean),sum=k=>list.reduce((n,x)=>n+(x[k]||0),0),still=units.filter(quiet).length;
+        const list=units.map(u=>u.news).filter(Boolean),sum=k=>list.reduce((n,x)=>n+(x[k]||0),0),still=units.filter(u=>u.quiet).length;
         const added=sum('added'),changed=sum('changes');
-        const text=added||sum('extra')?[added?(added===1?'1 baixa nova':added+' baixas novas'):'Nenhuma baixa nova',changed&&(changed===1?'1 mudou no N4':changed+' mudaram no N4'),still&&(still===1?'1 equipamento sem novidade':still+' equipamentos sem novidade')].filter(Boolean).join(' · ')
-          :list.length===units.length?'Nada novo neste arquivo. Tudo o que ele traz já está no VOS.':'';
-        news.line??=el('p','','af-novidades');news.line.textContent=text;news.line.hidden=!text||units.length<2&&!!(added||sum('extra'));
-        if(!news.line.isConnected)tabs.before(news.line);
+        const text=changed?[added?(added===1?'1 baixa nova':added+' baixas novas'):'Nenhuma baixa nova',changed===1?'1 mudou no N4':changed+' mudaram no N4',still&&(still===1?'1 equipamento sem novidade':still+' equipamentos sem novidade')].filter(Boolean).join(' · ')
+          :!added&&!sum('extra')&&!applied.size&&list.length===units.length?'Nada novo neste arquivo. Tudo o que ele traz já está no VOS.':'';
+        if(text)card.append(el('p',text,'af-novidades'));
       }
-      // Os dois guindastes no mesmo terno e na mesma hora: pode ser troca que a bay não mostrou.
-      function askAgain(){
-        const fresh=swaps(ship,{cranes:new Map(cranes.map(c=>[c.id,{...c,gang:Number(c.gang)||c.gang}]))}).filter(s=>!input.swaps.some(o=>o.id===s.id));
-        input.swaps.push(...fresh.map(s=>({...s,yes:known(ship,s)})));
-        const asks=S.find(ship,input).some(s=>s.yes===undefined&&!input.changes.some(o=>o.id===s.id)&&!refused(ship).includes(s.id));
-        // Com o terno de destino vindo do outro guindaste, o quadro das respostas também muda.
-        const again=fresh.length>0||asks||input.changes.some(s=>s.yes);
-        if(again)render(true);
-        return again;
-      }
-      const following=()=>units.map(u=>({id:u.id,name:u.name(),gang:u.sets.every(set=>set[0].gang==='skip')?'skip':''})).find(u=>u.id!==unit.id&&!applied.has(u.id)&&u.gang!=='skip'&&!quiet(units.find(x=>x.id===u.id)));
       function run(){
-        review.replaceChildren();status.textContent='';
-        const roots=unit.sets.map(set=>set[0]),ignored=roots.every(c=>c.gang==='skip');
-        if(ignored||roots.some(c=>!c.gang)){
-          review.append(el('div',ignored?'Equipamento ignorado. Selecione outro acima.':'Escolha o terno de '+unit.name()+' para conferir os horários.','af-prompt'));return;
-        }
-        try{
-          const result=readUnit(unit);
-          // Rebuild against the latest stored balances, carrying only unsaved choices.
-          for(const g of result.groups){
-            const prior=drafts.get(hourDraft(g));
-            // A marca da hora só vale se a situação é a mesma: o conflito de um terno não desmarca o outro.
-            if(prior&&!g.blocked&&!prior.blocked&&!!g.conflict===!!prior.conflict)g.selected=prior.selected;
-            if(prior&&g.start)g.setStart=prior.setStart;
-            if(prior?.times)g.times={...prior.times};
-            for(const a of g.actions){
-              const old=drafts.get(actionDraft(a));
-              a.auto=a.on;
-              if(!old)continue;
-              if(a.code==='HCT')a.qty=old.qty;
-              else{a.casaria=old.casaria;if(old.auto===a.auto)a.on=old.on;}
-            }
-          }
-          for(const g of result.groups){
-            drafts.set(hourDraft(g),g);
-            for(const a of g.actions)drafts.set(actionDraft(a),a);
-          }
-          renderReview(review,result,unit.name(),()=>{
-            for(const g of result.groups){drafts.delete(hourDraft(g));for(const a of g.actions)drafts.delete(actionDraft(a));}
-            applied.add(active.id);
-            const next=following();
-            if(!next){tabs.querySelector('[aria-pressed=true]').textContent='✓ '+unit.name();return;}
-            Est.notify(unit.name()+' aplicado. Agora '+next.name+'.');switchTo(next.id);
-          },following);
-        }catch(e){status.textContent=e.message;}
-      }
-      run();
-    }
-    function swapQuestions(ship){
-      if(!input.swaps.length&&!input.changes.length)return null;
-      const box=el('section','','af-box af-swaps');
-      for(const s of input.swaps){
-        const row=el('div','','af-swap'),text=el('div'),answers=el('div','','af-swap-answers');
-        const a=equipment(s.first),b=equipment(s.second),answer=yes=>{
-          s.yes=yes;remember(ship,s.id,!yes);
-          // Desfeita a ligação, cada guindaste volta a procurar o próprio terno.
-          if(!yes)for(const c of input.cranes.values())if([s.first,s.second].includes(c.eq))c.gang=matches(ship,c)||'';
-          render(true);
+        const cards=()=>[...unit.swaps.map(s=>swapCard(ship,s)),...unit.moves.map(s=>changeCard(ship,s))];
+        const plain=text=>{
+          const box=el('div','','rv-vazio');box.append(el('p',text));
+          const list=cards();if(list.length){const ask=el('div','','rv-perguntas');ask.append(...list);box.append(ask);}
+          review.append(box);
         };
-        const facts=[Per.label(s.time),s.bay&&'bay '+s.bay,a+' parou às '+clock(s.stop)+' e '+b+' começou às '+clock(s.start)].filter(Boolean).join(' · ');
-        if(s.yes===undefined){
-          text.append(el('strong','Houve troca de guindaste? '+a+' → '+b),el('span',facts));
-          answers.append(btn('Sim, houve troca',()=>answer(true),'af-primary'),btn('Não',()=>answer(false)));
-        }else if(s.yes){
-          text.append(el('strong','Troca de guindaste · '+a+' → '+b),el('span',facts));
-          if(s.minute){
-            const time=el('input');time.type='time';time.value=clock(s.time+s.minute*60000);time.title='O tempo parado antes dela fica com o '+a+'.';
-            time.onchange=()=>{
-              const [h,m]=time.value.split(':').map(Number),n=(h*60+m-s.time/60000%1440+1440)%1440;
-              if(!(n>0&&n<60)){time.value=clock(s.time+s.minute*60000);status.textContent='A troca precisa ser dentro de '+Per.label(s.time)+'.';return;}
-              s.minute=n;render(true);
-            };
-            answers.append(label('Hora da troca',time));
+        if(unit.skip)return plain('Equipamento ignorado nesta importação.');
+        if(unit.open)return plain('Escolha o terno de '+unit.name()+' para conferir os horários.');
+        let result;
+        try{result=readUnit(unit);}catch(e){status.textContent=e.message;return plain('Resolva o aviso acima para conferir as horas de '+unit.name()+'.');}
+        // Rebuild against the latest stored balances, carrying only unsaved choices.
+        for(const g of result.groups){
+          const prior=drafts.get(hourDraft(g));
+          // A marca da hora só vale se a situação é a mesma: o conflito de um terno não desmarca o outro.
+          if(prior&&!g.blocked&&!prior.blocked&&!!g.conflict===!!prior.conflict)g.selected=prior.selected;
+          if(prior&&g.start)g.setStart=prior.setStart;
+          if(prior?.times)g.times={...prior.times};
+          for(const a of g.actions){
+            const old=drafts.get(actionDraft(a));
+            a.auto=a.on;
+            if(!old)continue;
+            if(a.code==='HCT'){a.qty=old.qty;a.none=old.none;}
+            else{a.casaria=old.casaria;if(old.auto===a.auto)a.on=old.on;}
           }
-          answers.append(btn('Não houve troca',()=>answer(false),'af-reset'));
-        }else{
-          text.append(el('span','Sem troca entre '+a+' e '+b+' em '+Per.label(s.time)+'.'));
-          answers.append(btn('Houve troca',()=>answer(true),'af-reset'));
         }
-        row.append(text,answers);box.append(row);
+        for(const g of result.groups){
+          drafts.set(hourDraft(g),g);
+          for(const a of g.actions)drafts.set(actionDraft(a),a);
+        }
+        renderReview(review,result,{unit,following,
+          title:[unit.label,unit.name()].filter(Boolean).join(' · '),
+          cards:g=>[...unit.swaps.filter(s=>home(result.groups,s)===g).map(s=>swapCard(ship,s)),...unit.moves.filter(s=>home(result.groups,s)===g).map(s=>changeCard(ship,s))],
+          asked:g=>unit.asks().find(s=>home(result.groups,s)===g),
+          hour:{get:()=>hours.get(unit.id),set:k=>hours.set(unit.id,k)},
+          old:{get:()=>oldOpen.has(unit.id),set:on=>on?oldOpen.add(unit.id):oldOpen.delete(unit.id)},
+          preview:{get:()=>previewOpen,set:on=>{previewOpen=on;}},moves:{get:()=>movesOpen,set:on=>{movesOpen=on;}},
+          links:()=>{linksOpen=true;render(true);},
+          done:(rows,text)=>{
+            for(const g of result.groups){drafts.delete(hourDraft(g));for(const a of g.actions)drafts.delete(actionDraft(a));}
+            window.vosUndo?.flush();const step=window.vosUndo?.steps().at(-1);if(step&&!steps.includes(step))steps.push(step);
+            linksOpen=false;applied.add(unit.id);appliedRows.push(...rows);
+            const next=following();
+            if(next){Est.notify((unit.label||unit.name())+' importado. Agora '+(next.label||next.name())+'.');switchTo(next.id);return;}
+            content.replaceChildren(finished(ship,text));setTimeout(()=>{mexeu=false;});
+            if(drawer.open)drawer.scrollTop=0;else window.scrollTo({top:0});
+          }});
       }
-      for(const s of input.changes)box.append(changeQuestion(ship,s));
+    }
+    // Hora em que a pergunta aparece: a da troca, a da volta ou, se ela não está no arquivo, a seguinte.
+    function home(groups,s){
+      const time=s.time??Math.floor(s.start/hour)*hour,eq=s.second||s.eq,of=g=>g.eq===eq||g.swap?.second===eq;
+      return groups.find(g=>g.r.time===time&&of(g))||groups.find(g=>g.r.time===time)||groups.find(g=>g.r.time>time)||groups.at(-1);
+    }
+    // Quantas baixas o arquivo traz e quantas o VOS já tinha quando ele foi aberto.
+    function arrivals(ship,cranes){
+      const ids=new Set(),gkeys=new Set(),seen=new Set(),n={all:0,old:0,load:0,disch:0};
+      for(const [k,list] of Object.entries(window.vosComum.read('vos-n4-moves-v1')))if(Per.decode(k)?.id===ship.id)for(const e of list){ids.add(e.id);if(e.gkey)gkeys.add(e.gkey);}
+      for(const c of cranes)for(const m of c.moves){
+        if(!m.code||!m.id||seen.has(m.id))continue;
+        seen.add(m.id);n.all++;n[m.code==='LOAD'?'load':'disch']++;
+        if(ids.has(m.id)||m.gkey&&gkeys.has(m.gkey))n.old++;
+      }
+      return n;
+    }
+    function header(ship,cranes){
+      const top=el('header','','rv-topo'),mark=el('span','','rv-marca'),info=el('div'),sums=el('div','','rv-totais');
+      const first=Math.min(...cranes.map(c=>c.first)),last=Math.max(...cranes.map(c=>c.last)),same=Per.dateLabel(first)===Per.dateLabel(last);
+      mark.append(icon('file'));
+      info.append(el('h1','Revisar MoveEvent'),el('small',[ship.name,input.visit,same?Per.dateLabel(first)+' · '+clock(first)+' – '+clock(last):dateTime(first)+' – '+dateTime(last)].filter(Boolean).join(' · ')));
+      const sum=(n,text)=>{const s=el('span');s.append(el('b',String(n)),document.createTextNode(' '+text));sums.append(s);},one=(n,a,b)=>n===1?a:b,t=totals;
+      if(t.old){sum(t.all-t.old,one(t.all-t.old,'nova baixa','novas baixas'));sum(t.old,'já no VOS');}
+      else{sum(t.all,one(t.all,'baixa','baixas'));sum(t.load,one(t.load,'carga','cargas'));sum(t.disch,one(t.disch,'descarga','descargas'));}
+      top.append(mark,info,sums);return top;
+    }
+    // Viagem, data e contagem do arquivo. Diferença não trava: fica à vista, em uma linha.
+    function fileLine(){
+      const line=el('details','','rv-arquivo'),diff=[],text=[],all=[...input.cranes.values()];
+      const last=Math.max(...all.map(c=>c.last)),day=t=>Math.floor(t/86400000);
+      for(const f of input.files||[]){
+        text.push(f.name+' · '+f.rows+(f.rows===1?' linha':' linhas')+' de movimento.');
+        if(Number.isFinite(f.listed)&&f.listed!==f.rows){diff.push('contagem');text.push('O cabeçalho do arquivo cita '+f.listed+(f.listed===1?' item':' itens')+' e ele traz '+f.rows+'.');}
+        if(f.made&&day(f.made)<day(last)){diff.push('data');text.push('A exportação está com a data '+Per.dateLabel(f.made)+', e a última baixa é de '+Per.dateLabel(last)+'. Confira a data antes de importar.');}
+      }
+      if(!input.visit)text.push('O arquivo não informa a viagem.');
+      const names=[...new Set(diff)].sort().reverse();
+      line.append(el('summary',names.length?'Conferir arquivo · '+names.join(' e ')+(names.length>1?' divergentes':' divergente'):'Detalhes do arquivo'),...text.map(t=>el('p',t)));
+      const box=el('div','','rv-pe');box.append(line,btn('Trocar arquivo',()=>file.click(),'rv-link'));
       return box;
     }
+    function finished(ship,text){
+      const done=el('section','','af-box af-done');
+      if(!appliedRows.length)done.append(el('h2',ship.name+' · '+text[0]),el('span',text[1]));
+      else{
+        const rows=appliedRows.slice().sort((a,b)=>a.r.time-b.r.time||a.r.gang-b.r.gang),links=el('div','','af-shortcuts'),last=rows.at(-1);
+        done.append(el('h2',ship.name+' · '+rows.length+(rows.length===1?' hora importada':' horas importadas')),
+          el('span','Dados salvos neste navegador. Abra um horário para continuar o preenchimento.'),
+          btn('Continuar · '+P.name(last.r)+' →',()=>R.open(ship,last.r),'af-primary'));
+        for(const g of rows){
+          const link=btn(P.name(g.r)+' · '+equipment(g.eq)+' →',()=>R.open(ship,g.r));
+          link.style.setProperty('--gang',color[g.r.gang]);links.append(link);
+        }
+        done.append(links);
+      }
+      const foot=el('div','','af-shortcuts');foot.style.setProperty('--gang','var(--line-2)');foot.append(btn('Nova importação',()=>file.click()));
+      // Só enquanto a importação ainda é a última coisa feita; depois disso, vale o Ctrl+Z.
+      if(steps.length)foot.append(btn('Desfazer importação',()=>{
+        if(window.vosUndo.steps().at(-1)!==steps.at(-1)){Est.notify('Houve outra mudança depois. Use Ctrl+Z para voltar aos poucos.');return;}
+        while(steps.length&&window.vosUndo.steps().at(-1)===steps.at(-1)){steps.pop();window.vosUndo.undo();}
+        applied.clear();appliedRows=[];steps=[];chosen=false;render(true);Est.notify('Importação desfeita.');
+      }));
+      done.append(foot);return done;
+    }
+    // Troca de guindaste, perguntada na hora em que ela aconteceu.
+    function swapCard(ship,s){
+      const a=equipment(s.first),b=equipment(s.second),box=el('div','','rv-pergunta');
+      const answer=yes=>{
+        s.yes=yes;s.ask=false;remember(ship,s.id,!yes);
+        // Desfeita a ligação, cada guindaste volta a procurar o próprio terno.
+        if(!yes)for(const c of input.cranes.values())if([s.first,s.second].includes(c.eq))c.gang=matches(ship,c)||'';
+        render(true);
+      };
+      if(!s.yes){
+        const p=el('p','Sem troca entre '+a+' e '+b+' em '+Per.label(s.time)+'. ');p.append(btn('Houve troca',()=>answer(true),'rv-texto'));box.append(p);return box;
+      }
+      box.append(el('h3',s.ask?'O '+b+' assumiu o lugar do '+a+'?':'Troca de guindaste · '+a+' → '+b),
+        el('p',(s.bay?'Bay '+s.bay+'. ':'')+'A última baixa do '+a+' foi às '+clock(s.stop)+' e a primeira do '+b+', às '+clock(s.start)+'.'+(s.minute&&s.ask?' Confira o horário real da troca.':'')),
+        choice(['Sim, houve troca','Não houve troca'],s.ask?undefined:0,i=>answer(!i)));
+      if(s.minute)box.append(timeInput(s.ask?'Horário sugerido':'Hora da troca',s.time,s.minute,n=>{s.minute=n;render(true);},'O tempo parado antes dela fica com o '+a+'.'));
+      return box;
+    }
+    function choice(names,on,run){
+      const box=el('div','','rv-opcoes');
+      names.forEach((name,i)=>{const b=btn(name,()=>run(i),'rv-opcao');b.setAttribute('aria-pressed',String(on===i));b.setAttribute('aria-label',name);box.append(b);});
+      return box;
+    }
+    function timeInput(caption,time,minute,save,title=''){
+      const node=el('input');node.type='time';node.value=clock(time+minute*60000);node.title=title;
+      node.onchange=()=>{
+        const [h,m]=node.value.split(':').map(Number),n=(h*60+m-time/60000%1440+1440)%1440;
+        if(!(n>0&&n<60)){node.value=clock(time+minute*60000);status.textContent='O horário precisa ser dentro de '+Per.label(time)+'.';return;}
+        save(n);
+      };
+      const line=el('label','','rv-horario');line.append(el('span',caption),node);return line;
+    }
     // SAIU e ENTROU: o guindaste foi para outro terno (T) ou saiu e voltou (P).
-    function changeQuestion(ship,s){
-      const row=el('div','','af-swap'),text=el('div'),answers=el('div','','af-swap-answers'),name=equipment(s.eq),other=s.follow?equipment(s.follow):'';
+    function changeCard(ship,s){
+      const box=el('div','','rv-pergunta'),name=equipment(s.eq),other=s.follow?equipment(s.follow):'';
       const answer=yes=>{
         s.yes=yes;
         if(s.manual&&!yes)input.changes=input.changes.filter(x=>x!==s);else remember(ship,s.id,!yes);
@@ -746,44 +871,32 @@
         if(s.kind==='T'&&!Number(c.gang)&&c.gang!=='skip')c.gang='';
         render(true);
       };
-      const day=Per.dateLabel(s.stop)===Per.dateLabel(s.start)?'':Per.dateLabel(s.start)+' ';
-      const facts=s.kind==='T'
-        ?[s.from&&'bay '+s.from+' até '+clock(s.stop),'bay '+s.bay+' às '+day+clock(s.start),other&&'onde estava o '+other].filter(Boolean).join(' · ')
-        :'Parou às '+clock(s.stop)+' e voltou às '+day+clock(s.start)+' · os outros guindastes seguiram trabalhando';
-      const time=(caption,at,both)=>{
-        const input=el('input');input.type='time';input.value=clock(at.time+at.minute*60000);
-        input.onchange=()=>{
-          const [h,m]=input.value.split(':').map(Number),n=(h*60+m-at.time/60000%1440+1440)%1440;
-          if(!(n>0&&n<60)){input.value=clock(at.time+at.minute*60000);status.textContent='O horário precisa ser dentro de '+Per.label(at.time)+'.';return;}
-          for(const x of both)x.minute=n;
-          render(true);
-        };
-        return label(caption,input);
-      };
-      if(s.yes===undefined){
-        text.append(el('strong',s.kind==='T'?'O '+name+' passou para o terno do '+other+'?':'O '+name+' saiu do terno e depois voltou?'),el('span',facts));
-        answers.append(btn(s.kind==='T'?'Sim, mudou de terno':'Sim, saiu e voltou',()=>answer(true),'af-primary'),btn(s.kind==='T'?'Não':'Não, ficou parado',()=>answer(false)));
-      }else if(s.yes){
-        text.append(el('strong',s.kind==='T'?name+' mudou de terno':name+' saiu e voltou'),el('span',facts));
-        if(s.kind==='T'){
-          const to=select([['','Escolher terno'],...Array.from({length:5},(_,i)=>[String(i+1),(i+1)+'° TERNO'])],String(S.target(input,s)||''),'Terno para onde foi o '+name);
-          to.onchange=()=>{s.gang=Number(to.value);render(true);};
-          answers.append(label('Foi para',to));
-        }
-        if(S.crosses(s))text.append(el('span','Foi na virada do turno: vai sem SAIU e ENTROU. Lance a passagem de serviço na 1ª hora do turno novo.'));
-        else if(s.same)answers.append(time('Horário',s.out,[s.out,s.in]));
-        else answers.append(time('SAIU',s.out,[s.out]),time('ENTROU',s.in,[s.in]));
-        answers.append(btn(s.kind==='T'?'Não mudou':'Ficou parado',()=>answer(false),'af-reset'));
-      }else{
-        text.append(el('span',s.kind==='T'?name+' continuou no mesmo terno às '+clock(s.start)+'.':name+' ficou parado de '+clock(s.stop)+' a '+clock(s.start)+', sem sair do terno.'));
-        answers.append(btn(s.kind==='T'?'Mudou de terno':'Saiu e voltou',()=>answer(true),'af-reset'));
+      if(s.yes===false){
+        const p=el('p',(s.kind==='T'?name+' continuou no mesmo terno às '+clock(s.start)+'.':name+' ficou parado de '+clock(s.stop)+' a '+clock(s.start)+', sem sair do terno.')+' ');
+        p.append(btn(s.kind==='T'?'Mudou de terno':'Saiu e voltou',()=>answer(true),'rv-texto'));box.append(p);return box;
       }
-      row.append(text,answers);return row;
+      const day=Per.dateLabel(s.stop)===Per.dateLabel(s.start)?'':Per.dateLabel(s.start)+' ',asking=s.yes===undefined;
+      const facts=s.kind==='T'
+        ?[s.from&&'Bay '+s.from+' até '+clock(s.stop),'bay '+s.bay+' às '+day+clock(s.start),other&&'onde estava o '+other].filter(Boolean).join(' · ')+'.'
+        :'Parou às '+clock(s.stop)+' e voltou às '+day+clock(s.start)+'. Os outros guindastes seguiram trabalhando.';
+      const title=s.kind==='T'?asking?other?'O '+name+' passou para o terno do '+other+'?':'O '+name+' mudou de terno?':name+' mudou de terno':asking?'O '+name+' saiu do terno e depois voltou?':name+' saiu e voltou';
+      box.append(el('h3',title),el('p',facts),choice(s.kind==='T'?['Sim, mudou de terno','Não mudou']:['Sim, saiu e voltou','Não, ficou parado'],asking?undefined:0,i=>answer(!i)));
+      if(asking)return box;
+      if(s.kind==='T'){
+        const to=select([['','Escolher terno'],...Array.from({length:5},(_,i)=>[String(i+1),(i+1)+'° TERNO'])],String(S.target(input,s)||''),'Terno para onde foi o '+name);
+        to.onchange=()=>{s.gang=Number(to.value);render(true);};
+        const line=el('label','','rv-horario');line.append(el('span','Foi para'),to);box.append(line);
+      }
+      const time=(caption,at,both)=>timeInput(caption,at.time,at.minute,n=>{for(const x of both)x.minute=n;render(true);});
+      if(S.crosses(s))box.append(el('p','Foi na virada do turno: vai sem SAIU e ENTROU. Lance a passagem de serviço na 1ª hora do turno novo.'));
+      else if(s.same)box.append(time('Horário',s.out,[s.out,s.in]));
+      else box.append(time('SAIU',s.out,[s.out]),time('ENTROU',s.in,[s.in]));
+      return box;
     }
     async function load(files){
       if(!files.length)return;
       const token=++loadId;
-      status.textContent='';input=null;content.replaceChildren();
+      status.textContent='';input=null;content.replaceChildren();source.hidden=head.hidden=false;
       open.disabled=true;desc.textContent='Lendo movimentos…';
       try{
         const parsed=await readFiles(files);
@@ -792,9 +905,7 @@
         const matches=knownShips(fleet,input.visit);
         input.matches=matches.map(s=>s.id);
         if(matches.length===1&&!picker.disabled)picker.value=matches[0].id;
-        const all=[...input.cranes.values()],first=Math.min(...all.map(c=>c.first)),last=Math.max(...all.map(c=>c.last));
-        desc.textContent=(input.visit?'Viagem '+input.visit+' · ':'')+dateTime(first)+' até '+(Per.dateLabel(first)===Per.dateLabel(last)?clock(last):dateTime(last));
-        open.textContent='Trocar arquivo';open.className='';source.classList.add('af-loaded');
+        source.hidden=true;head.hidden=picker.disabled||fleet.length<2;
         if(dropped&&matches.length!==1&&fleet.length>1){
           const choose=el('div','','af-box');
           choose.append(el('strong','Confirme o navio desta viagem'));
@@ -811,9 +922,9 @@
     }
     picker.onchange=()=>render();
     file.onchange=()=>{const files=Array.from(file.files);file.value='';return load(files);};
-    source.ondragover=e=>{e.preventDefault();source.classList.add('over');};
-    source.ondragleave=()=>source.classList.remove('over');
-    source.ondrop=e=>{e.preventDefault();source.classList.remove('over');load(Array.from(e.dataTransfer.files));};
+    page.ondragover=e=>{e.preventDefault();source.classList.add('over');};
+    page.ondragleave=()=>source.classList.remove('over');
+    page.ondrop=e=>{e.preventDefault();source.classList.remove('over');load(Array.from(e.dataTransfer.files));};
     render();
     if(dropped)load(dropped);
   }
@@ -837,215 +948,318 @@
     if(changes.length>60)box.append(el('span','e mais '+(changes.length-60)));
     return box;
   }
-  function renderReview(root,result,active,onApplied,following=()=>null){
-    const {groups,ship,duplicates,skipped,changes}=result;
-    const box=el('section','','af-box'),top=el('div','','af-head'),summary=el('span');
-    top.append(summary);box.append(top);root.append(box);
-    if(skipped.length){
-      const details=el('details','','af-warn');
-      details.append(el('summary',skipped.length+' registros ignorados · ver motivos'),...skipped.slice(0,50).map(t=>el('div',t)));
-      box.append(details);
+  // Uma tela por terno: a tabela das horas de um lado, a conferência da hora do outro.
+  function renderReview(root,result,view){
+    const {groups,ship,skipped,changes}=result,resolve=Fro.bayFor(ship.id),{unit}=view;
+    const names={LOAD:'Carga',DISCH:'Descarga'},zoneOf=e=>e.tier>=80?'Deck':e.tier>=2?'Porão':'';
+    const minutes=(a,b)=>Math.round((b.t-a.t)/60000),plural=(n,a,b)=>n+' '+(n===1?a:b);
+    const every=sorted(groups.flatMap(g=>g.events));
+    const lists=el('div','','rv-lista'),side=el('aside','','rv-lado'),panels=el('div','','rv-paineis');
+    const footer=el('footer','','rv-rodape'),error=el('div','','af-error');error.setAttribute('role','alert');
+    if(!groups.length&&!changes.length){
+      const box=el('div','','rv-vazio');box.append(el('p','Nenhum movimento para os ternos e guindastes escolhidos.'));root.append(box);return;
     }
-    const addedEvents=groups.flatMap(g=>g.added?g.events.filter(e=>!result.plan.data.events[g.r.key]?.includes(e)):[]);
-    const days=new Set(groups.map(g=>Per.dateLabel(g.r.time))),oneGang=new Set(groups.map(g=>g.r.gang)).size===1;
-    summary.textContent=['Carga '+count(addedEvents,'LOAD'),'Descarga '+count(addedEvents,'DISCH'),duplicates?duplicates+' repetidos':''].filter(Boolean).join(' · ');
-    if(changes.length)box.append(changedBox(changes));
-    if(!groups.length&&!changes.length){box.append(el('div','Nenhum movimento para os ternos e guindastes escolhidos.','af-prompt'));return;}
-    const conflicts=groups.filter(g=>g.conflict||g.blocked);
-    const repeated=groups.filter(g=>!g.added&&!g.conflict&&!g.blocked).length;
-    const delta=el('div','','deck-delta');
-    delta.append(el('b',addedEvents.length?'+'+addedEvents.length+(addedEvents.length===1?' novo':' novos'):'Nenhum movimento novo'));
-    if(repeated)delta.append(el('span',repeated+(repeated===1?' horário já importado':' horários já importados')));
-    if(conflicts.length)delta.append(el('strong',conflicts.length+' para conferir'),el('span','O que está diferente fica desmarcado. Marque só o que quiser trocar.'));
-    top.prepend(delta);
-    const footer=el('div','','af-bottom'),total=el('div'),error=el('div','','af-error');
-    error.setAttribute('role','alert');
-    const submit=btn('Aplicar no VOS',()=>{
-      try{
-        const rows=apply(result);
-        const done=el('section','','af-box af-done');
-        const adopted=changes.filter(c=>c.on).length;
-        if(!rows.length&&adopted){
-          done.append(el('h2',ship.name+' · '+(adopted===1?'1 baixa atualizada':adopted+' baixas atualizadas')+' como está no N4'),el('span','Nada mais mudou.'));
-          root.replaceChildren(done);onApplied(done);return;
-        }
-        if(!rows.length){
-          done.append(el('h2',ship.name+' · pátio e posição a bordo completados'),el('span',result.filled+(result.filled===1?' contêiner':' contêineres')+'. Nada mais mudou.'));
-          root.replaceChildren(done);onApplied(done);return;
-        }
-        done.append(el('h2',ship.name+' · '+rows.length+(rows.length===1?' linha atualizada':' linhas atualizadas')),
-          el('span','Dados salvos neste navegador. Abra um horário para continuar o preenchimento.'));
-        const links=el('div','','af-shortcuts');
-        const first=rows.at(-1);
-        done.append(btn('Continuar · '+P.name(first.r)+' →',()=>R.open(ship,first.r),'af-primary'));
-        for(const g of rows){
-          const link=btn(P.name(g.r)+' · '+equipment(g.eq)+' →',()=>R.open(ship,g.r));
-          link.style.setProperty('--gang',color[g.r.gang]);links.append(link);
-        }
-        done.append(links,btn('Nova importação',()=>page.querySelector('.af-file input')?.click()));
-        root.replaceChildren(done);onApplied(done);if(drawer.open)drawer.scrollTop=0;else window.scrollTo({top:0});
-      }catch(e){error.textContent=e.message;}
-    },'af-primary');
-    const hatches=[];
-    function refresh(){
-      error.textContent='';
-      try{
-        const extra=new Map();
-        for(const {g,a,fill} of hatches){
-          const open=Math.max(0,a.open+(extra.get(a.bay)||0));
-          if(fill){
-            fill.hidden=!open||!!a.qty||!g.selected;
-            fill.textContent='Usar saldo · '+open;
-            fill.dataset.qty=open;
-          }
-          if(g.selected&&/^[1-9]\d?$/.test(a.qty))
-            extra.set(a.bay,(extra.get(a.bay)||0)+(a.opening?1:-1)*Number(a.qty));
-        }
-        const selected=groups.filter(changed);
-        const added=selected.reduce((n,g)=>n+g.added,0);
-        const lines=selected.flatMap(phrases);
-        selected.forEach(times);
-        const blank=hatches.filter(({g,a})=>g.selected&&!a.qty).length;
-        total.textContent=active+' · '+added+(added===1?' movimento novo · ':' movimentos novos · ')+lines.length+(lines.length===1?' frase':' frases')+(blank?' · '+blank+(blank===1?' campo de tampas vazio':' campos de tampas vazios'):'');
-        const adopted=changes.filter(c=>c.on).length,parts=[selected.length&&selected.length+(selected.length===1?' hora':' horas'),adopted&&adopted+(adopted===1?' baixa alterada':' baixas alteradas')].filter(Boolean).join(' e ');
-        submit.disabled=!parts&&!result.filled;const next=following();
-        submit.textContent=parts?'Aplicar '+parts+(next?' e ir para '+next.name:''):result.filled?'Completar pátio e posição a bordo':'Sem alterações';
-      }catch(e){submit.disabled=true;error.textContent=e.message;}
+    // Intervalos dentro da hora, do tamanho que a pessoa escolheu acompanhar (padrão 8 min).
+    const limit=g=>P.gapMinutes(ship.id,g.r.gang);
+    const gapsOf=g=>g.events.slice(1).map((e,i)=>({a:g.events[i],b:e})).filter(x=>x.b.t-x.a.t>=limit(g)*60000);
+    const hatch=a=>a.code==='HCT',open=a=>hatch(a)&&!a.qty&&!a.none;
+    const pending=g=>!!view.asked(g)||g.selected&&g.actions.some(open);
+    const hidden=g=>g.old&&!g.blocked&&!g.conflict&&!view.asked(g);
+    const visible=()=>groups.filter(g=>view.old.get()||!hidden(g));
+    let here=groups.find(g=>g.r.key===view.hour.get()&&(view.old.get()||!hidden(g)));
+    const pick=()=>visible().find(g=>view.asked(g))||visible().find(pending)||visible()[0];
+    here??=pick();
+    // Saldo de tampas da bay, contando o que foi respondido nas horas anteriores desta conferência.
+    function balance(target){
+      let extra=0;
+      for(const g of groups)for(const a of g.actions){
+        if(a===target)return Math.max(0,a.open+extra);
+        if(hatch(a)&&a.bay===target.bay&&g.selected&&/^[1-9]\d?$/.test(a.qty))extra+=(a.opening?1:-1)*Number(a.qty);
+      }
+      return 0;
     }
-    footer.append(total,submit);
-    // Coluna sem nenhum contêiner não aparece.
-    const empty=!groups.some(g=>g.disch+g.disch2)?' af-so-carga':!groups.some(g=>g.load+g.load2)?' af-so-descarga':'';
-    const grid=el('div','','af-grid'+(oneGang?' af-one-gang':'')+empty);
-    const prior=new Set(groups.filter(g=>g.old&&!g.blocked&&!g.conflict)),hints=[...prior].filter(g=>g.actions.length).length;
-    if(prior.size){
-      const showAll=check(false,'Mostrar horas sem novos movimentos',on=>{
-        for(const node of grid.querySelectorAll('.af-previous'))node.hidden=!on;
-        for(const day of grid.querySelectorAll('.af-day')){
-          let n=day.nextElementSibling;
-          while(n?.classList.contains('af-row')&&n.hidden)n=n.nextElementSibling;
-          day.hidden=!n?.classList.contains('af-row');
-        }
+    function state(g){
+      const ask=view.asked(g);
+      if(g.blocked)return ['Rever vínculo','alerta'];
+      if(ask)return [ask.second?'Confirmar troca':ask.kind==='T'?'Mudou de terno?':'Saiu e voltou?','alerta','swap'];
+      if(g.old&&!g.selected&&!g.conflict)return ['Já no VOS','limpo','ok'];
+      if(g.conflict&&!g.selected)return ['Diferente do VOS','alerta'];
+      if(!g.selected)return ['Fora da seleção',''];
+      const wait=g.actions.find(open);
+      if(wait)return [wait.opening?'Abriu tampas?':'Fechou tampas?','alerta'];
+      if(g.conflict)return ['Vai substituir','alerta'];
+      if(g.swap)return ['Troca · '+clock(g.r.time+g.swap.minute*60000),'certo','ok'];
+      if(g.cut)return [g.cut.change+' · '+clock(g.r.time+g.cut.minute*60000),'certo','ok'];
+      const lids=g.actions.filter(hatch).reduce((n,a)=>n+Number(a.qty||0),0);
+      if(lids)return [plural(lids,'tampa','tampas'),'certo','ok'];
+      const gap=Math.max(0,...gapsOf(g).map(x=>minutes(x.a,x.b)));
+      return gap?[gap+' min sem baixa','tempo','time']:['Sem pendência','limpo','ok'];
+    }
+    const tag=([text,kind,name])=>{const n=el('span',text,'rv-selo'+(kind?' rv-'+kind:''));if(name)n.prepend(icon(name));return n;};
+    function route(g){
+      const box=el('div','','rv-bays'),stops=[];
+      for(const e of g.events){
+        const bay=e.bay&&resolve(e.bay);if(!bay)continue;
+        if(stops.at(-1)?.bay!==bay)stops.push({bay,zones:[]});
+        const zone=zoneOf(e),list=stops.at(-1).zones;if(zone&&list.at(-1)!==zone)list.push(zone);
+      }
+      const words=s=>s.bay+(s.zones.length?' '+s.zones.join(' → '):'');
+      box.title='Bays '+stops.map(words).join(' → ');
+      const cut=stops.length>3?[stops[0],null,stops.at(-1)]:stops;
+      cut.forEach((s,i)=>{
+        if(i)box.append(icon('arrow'));
+        if(!s){box.append(el('small','+'+(stops.length-2)+' bays'));return;}
+        const bay=el('span');bay.append(el('b',s.bay));
+        s.zones.slice(0,3).forEach((z,j)=>{if(j)bay.append(icon('arrow'));bay.append(el('small',z));});
+        box.append(bay);
       });
-      box.append(toggle(showAll,'Mostrar horários sem novidade ('+prior.size+')'+(hints?' · '+hints+' com sugestão de tampa ou translado':'')));
-      grid.classList.add('af-filter');
-      grid.refreshFilter=showAll.onchange;
+      if(!stops.length)box.append(el('small','Sem bay no arquivo'));
+      return box;
     }
-    const header=el('div','','af-row af-labels');
-    for(const t of ['Horário','Terno / equipamento','Carga','Descarga','Bays e ocorrências'])header.append(el('span',t));
-    grid.append(header);
-    let day='';
-    for(const g of groups){
-      if(day!==Per.dateLabel(g.r.time)){day=Per.dateLabel(g.r.time);if(days.size>1)grid.append(el('div',day,'af-day'));}
-      const row=el('div','','af-row'),info=el('div'),actions=el('div','','af-actions');
-      if(prior.has(g))row.classList.add('af-previous');
-      row.style.setProperty('--gang',color[g.r.gang]);
-      const main=check(g.selected,P.name(g.r),on=>{g.selected=on;update();});
-      main.disabled=!!g.blocked;
-      info.append(el('strong',g.r.gang+'° TERNO'),el('span',equipment(g.eq)));
-      const cell=(n,title)=>{const v=el('div',String(n),'af-count'+(n?'':' af-zero'));v.prepend(el('span',title));return v;};
-      row.append(toggle(main,Per.label(g.r.time)),info,cell(g.load+g.load2,'Carga'),cell(g.disch+g.disch2,'Descarga'),actions);
-      // À vista, só as bays. Percurso, horários e bay inicial ficam em um clique.
-      const resolve=Fro.bayFor(ship.id),bays=[];
-      for(const e of g.events){const b=e.bay&&resolve(e.bay);if(b&&bays.at(-1)!==b)bays.push(b);}
-      const more=el('details','','af-more');
-      more.append(el('summary',g.route&&bays.length<=6?(bays.length===1?'Bay ':'Bays ')+bays.join(' → '):'Ver percurso'),el('span',clock(g.events[0].t)+' – '+clock(g.events.at(-1).t),'af-route'));
-      const route=el('div','','af-percurso');route.append(more);actions.append(route);
-      const threshold=P.gapMinutes(ship.id,g.r.gang)*60000;
-      for(let i=1;i<g.events.length;i++){
-        const prev=g.events[i-1],next=g.events[i];
-        if(next.t-prev.t>=threshold)route.append(el('span','Sem movimento de '+clock(prev.t)+' a '+clock(next.t),'af-gap'));
+    const cargo=g=>g.load+g.load2,disch=g=>g.disch+g.disch2,ready=()=>groups.filter(g=>g.selected&&!g.blocked);
+    function go(g,scroll=true){
+      here=g;view.hour.set(g.r.key);view.moves.set(false);drawList();drawSide();
+      if(scroll&&window.matchMedia?.('(max-width:930px)').matches)side.scrollIntoView({block:'nearest'});
+    }
+    // Refaz a tabela sem perder o foco de quem está no teclado.
+    function drawList(){
+      const focus=lists.contains(document.activeElement)&&document.activeElement.getAttribute('aria-label');
+      lists.replaceChildren();
+      const old=groups.filter(hidden),shown=visible(),fresh=shown.filter(g=>!g.blocked),days=new Set(groups.map(g=>Per.dateLabel(g.r.time))),many=new Set(groups.map(g=>g.r.gang)).size>1;
+      const update=!!old.length||groups.some(g=>g.events.length>g.added),wait=groups.filter(pending);
+      const head=el('div','','rv-cabeca');
+      head.append(el('h2',!update?'Horas do '+(unit.label||unit.name()):groups.some(g=>g.added)?'Atualização da hora':'Horas já importadas'));
+      if(wait.length){
+        const b=btn(plural(wait.length,'decisão','decisões')+' · Revisar',()=>{const i=wait.indexOf(here);go(wait[(i+1)%wait.length]);},'rv-link');b.append(icon('arrow'));head.append(b);
+      }else head.append(tag(['Sem perguntas','certo']));
+      lists.append(head);
+      if(skipped.length){
+        const details=el('details','','af-warn');
+        details.append(el('summary',plural(skipped.length,'registro ignorado','registros ignorados')+' · ver motivos'),...skipped.slice(0,50).map(t=>el('div',t)));
+        lists.append(details);
       }
-      if(g.swap){
-        const parts=(load,disch)=>[load&&load+' carga',disch&&disch+' descarga'].filter(Boolean).join(' e ')||'0';
-        actions.append(el('div','TROCA às '+clock(g.r.time+g.swap.minute*60000)+' · '+equipment(g.eq)+': '+parts(g.load,g.disch)+' · '+equipment(g.swap.second)+': '+parts(g.load2,g.disch2),'af-swap-note'));
+      if(changes.length)lists.append(changed());
+      if(old.length){
+        const line=el('div','','rv-anteriores'),hints=old.filter(g=>g.actions.length).length,last=old.at(-1),n=old.reduce((n,g)=>n+g.events.length,0);
+        line.append(el('span',plural(n,'baixa','baixas')+' até '+clock(last.r.time+hour-60000)+' já no VOS'+(hints?' · '+hints+(hints===1?' hora':' horas')+' com sugestão':'')),
+          btn(view.old.get()?'Ocultar anteriores':'Ver anteriores',()=>{view.old.set(!view.old.get());if(!visible().includes(here))here=pick();drawList();drawSide();},'rv-link'));
+        lists.append(line);
       }
-      if(g.cut)actions.append(el('div',g.cut.change+' às '+clock(g.r.time+g.cut.minute*60000)+' · '+equipment(g.eq),'af-swap-note'));
-      if(g.blocked)actions.append(el('div',g.blocked,'af-warn'));
-      if(!g.added&&!g.swapped&&!g.moved)actions.append(el('span','Produção já importada','af-route'));
-      for(const text of g.notes)actions.append(el('div',text,'af-warn'));
-      const fields=el('fieldset');
-      if(g.route)more.append(el('span',g.route,'af-route'));
-      else fields.append(el('span','Não deu para montar o percurso sozinho. Confira as bays.','af-warn'));
-      if(g.start)more.append(toggle(check(!!g.setStart,'Bay inicial',on=>{g.setStart=on;update();}),'Usar bay '+g.start+' como posição inicial'));
-      // Uma ocorrência por linha, com o tempo dela na ponta. O tempo é por sigla: fica na primeira linha da sigla.
-      const slots={};
+      if(shown.length){
+        const table=el('div','','rv-tabela'),labels=el('div','','rv-linha rv-titulos');
+        const all=check(fresh.length>0&&fresh.every(g=>g.selected),'Incluir todas as horas',on=>{for(const g of fresh)g.selected=on;refresh();});
+        all.indeterminate=!all.checked&&fresh.some(g=>g.selected);all.disabled=!fresh.length;
+        const wrap=el('label');wrap.append(all);labels.append(wrap,...['Hora','Carga','Desc.','Bays trabalhadas','Conferência',''].map(t=>el('span',t)));
+        table.append(labels);
+        let day='';
+        for(const g of shown){
+          if(day!==Per.dateLabel(g.r.time)){day=Per.dateLabel(g.r.time);if(days.size>1)table.append(el('div',day,'rv-dia'));}
+          const row=el('div','','rv-linha rv-hora'+(g===here?' rv-aqui':'')+(!g.selected?' rv-fora':''));row.dataset.hour=g.r.key;
+          const box=el('label'),main=check(g.selected,P.name(g.r),on=>{g.selected=on;refresh();});main.disabled=!!g.blocked;box.append(main);
+          const time=btn(Per.label(g.r.time),()=>go(g),'rv-abre');time.setAttribute('aria-label','Conferir '+P.name(g.r));if(g===here)time.setAttribute('aria-current','true');
+          if(many){const s=el('small',g.r.gang+'º terno');s.style.color=color[g.r.gang];time.append(s);}
+          const num=n=>el('span',String(n),n?'rv-num':'rv-num rv-zero'),status=el('div','','rv-estado');status.append(tag(state(g)));
+          row.append(box,time,num(cargo(g)),num(disch(g)),route(g),status,icon('go'),el('small',cargo(g)&&disch(g)?cargo(g)+' C · '+disch(g)+' D':cargo(g)?plural(cargo(g),'carga','cargas'):plural(disch(g),'descarga','descargas'),'rv-cel'));
+          table.append(row);
+        }
+        const on=ready().filter(g=>shown.includes(g)),sum=f=>on.reduce((n,g)=>n+f(g),0),total=el('div','','rv-linha rv-soma');
+        total.append(el('b','Selecionado'),el('span',String(sum(cargo)),'rv-num'),el('span',String(sum(disch)),'rv-num'),el('span',plural(sum(g=>g.added),update?'baixa nova':'baixa',update?'baixas novas':'baixas')+' · '+plural(on.length,'hora','horas')));
+        table.append(total);lists.append(table);
+      }
+      const on=ready(),cmo=on.reduce((n,g)=>n+g.actions.filter(a=>a.code==='CMO'&&a.on).length,0),hct=on.reduce((n,g)=>n+g.actions.filter(a=>hatch(a)&&a.qty).length,0);
+      const line=el('div','','rv-cabeca rv-sugestoes'),eye=btn(view.preview.get()?'Fechar prévia':'Ver prévia do VOS',()=>{view.preview.set(!view.preview.get());drawList();},'rv-link');
+      eye.prepend(icon('eye'));eye.setAttribute('aria-expanded',String(view.preview.get()));
+      line.append(el('h3',(cmo?plural(cmo,'translado sugerido','translados sugeridos'):'Sem translados')+(hct?' · '+hct+' HCT':'')),eye);lists.append(line);
+      if(view.preview.get())lists.append(drawPreview(on));
+      const gaps=on.flatMap(g=>gapsOf(g).map(x=>({...x,g}))),note=el('div','','rv-nota'),text=el('div');
+      if(gaps.length){
+        note.append(icon('time'));const first=el('div');first.append(el('b',plural(gaps.length,'intervalo','intervalos')+' para revisar'));
+        for(const x of gaps.slice(0,8))first.append(btn(clock(x.a.t)+'–'+clock(x.b.t),()=>go(x.g),'rv-texto'));
+        if(gaps.length>8)first.append(el('span','e mais '+(gaps.length-8)));
+        text.append(first,el('p','Os minutos sem baixa ficam para análise. Nenhuma parada é lançada sozinha.'));note.append(text);lists.append(note);
+      }else if(on.length){note.append(icon('info'),el('p','Nenhum intervalo de '+limit(on[0])+' minutos ou mais nas horas selecionadas.'));lists.append(note);}
+      if(focus)lists.querySelector('[aria-label="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true});
+    }
+    // Exatamente o que será gravado em cada hora.
+    function drawPreview(list){
+      const box=el('div','','rv-previa');
+      for(const g of list.filter(g=>changedHour(g)||g.actions.some(open))){
+        const item=el('div'),add=(t,c)=>item.append(el('p',t,c));
+        item.append(el('b',Per.label(g.r.time)+' · '+[plural(cargo(g),'carga','cargas'),plural(disch(g),'descarga','descargas')].join(' · ')));
+        if(g.swap)add('TROCA · '+clock(g.r.time+g.swap.minute*60000)+' · '+equipment(g.eq)+' ('+(g.load+g.disch)+') → '+equipment(g.swap.second)+' ('+(g.load2+g.disch2)+')'+(view.asked(g)?' · a confirmar':''));
+        if(g.cut)add(g.cut.change+' · '+clock(g.r.time+g.cut.minute*60000)+' · '+equipment(g.eq));
+        try{
+          const lines=phrases(g);
+          if(lines.length)for(const t of remarks(g,lines).split('\n'))add(t);
+          const {CMO,HCT}=calculated(g,lines);
+          for(const [code,v] of [['CMO',CMO],['HCT',HCT]]){const t=g.times?.[code]?toTime(g.times[code]):toTime(v);if(t&&t!=='00:00')add('Tempo de '+code+' · '+t,'rv-leve');}
+        }catch(e){add(e.message,'rv-leve');}
+        for(const a of g.actions.filter(open))add('Bay '+a.bay+' · tampas sem resposta, vai sem frase.','rv-leve');
+        box.append(item);
+      }
+      if(!box.childElementCount)box.append(el('p','Nenhuma hora selecionada.'));
+      return box;
+    }
+    // Tempos que o VOS calcula para as frases desta hora.
+    function calculated(g,lines=phrases(g)){
+      if(!lines.length)return {};
+      const text=remarks(g,lines),all=Oco.summarizeOccurrences(text),row=E.previewOperations({id:ship.id,gang:g.r.gang,equipment:g.eq},g.r.key,text,all);
+      return {CMO:all.moves?row.CMO:undefined,HCT:all.opened+all.closed?row.HCT:undefined};
+    }
+    function changed(){
+      const box=changedBox(changes);box.addEventListener('mudou',()=>drawFoot());return box;
+    }
+    // As duas baixas que explicam a pergunta: as da tampa, as do translado ou o maior intervalo.
+    function pair(g){
+      const of=eq=>every.filter(e=>e.eq===eq);
+      if(g.swap){const a=g.events.filter(e=>e.eq===g.swap.first).at(-1),b=g.events.find(e=>e.eq===g.swap.second);if(a&&b)return {a,b,swap:true};}
+      for(const x of [...g.actions.filter(open),...g.actions.filter(a=>a.code==='CMO'),...g.actions.filter(hatch)]){
+        const b=g.events.find(e=>e.t===x.t&&e.bay&&resolve(e.bay)===x.bay);if(!b)continue;
+        const list=of(b.eq),a=list[list.indexOf(b)-1];if(a)return {a,b};
+      }
+      const gap=gapsOf(g).sort((x,y)=>(y.b.t-y.a.t)-(x.b.t-x.a.t))[0];
+      return gap||{a:g.events[0],b:g.events.at(-1),whole:true};
+    }
+    function evidence(g){
+      const {a,b,swap,whole}=pair(g),card=el('div','','rv-prova'),flow=el('div','','rv-fluxo'),n=minutes(a,b);
+      const end=(e,cls)=>{
+        const box=el('div','',cls),spot=[e.bay&&'Bay '+resolve(e.bay),zoneOf(e)].filter(Boolean).join(' · ');
+        const sum=swap?(e===a?g.load+g.disch:g.load2+g.disch2):0;
+        box.append(el('strong',clock(e.t)),el('small',swap?equipment(e.eq)+' · '+plural(sum,'baixa','baixas'):spot||names[e.code]));return box;
+      };
+      const mid=el('div','','rv-meio');mid.append(el('small',swap?(b.bay?'Bay '+resolve(b.bay):n+' min'):whole?plural(g.events.length,'baixa','baixas'):n+' min'),icon('arrow'));
+      flow.append(end(a),mid,end(b,'rv-fim'));card.append(flow);
+      if(swap){
+        const bar=el('div','','rv-barra');for(const x of [g.load+g.disch,g.load2+g.disch2]){const i=el('i');i.style.flex=String(x||.2);bar.append(i);}card.append(bar);
+      }else if(!whole&&b.t-a.t>=limit(g)*60000)card.append(el('p','Intervalo entre baixas · motivo a conferir'));
+      const rest=gapsOf(g).filter(x=>x.a!==a||x.b!==b);
+      if(rest.length)card.append(el('p',(rest.length===1?'Outro intervalo: ':'Outros intervalos: ')+rest.map(x=>clock(x.a.t)+'–'+clock(x.b.t)+' ('+minutes(x.a,x.b)+' min)').join(' · ')));
+      return card;
+    }
+    function drawSide(){
+      side.replaceChildren();const g=here;if(!g){side.hidden=true;panels.classList.add('rv-so');return;}
+      side.hidden=false;panels.classList.remove('rv-so');
+      const kick=el('div','','rv-cabeca'),more=btn(view.moves.get()?'Fechar baixas':'Ver baixas',()=>{view.moves.set(!view.moves.get());drawSide();},'rv-link');
+      more.setAttribute('aria-expanded',String(view.moves.get()));more.append(icon('go'));
+      kick.append(el('span',g.old&&!g.selected?'Já no VOS':g.swap&&view.asked(g)?'Conferir troca':!g.selected&&!g.blocked?'Hora desmarcada':'Conferir hora','rv-kicker'),more);
+      const title=el('div','','rv-titulo');title.append(el('h2',Per.label(g.r.time)),el('b',equipment(g.eq)+(g.swap?' → '+equipment(g.swap.second):'')));
+      side.append(kick,title);
+      if(view.moves.get()){
+        const list=el('div','','rv-baixas');
+        for(const e of g.events){const r=el('div');r.append(el('b',clock(e.t)),el('span',equipment(e.eq)),el('span',names[e.code]),el('span',[e.bay&&'Bay '+e.bay,e.row,e.tier?String(e.tier).padStart(2,'0'):''].filter(Boolean).join('-')));list.append(r);}
+        side.append(list);
+      }else side.append(evidence(g));
+      if(g.blocked){const p=el('div','','rv-nota rv-atencao');p.append(icon('info'),el('p',g.blocked),btn('Vínculos',view.links,'rv-texto'));side.append(p);}
+      const cards=view.cards(g);side.append(...cards);
+      for(const text of g.notes)side.append(el('p',text,'rv-aviso'));
+      if(!g.route&&g.events.some(e=>e.bay))side.append(el('p','Não deu para montar o percurso sozinho. Confira as bays.','rv-aviso'));
+      if(!g.blocked&&!g.selected)side.append(noteBox(g.old?'Esta hora já foi importada e está preservada. Marque a hora só se quiser lançar as sugestões.':'Marque a hora para incluí-la na importação.'));
+      const fields=el('fieldset');fields.disabled=!g.selected;const slots={},syncs=[];
       for(const a of g.actions){
-        const line=el('div','','af-action'),slot=el('div','','af-slot');slots[a.code]??=slot;
+        const slot=el('div','','rv-tempo');slots[a.code]??=slot;
         if(a.code==='CMO'){
-          const text='Translado '+a.from+' → '+a.bay;
-          const c=check(a.on,text,on=>{a.on=on;cas.disabled=!on;update();});
-          const cas=check(a.casaria,'Casaria',on=>{a.casaria=on;update();});cas.disabled=!a.on;
-          line.append(toggle(c,text));
-          if(g.eq.startsWith('STS'))line.append(toggle(cas,'Casaria'));
+          const box=el('div','','rv-ocorrencia'),line=el('div','','rv-acao'),text='Translado '+a.from+' → '+a.bay;
+          const main=check(a.on,text,on=>{a.on=on;cas.disabled=!on;touch();}),cas=check(a.casaria,'Casaria',on=>{a.casaria=on;touch();});cas.disabled=!a.on;
+          line.append(toggle(main,text),slot);box.append(line);
+          if(g.eq.startsWith('STS')){const l=toggle(cas,'Com passagem de casaria');l.classList.add('rv-casaria');box.append(l);}
+          if(a.lone)box.append(el('p','Só 1 baixa na bay '+a.lone+'. Pode ser guindaste ou posição errada no N4. Confira antes de lançar.','rv-aviso'));
+          fields.append(box);
         }else{
-          const text=(a.opening?'Abrir':'Fechar')+' · bay '+a.bay;
-          const q=el('input');q.type='text';q.inputMode='numeric';q.maxLength=2;q.placeholder='Qtd.';q.setAttribute('aria-label',text+' · quantidade de tampas');
-          q.value=a.qty;q.oninput=()=>{a.qty=q.value.trim();update();};
-          const qty=el('div','','af-qtd');qty.append(q,el('span','tampas'));line.append(el('strong',text),qty);
-          const fill=a.opening?null:btn('',()=>{q.value=fill.dataset.qty;q.oninput();});
-          if(fill)qty.append(fill);
-          hatches.push({g,a,fill});
+          const box=el('div','','rv-ocorrencia rv-tampas'),text=(a.opening?'Abrir':'Fechar')+' · bay '+a.bay,verb=a.opening?'abertura':'fechamento';
+          const b=g.events.find(e=>e.t===a.t&&e.bay&&resolve(e.bay)===a.bay),list=b?every.filter(e=>e.eq===b.eq):[],prev=list[list.indexOf(b)-1];
+          const same=!a.opening&&prev?.bay&&resolve(prev.bay)===a.bay&&zoneOf(prev)==='Porão';
+          box.append(el('h3',(a.opening?'Abriu':'Fechou')+' tampas na bay '+a.bay+'?'),
+            el('p',(a.opening?'Primeira baixa no porão dessa bay às '+clock(a.t)+'.':same?'O '+equipment(b.eq)+' passou do porão para o deck na mesma bay.':'A bay teve baixa no porão e, às '+clock(a.t)+', no deck.')+' Se houve '+verb+', informe quantas.'));
+          const row=el('div','','rv-respostas'),picks=[1,2,3].map(n=>{const p=btn(String(n),()=>set(String(n)),'rv-opcao');p.setAttribute('aria-label',text+' · '+plural(n,'tampa','tampas'));row.append(p);return [p,()=>a.qty===String(n)];});
+          const q=el('input');q.type='text';q.inputMode='numeric';q.maxLength=2;q.placeholder='Outra';q.setAttribute('aria-label',text+' · quantidade de tampas');
+          q.value=a.qty;q.oninput=()=>{a.qty=q.value.trim();a.none=false;touch();};
+          const no=btn(a.opening?'Não abriu':'Não fechou',()=>{a.none=true;a.qty='';q.value='';touch();},'rv-opcao');row.append(q,no);picks.push([no,()=>!!a.none]);
+          function set(v){a.qty=v;a.none=false;q.value=v;touch();}
+          const fill=a.opening?null:btn('',()=>set(fill.dataset.qty),'rv-texto rv-saldo'),foot=el('div','','rv-depois'),wait=el('span','Em branco, fica pendente para depois.'),back=btn('Desfazer resposta',()=>set(''),'rv-texto');
+          foot.append(wait,back,slot);box.append(row);if(fill)box.append(fill);box.append(foot);fields.append(box);
+          syncs.push(()=>{
+            for(const [p,on] of picks)p.setAttribute('aria-pressed',String(on()));
+            wait.hidden=!open(a);back.hidden=open(a);
+            if(fill){const n=balance(a);fill.hidden=!n||a.qty===String(n);fill.textContent='Usar saldo · '+n;fill.dataset.qty=String(n);}
+          });
         }
-        line.append(slot);fields.append(line);
       }
-      const output=el('div','','af-output');actions.append(fields,output);
-      function update(initial=false){
-        row.classList.toggle('af-off',!g.selected);fields.disabled=!g.selected;
-        output.replaceChildren();
-        for(const slot of Object.values(slots))slot.replaceChildren();
-        if(g.selected){
-          try{
-            const lines=phrases(g);
-            output.title=lines.join('\n');
-            if(lines.length){
-              const text=remarks(g,lines),all=Oco.summarizeOccurrences(text);
-              const row=E.previewOperations({id:ship.id,gang:g.r.gang,equipment:g.eq},g.r.key,text,all);
-              if(all.moves)slots.CMO?.append(timeField('CMO',row.CMO));
-              if(all.opened+all.closed)slots.HCT?.append(timeField('HCT',row.HCT));
-              if(['HCT','CMO','HCM'].some(key=>g.values[key]!=null&&!g.times?.[key]))output.append(el('div','Ajustes já lançados serão mantidos.','af-warn'));
-            }
-          }catch(e){output.textContent=e.message;}
-        }
-        if(!initial)refresh();
-      }
-      // Campo de tempo editável. Vazio ou igual ao calculado volta ao automático.
-      function timeField(code,calculated){
-        const auto=toTime(calculated)||'';
-        const box=el('div','','af-time'),input=el('input');
-        input.type='text';input.inputMode='numeric';input.maxLength=5;input.placeholder=auto||'hh:mm';
-        input.setAttribute('aria-label','Tempo de '+code+' · '+P.name(g.r));
-        input.title='Minutos ou hh:mm. Apague para voltar ao calculado.';
-        const edited=()=>Object.hasOwn(g.times||{},code);
-        input.value=edited()?(toTime(g.times[code])||g.times[code]):auto;
-        const reset=btn(auto?'Voltar a '+auto:'Limpar',()=>{delete g.times[code];input.value=auto;sync();refresh();},'af-reset');
-        reset.title='Voltar ao tempo calculado';
-        function sync(){
-          const text=input.value.trim();
-          box.classList.toggle('af-edited',edited());
-          box.classList.toggle('af-invalid',!!text&&toTime(text)===null);
-          reset.hidden=!edited();
-        }
-        input.oninput=()=>{
-          const text=input.value.trim();g.times??={};
-          if(!text||toTime(text)===auto)delete g.times[code];else g.times[code]=text;
-          sync();
-          if(!text||toTime(text)!==null)refresh();
-        };
-        input.onchange=()=>{refresh();};
-        input.onblur=()=>{const time=toTime(input.value);if(time){input.value=time;if(edited())g.times[code]=time;}else if(!input.value.trim())input.value=auto;sync();};
-        input.onkeydown=e=>{if(e.key==='Enter')input.blur();};
-        box.append(el('span',code),input,reset);sync();
-        return box;
-      }
-      grid.append(row);update(true);
+      if(g.start){const l=toggle(check(!!g.setStart,'Bay inicial',on=>{g.setStart=on;touch();}),'Usar bay '+g.start+' como posição inicial');l.classList.add('rv-inicio');fields.append(l);}
+      const warn=el('p','','rv-aviso');fields.append(warn);
+      if(fields.children.length>1)side.append(fields);
+      if(g.selected&&!g.actions.length&&!cards.length&&!g.notes.length)side.append(noteBox('Sem sugestão de tampa ou translado nesta hora.'));
+      const times=()=>{
+        for(const s of Object.values(slots))s.replaceChildren();
+        warn.textContent='';
+        try{
+          const row=calculated(g);
+          for(const code of ['CMO','HCT'])if(row[code]!==undefined)slots[code]?.append(timeField(g,code,row[code]));
+          if(phrases(g).length&&['HCT','CMO','HCM'].some(key=>g.values[key]!=null&&!g.times?.[key]))warn.textContent='Ajustes já lançados serão mantidos.';
+        }catch(e){warn.textContent=e.message;}
+        warn.hidden=!warn.textContent;
+      };
+      function touch(){for(const f of syncs)f();times();drawList();drawFoot();}
+      for(const f of syncs)f();times();
     }
-    grid.refreshFilter?.();
-    if(groups.length)box.append(grid);
-    box.querySelector('.af-mudancas')?.addEventListener('mudou',refresh);
-    root.append(error,footer);refresh();
+    const noteBox=text=>{const n=el('div','','rv-nota');n.append(icon('info'),el('p',text));return n;};
+    // Campo de tempo editável. Vazio ou igual ao calculado volta ao automático.
+    function timeField(g,code,value){
+      const auto=toTime(value)||'';
+      const box=el('div','','af-time'),input=el('input');
+      input.type='text';input.inputMode='numeric';input.maxLength=5;input.placeholder=auto||'hh:mm';
+      input.setAttribute('aria-label','Tempo de '+code+' · '+P.name(g.r));
+      input.title='Minutos ou hh:mm. Apague para voltar ao calculado.';
+      const edited=()=>Object.hasOwn(g.times||{},code);
+      input.value=edited()?(toTime(g.times[code])||g.times[code]):auto;
+      const reset=btn(auto?'Voltar a '+auto:'Limpar',()=>{delete g.times[code];input.value=auto;sync();drawFoot();},'af-reset');
+      reset.title='Voltar ao tempo calculado';
+      function sync(){
+        const text=input.value.trim();
+        box.classList.toggle('af-edited',edited());
+        box.classList.toggle('af-invalid',!!text&&toTime(text)===null);
+        reset.hidden=!edited();
+      }
+      input.oninput=()=>{
+        const text=input.value.trim();g.times??={};
+        if(!text||toTime(text)===auto)delete g.times[code];else g.times[code]=text;
+        sync();
+        if(!text||toTime(text)!==null)drawFoot();
+      };
+      input.onchange=()=>drawFoot();
+      input.onblur=()=>{const time=toTime(input.value);if(time){input.value=time;if(edited())g.times[code]=time;}else if(!input.value.trim())input.value=auto;sync();};
+      input.onkeydown=e=>{if(e.key==='Enter')input.blur();};
+      box.append(el('span',code),input,reset);sync();
+      return box;
+    }
+    const total=el('div'),submit=btn('',()=>{
+      try{
+        const adopted=changes.filter(c=>c.on).length,rows=apply(result);
+        view.done(rows,adopted?[(adopted===1?'1 baixa atualizada':adopted+' baixas atualizadas')+' como está no N4','Nada mais mudou.']
+          :['pátio e posição a bordo completados',plural(result.filled,'contêiner','contêineres')+'. Nada mais mudou.']);
+      }catch(e){error.textContent=e.message;}
+    },'af-primary rv-aplicar');
+    footer.append(total,submit);
+    function drawFoot(){
+      error.textContent='';total.replaceChildren(el('b',view.title));
+      const say=text=>total.append(el('small',text));
+      try{
+        const on=groups.filter(changedHour);on.forEach(times);
+        const adopted=changes.filter(c=>c.on).length,asks=unit.asks(),next=view.following(),blank=on.filter(g=>g.actions.some(open)).length;
+        const parts=[on.length&&plural(on.length,'hora','horas'),adopted&&plural(adopted,'baixa alterada','baixas alteradas')].filter(Boolean).join(' e ');
+        const what=on.flatMap(phrases).length;
+        submit.disabled=!!asks.length||!parts&&!result.filled;
+        say(asks.length?asks.some(s=>s.second)?'Confirme a troca antes de seguir.':'Responda a pergunta do guindaste antes de seguir.'
+          :!parts?result.filled?'Completa o pátio e a posição a bordo de '+plural(result.filled,'contêiner','contêineres')+'.':'Nada selecionado para importar.'
+          :[parts,what&&plural(what,'frase','frases'),blank?'falta conferir tampas em '+plural(blank,'hora','horas'):'sem perguntas em aberto'].filter(Boolean).join(' · ')+'.');
+        submit.textContent=!parts&&!result.filled?'Sem alterações':next?'Importar e ir '+(next.label?'ao '+next.label:'para '+next.name()):'Concluir importação';
+        if(!submit.disabled)submit.append(icon('arrow'));
+      }catch(e){submit.disabled=true;submit.textContent='Concluir importação';error.textContent=e.message;}
+    }
+    function refresh(){drawList();drawSide();drawFoot();}
+    panels.append(lists,side);root.append(panels,error,footer);refresh();
   }
-  window.addEventListener('vos-view',e=>{if(drawer.open){drawer.close();restore();}if(e.detail==='automatic'){page.hidden=false;start();}else{version++;}});
-  window.addEventListener('vos-fleet-updated',()=>{if(!page.hidden)start();});
+  window.addEventListener('vos-view',e=>{if(e.detail==='automatic'){if(drawer.open){J.de(drawer)?.fechar(true);restore();}page.hidden=false;start();}else if(!drawer.open){version++;}});
+  window.addEventListener('vos-fleet-updated',()=>{if(drawer.open)dadosMudaram();else if(!page.hidden)start();});
   const dropHint=el('div','','n4-drop-hint');
   const destination=el('strong');
   dropHint.append(destination,el('small','Solte aqui o MoveEvent do N4, a planilha VOS ou o backup')); 
@@ -1055,7 +1269,7 @@
   document.addEventListener('dragover',e=>{
     if(e.defaultPrevented||!fileDrag(e))return;
     e.preventDefault();
-    if(document.querySelector('dialog[open]'))return;
+    if(document.querySelector('dialog[open]:not(.nao-prende)'))return;
     if(dropHint.hidden){
       const ship=document.body.dataset.view==='automatic'?null:P.ship();
       destination.textContent=ship?.name?'Navio selecionado · '+ship.name:'Confira o navio após soltar o arquivo';
@@ -1066,7 +1280,7 @@
     dropHint.hidden=true;
     if(e.defaultPrevented||!fileDrag(e))return;
     e.preventDefault();
-    if(document.querySelector('dialog[open]'))return;
+    if(document.querySelector('dialog[open]:not(.nao-prende)'))return;
     const files=Array.from(e.dataTransfer.files);
     if(!files.length)return;
     // Pedir já o acesso ao arquivo: depois do primeiro await o navegador não entrega mais.

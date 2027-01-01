@@ -1,6 +1,4 @@
 /* Cores de cabeçalho e de entrada das abas GANG do VOS. */
-.af-picker{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
-#automatic-view .af-cranes{grid-template-columns:minmax(0,630px)}
 .n4-guide{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;font-size:var(--t-2);color:var(--text-2);margin:6px 0}
 .n4-guide:empty{display:none}
 .n4-guide button{padding:5px 9px;min-height:28px;font-size:var(--t-2);border-radius:var(--r-1);background:var(--amber-soft);color:var(--amber-text);border:1px solid var(--amber-line)}
@@ -93,9 +91,6 @@ html body:not(#_):not(#_) .phrase-panel .vos-sheet .excel-cells input[data-zero-
 .phrase-panel #phrase-buttons button:hover{outline:1px solid var(--accent)}
 
 /* Mesma leitura por linha nas telas de entrada e conferência. */
-#automatic-view .af-row.af-labels{font-weight:600;border-radius:var(--r-1) var(--r-1) 0 0}
-#automatic-view .af-row.af-labels{position:sticky;top:var(--nav);z-index:2;padding-block:7px}
-#automatic-view .af-labels span{color:var(--on-strong);font-size:var(--t-2)}
 @media(max-width:1480px){
   .vos-sheet .excel-block .excel-block-heading{font-size:var(--t-2);padding-inline:8px}
   .vos-sheet .excel-block .excel-block-heading button[data-copy-block]{padding-inline:6px}
@@ -163,8 +158,6 @@ html body:not(#_):not(#_) .phrase-panel .vos-sheet .excel-cells input[data-zero-
 .phrase-panel .phrase-bottom #phrase-status:empty{display:none}
 .phrase-panel .phrase-bottom{justify-content:flex-end}
 #summary-drawer{box-sizing:border-box;position:fixed;inset:0 0 0 auto;margin:0;width:min(810px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;padding:20px 24px 32px;border:0;border-radius:0;overflow:auto;overscroll-behavior:contain}
-#summary-drawer::backdrop{background:#101c394a}
-#summary-drawer .summary-dismiss{display:block;margin:0 0 12px auto;padding:7px 12px;cursor:pointer}
 #summary-drawer .period-aggregate{display:block;padding:var(--s-3);font-size:var(--t-3);border-radius:var(--r-1)}
 #summary-drawer .occurrence-summary{margin:18px 0;padding:0;border:0}
 #summary-drawer .summary-top{flex-wrap:wrap;gap:10px}

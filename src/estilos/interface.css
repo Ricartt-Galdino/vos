@@ -674,7 +674,6 @@ html body:not(#_) .sheet-range-info:not([hidden]){
 html body:not(#_) .sheet-range-info strong{font-size:var(--t-3);color:color-mix(in srgb,var(--accent) 68%,var(--text))}
 html body:not(#_) .sheet-range-info small{font-size:var(--t-1);white-space:pre;color:var(--text-3)}
 @media(max-width:620px){html body:not(#_) .sheet-range-info small{display:none}}
-html body:not(#_) .af-link.af-known>select[hidden]{display:none}
 
 /* ---------- Acabamento da tabela ----------
    Linhas alternadas de ponta a ponta, fios claros dentro dos grupos e um fio mais forte entre
@@ -769,33 +768,6 @@ html body.com-doca:not(#_) .sheet-range-info:not([hidden]){bottom:calc(var(--doc
 
 /* Importar N4 enxuto */
 html body:not(#_) #analysis-view .av-item .av-actions button.av-fix{background:var(--blue-solid);border-color:var(--blue-solid);color:var(--on-solid)}
-html body:not(#_) #automatic-view .af-loaded{padding:10px 16px}
-html body:not(#_) #automatic-view .af-loaded>div>strong{display:none}
-html body:not(#_) #automatic-view .af-choose{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:var(--s-3) var(--s-4)}
-html body:not(#_) #automatic-view .af-choose .af-picker{margin:0}
-html body:not(#_) #automatic-view .af-choose .af-cranes{display:block;flex:1 1 280px;margin:0}
-html body:not(#_) #automatic-view .af-link{flex-direction:row-reverse;padding:2px 0 2px 12px;background:none}
-html body:not(#_) #automatic-view .af-link>div{margin:0;flex:none}
-html body:not(#_) #automatic-view .af-link.af-known select:last-child{flex:0 1 240px;margin-right:auto}
-html body:not(#_) #automatic-view .af-grid{margin-top:10px}
-html body:not(#_) #automatic-view .af-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2) var(--s-5)}
-html body:not(#_) #automatic-view .af-actions fieldset{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2) var(--s-5);margin:0}
-html body:not(#_) #automatic-view .af-actions fieldset:empty{display:none}
-html body:not(#_) #automatic-view .af-actions .af-warn{flex-basis:100%}
-html body:not(#_) #automatic-view .af-output:not(:empty){border:0;margin:0;padding:0}
-html body:not(#_) #automatic-view .af-times{margin:0}
-html body:not(#_) #automatic-view .af-more>summary{cursor:pointer;font-size:var(--t-3);font-weight:600}
-html body:not(#_) #automatic-view .af-more[open]{flex-basis:100%;display:grid;gap:6px}
-html body:not(#_) #automatic-view .af-gap{font-size:var(--t-2);color:var(--amber-text)}
-html body:not(#_) #automatic-view .af-one-gang .af-row>:nth-child(2){display:none}
-html body:not(#_) #automatic-view .af-one-gang .af-row{grid-template-columns:96px 65px 79px minmax(0,1fr)}
-html body:not(#_) #automatic-view .af-one-gang .af-actions{grid-column:auto}
-html body:not(#_) #automatic-view .af-one-gang .af-labels{display:grid}
-@media(max-width:700px){html body:not(#_) #automatic-view .af-one-gang .af-labels{display:none}}
-@media(max-width:700px){html body:not(#_) #automatic-view .af-one-gang .af-actions{grid-column:1/-1}}
-html body:not(#_) #automatic-view .af-row{align-items:center}
-@media(max-width:700px){html body:not(#_) #automatic-view .af-one-gang .af-row{grid-template-columns:1.2fr 1fr 1fr}}
-@media(min-width:701px){html body:not(#_) #automatic-view .af-one-gang .af-count span{display:none}}
 
 /* Quem operou? */
 html body:not(#_) #analysis-view .av-ask :is(.av-hours,.av-names){flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:var(--t-3)}

@@ -2,32 +2,33 @@
 // Nada daqui vai para a planilha sem a pessoa conferir e clicar em Lançar.
 (()=>{
   'use strict';
-  const Est=window.vosEstado,Per=window.vosPeriodo,Val=window.vosValores,Fro=window.vosFrota,Reg=window.vosRegistros,Nav=window.vosNavio;
+  const Est=window.vosEstado,Per=window.vosPeriodo,Val=window.vosValores,Fro=window.vosFrota,Reg=window.vosRegistros,L=window.vosLancamento;
   const D=window.vosNotas,N=window.vosNotasRegras,P=window.vosAssistant,R=window.vosRecords;
   if(!D||!N)return;
-  const {tag,el,btn,plural,equipment,clock}=window.vosComum;
+  const {tag,el,btn,equipment,clock}=window.vosComum;
   const MIN=60000,RASCUNHO='ui.notas-rascunho',automated=/jsdom/i.test(navigator.userAgent||'');
   const TIPOS={WTH:'Clima',CBR:'Quebra do guindaste',WCB:'Quebra no pátio',WCY:'Congestionamento',SFT:'Segurança',JDL:'Navio / tripulação',UNS:'Falha dos TPAs',WR:'Reefer',OTH:'Outros'};
 
   // ---------- Tela ----------
-  const dialog=tag('dialog','bloco');dialog.setAttribute('aria-labelledby','bloco-titulo');
+  const dialog=tag('dialog','bloco');
   const titulo=el('h2','Bloco da operação');titulo.id='bloco-titulo';
-  const escala=el('span','','bloco-escala'),shut=btn('×',()=>fechar(),'bloco-fechar');shut.setAttribute('aria-label','Fechar');shut.title='Fechar (Esc)';
-  const topo=tag('div','bloco-topo'),abas=tag('div','bloco-abas');abas.setAttribute('role','tablist');abas.setAttribute('aria-label','Navio');topo.append(titulo,abas,escala,shut);
+  const escala=el('span','','bloco-escala');const J=window.vosJanelas;
+  const topo=tag('div','bloco-topo'),abas=tag('div','bloco-abas'),marcaTopo=el('span','','bloco-marca-topo'),passar=btn('Passagem',()=>etapa==='passagem'?fecharEtapa():passagem(),'bloco-passar');passar.title='Texto da passagem de turno para copiar';abas.setAttribute('role','tablist');abas.setAttribute('aria-label','Navio');topo.append(marcaTopo,titulo,abas,escala,passar);
   const form=tag('form','bloco-escrever'),campo=tag('input','bloco-campo'),sinais=tag('div','bloco-sinais'),aviso=tag('div','bloco-aviso');
   campo.type='text';campo.autocomplete='off';campo.spellcheck=false;campo.maxLength=500;campo.setAttribute('aria-label','O que aconteceu');campo.placeholder='O que aconteceu?';
-  aviso.setAttribute('role','status');form.append(campo,sinais,aviso);
+  aviso.setAttribute('role','status');const caixa=tag('div','bloco-caixa'),anotar=el('button','Anotar ↵','bloco-principal bloco-anotar');anotar.type='submit';caixa.append(campo,anotar);form.append(caixa,sinais,aviso);
+  const barraVistas=tag('div','bloco-vistas'),vistas=tag('div','bloco-vistas-abas'),ternoFiltro=tag('select','bloco-filtro');vistas.setAttribute('role','tablist');vistas.setAttribute('aria-label','Lista');ternoFiltro.setAttribute('aria-label','Filtrar por terno');barraVistas.append(vistas,ternoFiltro);
   const corpo=tag('div','bloco-corpo'),listas=tag('div','bloco-listas'),lado=tag('div','bloco-lado');corpo.append(listas,lado);
   const ajuda=tag('div','bloco-ajuda'),teclas=el('small','','bloco-teclas');ajuda.append(teclas);
   const zoom=tag('div','bloco-zoom');zoom.hidden=true;zoom.tabIndex=-1;
-  dialog.append(topo,form,corpo,ajuda,zoom);document.body.append(dialog);
+  dialog.append(form,barraVistas,corpo,ajuda,zoom);document.body.append(dialog);
 
   // ---------- Estado ----------
-  // rasc: o que está na linha de escrever. painel: lançamento ou passagem no lugar das listas.
+  // rasc: o que está na linha de escrever. vista: lista aberta. sel: anotação ao lado. etapa: '', 'parada' ou 'passagem'.
   const vazio=()=>({texto:'',inicio:null,prints:[],sem:[],navio:undefined,editando:null,aba:null});
   // aba: id do navio, 'geral' ou 'todos'. base: navio aberto no VOS quando ela foi escolhida.
   let aba='todos',base;
-  let rasc=vazio(),painel=null,volta=null,limpaAviso=0;
+  let rasc=vazio(),vista='pendentes',filtro='',sel=null,etapa='',escolhendo=null,volta=null,limpaAviso=0;
   try{const r=JSON.parse(localStorage.getItem(RASCUNHO)||'null');if(r&&typeof r.texto==='string')rasc={...vazio(),...r,prints:Array.isArray(r.prints)?r.prints:[],sem:Array.isArray(r.sem)?r.sem:[]};}catch{}
   const frota=()=>Fro.fleet(),ativos=()=>frota().map(s=>s.id);
   const buscando=()=>rasc.texto.startsWith('/');
@@ -96,7 +97,7 @@
   }
   // De onde a foto foi aberta: a lista é redesenhada a cada minuto, então guarda o caminho e não o botão.
   let deOnde=null;
-  const fotosDe=()=>/** @type {HTMLButtonElement[]} */([...dialog.querySelectorAll((deOnde?.linha?'.bloco-sinais':'.bloco-corpo')+' .bloco-mini')]).filter(b=>!b.disabled);
+  const fotosDe=()=>/** @type {HTMLButtonElement[]} */([...dialog.querySelectorAll((deOnde?.linha?'.bloco-sinais':'.bloco-listas')+' .bloco-mini')]).filter(b=>!b.disabled);
   function passarFoto(passo){
     const l=fotosDe(),i=l.findIndex(b=>b.dataset.print===deOnde.id);
     if(l.length>1)l[(i+passo+l.length)%l.length].click();
@@ -126,9 +127,9 @@
         foto.scrollTo({left:x*w-foto.clientWidth/2,top:y*w*alta/larga-foto.clientHeight/2,behavior:'instant'});
       }else i.style.width='';
     };
-    zoom.classList.remove('bloco-real');zoom.replaceChildren(faixa,foto);zoom.hidden=false;zoom.focus();
+    zoom.classList.remove('bloco-real');zoom.replaceChildren(faixa,foto);zoom.hidden=false;J.de(dialog)?.ocupar(true);zoom.focus();
   }
-  function reduzirZoom(){zoom.hidden=true;zoom.replaceChildren();(fotosDe().find(b=>b.dataset.print===deOnde?.id)||campo).focus();}
+  function reduzirZoom(){zoom.hidden=true;zoom.replaceChildren();J.de(dialog)?.ocupar(false);(fotosDe().find(b=>b.dataset.print===deOnde?.id)||campo).focus();}
   zoom.onclick=reduzirZoom;
 
   // ---------- Linha de escrever ----------
@@ -143,7 +144,7 @@
     sugestoes=[];form.classList.toggle('bloco-editando',!!rasc.editando);
     if(buscando()){sinais.replaceChildren(el('span','Busca em tudo, inclusive no que já foi resolvido'));return;}
     if(!rasc.texto.trim()&&!rasc.prints.length&&!rasc.editando){
-      sinais.replaceChildren(el('span','2 no começo = 2º terno · ? no fim cobra em 15 min · +10 no fim lembra em 10 min · Ctrl+V cola o print'));return;
+      sinais.replaceChildren(el('span','2 no começo = 2º terno · ? cobra em 15 min · +10 lembra em 10 min · hct 2 66 = tampas · cmo 54 50 = translado · Ctrl+V cola o print','bloco-dicas'));return;
     }
     const r=lerLinha(),mostra=N.ler(rasc.texto,{inicio:rasc.inicio??Date.now(),antes:original()}),nos=[];
     const troca=tipo=>()=>{rasc.sem=rasc.sem.includes(tipo)?rasc.sem.filter(x=>x!==tipo):[...rasc.sem,tipo];lembrarRascunho();pintarSinais();campo.focus();};
@@ -154,7 +155,11 @@
     const l=frota(),opcoes=[...l.map(s=>s.id),null],atual=navio();
     nos.push(etiqueta(nome(atual),{tipo:'navio',dica:opcoes.length>1?'Clique para trocar o navio':'',acao:opcoes.length>1?()=>{const novo=opcoes[(opcoes.indexOf(atual)+1)%opcoes.length];if(aba!=='todos'&&!rasc.editando)return irPara(novo??'geral');rasc.navio=novo;lembrarRascunho();pintarSinais();campo.focus();}:null}));
     if(mostra.terno)sinal('terno',mostra.terno+'º terno');
+    const doNavio=l.find(s=>s.id===atual),oc=N.ocorrencia(r.texto);
+    if(r.terno&&doNavio&&r.terno>ternosDe(doNavio))nos.push(el('span','Este navio só tem '+contagem(ternosDe(doNavio),'terno','ternos')+' · conferir depois','bloco-sinal bloco-sinal-atencao'));
     if(mostra.guindaste)sinal('guindaste',equipment(mostra.guindaste));
+    if(mostra.desde)sinal('desde','Aconteceu às '+N.hora(mostra.desde));
+    if(oc)nos.push(el('span',TAMPAS_TITULO[oc.tipo]+' · '+oQueE(oc)+(oc.tipo==='HCT'&&!oc.acao?' · abriu ou fechou?':''),'bloco-sinal bloco-sinal-atencao'));
     if(mostra.retorno)sinal('retorno','Esperando retorno');
     if(mostra.lembrar&&(!mostra.auto||r.retorno))sinal('lembrar',(mostra.auto?'Cobrar às ':'Lembrar às ')+N.hora(mostra.lembrar));
     const fotos=rasc.prints.map((id,i)=>{
@@ -181,22 +186,28 @@
     let r=lerLinha();
     // Só sinais, sem texto: guarda o que foi escrito.
     if(!r.texto&&!rasc.prints.length){const so=r.lembrar&&!r.auto;r={...r,texto:so?'Lembrete':rasc.texto.trim(),...(!so&&{terno:null,guindaste:null,retorno:false,lembrar:null})};}
+    const dita=r.visto.includes('hora')&&!rasc.sem.includes('hora'),intervalo=r.fim!=null&&(antes?.fim===r.fim?!!antes.intervalo:dita);
     const id=navio(),nota={...antes,id:antes?.id||crypto.randomUUID(),texto:r.texto,inicio:r.inicio,fim:r.fim,navio:id,navioNome:id?nome(id):'',
-      terno:r.terno,guindaste:r.guindaste,retorno:r.retorno,lembrar:r.lembrar,avisado:!!antes?.avisado&&antes.lembrar===r.lembrar,fixado:!!antes?.fixado&&r.fim==null,prints:[...rasc.prints]};
-    if(!gravar(()=>D.guardar(nota)))return;
-    limparLinha();mostrarAba(nota);pintar();agendar();campo.focus();
+      terno:r.terno,guindaste:r.guindaste,retorno:r.retorno,lembrar:r.lembrar,avisado:!!antes?.avisado&&antes.lembrar===r.lembrar,fixado:!!antes?.fixado&&r.fim==null,prints:[...rasc.prints],
+      // dito e desde: a pessoa disse a hora em que aconteceu. intervalo: disse o início e o fim. Só isso vira parada.
+      dito:antes?!!antes.dito||r.inicio!==antes.inicio:dita,intervalo,desde:r.desde};
+    if(r.retorno&&antes&&!antes.retorno)nota.pedido=Date.now();
+    if(intervalo&&!nota.lancado)nota.falta=!!(N.parada(nota).length||N.ocorrencia(nota.texto));
+    if(antes?.vos&&antes.texto!==nota.texto){nota.vos=null;nota.falta=true;nota.fim??=Date.now();}
+    meio.delete(nota.id);if(!gravar(()=>D.guardar(nota)))return;
+    limparLinha();if(nota.fim==null||N.paraVos(nota)||N.turno(nota.fim)===N.turno(Date.now()))mostrarNota(nota);else mostrarAba(nota);pintar();agendar();campo.focus();
     // Anotado atrasado, de outro turno: não aparece no diário de agora, então diz para onde foi.
     if(nota.fim!=null&&!linhas().some(x=>x.dataset.id===nota.id)){
-      const s=+N.turno(nota.fim).split('@')[1],dois=x=>String(x%24).padStart(2,'0'),c=!nota.lancado&&P?N.parada(nota):[];
-      return dizer('Guardado no turno '+dois(s)+'×'+dois(s+6)+'. Para achar depois, busque com /.',c.length?{rotulo:'Lançar '+(c.length===1?c[0]:'parada'),acao:()=>lancar(nota),fica:true}:{fica:true});
+      const s=+N.turno(nota.fim).split('@')[1],dois=x=>String(x%24).padStart(2,'0');
+      return dizer('Guardado no turno '+dois(s)+'×'+dois(s+6)+'. Para achar depois, busque com /.',{fica:true});
     }
-    dizer(antes?'Alterado.':r.auto&&r.lembrar?'Guardado. O VOS cobra às '+N.hora(r.lembrar)+'.':'Guardado.');
+    dizer(antes?'Alterado.':N.paraVos(nota)?'Guardado em Para o VOS. Confira e lance quando puder.':r.auto&&r.lembrar?'Guardado. O VOS cobra às '+N.hora(r.lembrar)+'.':'Guardado.');
   }
   function editar(n){
     if(!rasc.editando&&(rasc.texto.trim()&&!buscando()||rasc.prints.length))return dizer('Guarde ou apague o que está na linha antes de editar outra anotação.');
     const {linha,sem}=N.escrever(n);
     rasc={texto:linha,inicio:n.inicio,prints:[...n.prints],sem,navio:n.navio,editando:n.id};
-    escolhendo=null;fecharPainel(false);campo.value=linha;lembrarRascunho();pintarSinais();pintar();campo.focus();campo.setSelectionRange(linha.length,linha.length);
+    escolhendo=null;etapa='';sel=n.id;campo.value=linha;lembrarRascunho();pintarSinais();pintar();campo.focus();campo.setSelectionRange(linha.length,linha.length);
   }
   form.onsubmit=e=>{e.preventDefault();guardar();};
   campo.oninput=()=>{
@@ -204,12 +215,12 @@
     if(!rasc.texto.trim()&&!rasc.editando&&!rasc.prints.length){rasc.inicio=null;rasc.sem=[];rasc.navio=undefined;}
     rasc.texto=campo.value;if(rasc.texto.trim())rasc.inicio??=Date.now();
     lembrarRascunho();pintarSinais();
-    if(era||buscando()){fecharPainel(false);pintar();}
+    if(era||buscando()){etapa='';if(!era)sel=null;pintar();}
   };
   dialog.addEventListener('paste',e=>{
     const itens=[...(e.clipboardData?.items||[])],fotos=itens.filter(i=>i.kind==='file'&&i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);
     // O Excel copia texto e imagem juntos: vale o texto.
-    if(!fotos.length||itens.some(i=>i.kind==='string'&&i.type==='text/plain')||painel?.node.contains(/** @type {Node} */(e.target)))return;
+    if(!fotos.length||itens.some(i=>i.kind==='string'&&i.type==='text/plain')||lado.contains(/** @type {Node} */(e.target)))return;
     e.preventDefault();if(buscando())limparLinha();colar(fotos);
   });
 
@@ -218,7 +229,7 @@
   // Navio que saiu da operação continua com aba enquanto tiver anotação em aberto.
   function listaAbas(){
     const l=frota().map(s=>({chave:s.id,nome:s.name}));
-    for(const n of D.todas())if(n.navio&&n.fim==null&&!l.some(a=>a.chave===n.navio)&&N.lugar(n,Date.now(),ativos())!=='guardado')l.push({chave:n.navio,nome:n.navioNome||'Navio'});
+    for(const n of D.todas())if(n.navio&&(n.fim==null||N.paraVos(n))&&!l.some(a=>a.chave===n.navio)&&N.lugar(n,Date.now(),ativos())!=='guardado')l.push({chave:n.navio,nome:n.navioNome||'Navio'});
     return [...l,{chave:'geral',nome:'Geral'},{chave:'todos',nome:'Todos'}];
   }
   // O que é fixado no Geral (canais do rádio, telefones) serve para qualquer navio.
@@ -226,15 +237,15 @@
   function mostrarAba(n){if(aba!=='todos'&&n&&chaveDe(n)!==aba){aba=chaveDe(n);base=navioPadrao();}}
   function irPara(chave,foco=null){
     if(buscando())limparLinha();
-    painel=escolhendo=null;aba=chave;base=navioPadrao();if(!rasc.editando)rasc.navio=undefined;
-    lembrarRascunho();pintarSinais();pintar(foco);listas.scrollTop=lado.scrollTop=0;
+    escolhendo=null;etapa='';sel=null;aba=chave;base=navioPadrao();if(!rasc.editando)rasc.navio=undefined;
+    lembrarRascunho();pintarSinais();pintar(foco);listas.scrollTop=0;
     if(foco==null)campo.focus();
   }
   function andar(passo,foco=null){const l=listaAbas(),i=l.findIndex(a=>a.chave===aba);irPara(l[(i+passo+l.length)%l.length].chave,foco);}
   function pintarAbas(l,g){
     const focada=abas.contains(document.activeElement);
     abas.replaceChildren(...l.map(({chave,nome:rotulo},i)=>{
-      const minha=n=>chave==='todos'||chaveDe(n)===chave,cobrar=g.cobrar.filter(minha).length,total=cobrar+g.espera.filter(minha).length+g.aberto.filter(minha).length;
+      const minha=n=>chave==='todos'||chaveDe(n)===chave,cobrar=g.cobrar.filter(minha).length,total=cobrar+g.vos.filter(minha).length+g.espera.filter(minha).length+g.aberto.filter(minha).length;
       const b=btn('',()=>irPara(chave),'bloco-aba'),sel=chave===aba;
       b.setAttribute('role','tab');b.setAttribute('aria-selected',String(sel));b.tabIndex=sel?0:-1;b.dataset.aba=chave;
       b.append(el('span',rotulo));if(total){const c=el('b',String(total));c.classList.toggle('bloco-vencida',cobrar>0);b.append(c);}
@@ -246,105 +257,169 @@
     atual?.scrollIntoView?.({block:'nearest',inline:'nearest'});if(focada)atual?.focus({preventScroll:true});
   }
 
+  const traco=d=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
+  const ICONE={dica:traco('M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 11v5M12 7.5v.1'),radio:traco('M5 10h11l3 12H5zM6 10L4 2m5 3a3 3 0 0 1 1 3m2-6a7 7 0 0 1 2 6M9 14h5M9 17h5'),passa:traco('M4 4h16v16H4zM8 4v16m3-11h6m-6 4h6'),ok:traco('M5 12.5l4.5 4.5L19 7.5'),fixar:traco('M12 16v5M8 3h8l-1 7 3 3v3H6v-3l3-3z'),lembrar:traco('M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18'),editar:traco('M4 20l1-4L16.5 4.5l3 3L8 19zM14.5 6.5l3 3'),apagar:traco('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5')};
+  marcaTopo.innerHTML=ICONE.radio;{const i=el('i','');i.innerHTML=ICONE.passa;passar.prepend(i);}
+
   // ---------- Listas ----------
-  const linhas=()=>/** @type {HTMLElement[]} */([...corpo.querySelectorAll('.bloco-item')]);
+  const linhas=()=>/** @type {HTMLElement[]} */([...listas.querySelectorAll('.bloco-item')]);
   const achar=id=>D.todas().find(n=>n.id===id);
   const varios=notas=>new Set(notas.map(n=>n.navio).filter(Boolean)).size>1;
-  const traco=d=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
-  const ICONE={ok:traco('M5 12.5l4.5 4.5L19 7.5'),fixar:traco('M12 16v5M8 3h8l-1 7 3 3v3H6v-3l3-3z'),lembrar:traco('M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18'),editar:traco('M4 20l1-4L16.5 4.5l3 3L8 19zM14.5 6.5l3 3'),apagar:traco('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5')};
-  function item(n,{mostraNavio,data=false}){
-    const agora=Date.now(),li=tag('li','bloco-item'),onde=N.lugar(n,agora,ativos());li.tabIndex=-1;li.draggable=true;li.dataset.id=n.id;li.classList.add('bloco-'+onde);
+  const lugarDe=n=>N.lugar(n,Date.now(),ativos());
+  // Quatro listas. Pendentes junta o que cobrar, o que espera resposta e o que foi só anotado.
+  const VISTAS=[['pendentes','Pendentes',['cobrar','espera','aberto']],['vos','Para o VOS',['vos']],['fixos','Fixados',['fixo']],['diario','Diário',['feito']]];
+  const NOMES={cobrar:'Cobrar agora',espera:'Aguardando retorno',aberto:'Anotações',vos:'Conferir no VOS',fixo:'Fixados',feito:'Diário do turno'};
+  const VAZIAS={pendentes:'Nada pendente aqui.',vos:'Nada para lançar. Parada, tampa ou translado anotado e ainda não lançado aparece aqui.',fixos:'Fixe o que você consulta toda hora, como canais do rádio e o plano do turno.',diario:'O que você resolver neste turno aparece aqui.'};
+  const vistaDe=onde=>VISTAS.find(v=>v[2].includes(onde))?.[0];
+  const barcoDe=n=>frota().find(s=>s.id===n.navio);
+  const ternosDe=s=>Math.min(5,Math.max(1,Number(s?.gangs)||1));
+  // Terno que o navio não tem: a anotação fica guardada até a pessoa conferir.
+  const fora=n=>{const s=barcoDe(n);return !!s&&n.terno>ternosDe(s);};
+  const noFiltro=n=>!filtro||(filtro==='geral'?!n.terno||fora(n):n.terno===+filtro&&!fora(n));
+  const contagem=(q,um,dois)=>q+' '+(q===1?um:dois);
+  const oQueE=o=>o.tipo==='HCT'?[contagem(o.qtd,'tampa','tampas'),'bay '+o.bay,o.acao.toLowerCase()].filter(Boolean).join(' · '):'bay '+o.de+' → '+o.para+(o.casaria?' · com casaria':'');
+  const TAMPAS_TITULO={HCT:'Tampas',CMO:'Translado'};
+  const falta=(n,o)=>o.tipo==='HCT'&&!o.acao?'Abriu ou fechou?':!n.terno?'Falta o terno':'Falta a hora';
+  function chip(n){const t=el('span',n.terno?n.terno+'º terno':'Geral','bloco-terno');if(n.terno&&!fora(n)){t.style.setProperty('--cor','var(--terno-'+n.terno+')');t.style.setProperty('--fundo','var(--terno-'+n.terno+'-soft)');}return t;}
+  // O que falta fazer com a anotação, à direita da linha.
+  function situacao(n,onde,agora){
+    const box=el('span','','bloco-estado'),min=N.espera(n,agora),pequeno=(texto,forte='')=>{const s=el('small',texto);if(forte)s.append(el('b',forte,'bloco-tempo'+(min>=30?' bloco-30':min>=15?' bloco-15':'')));box.append(s);};
+    const o=N.ocorrencia(n.texto),atraso=n.lembrar?N.minutosDe(n.lembrar,agora):0;
+    if(onde==='cobrar')box.append(atraso?'Atraso de '+N.duracao(atraso):'Cobrar agora');
+    else if(onde==='vos')box.append(n.vos||n.intervalo?'Conferir e lançar':o?falta(n,o):'Faltam os horários');
+    else if(onde==='feito')box.append(n.lancado?n.lancado+' lançado':'até '+N.hora(n.fim));
+    else if(fora(n))box.append('Rever terno');
+    else if(n.lembrar)box.append((n.retorno?'Cobrar ':'Lembrar ')+N.hora(n.lembrar));
+    else if(o&&onde==='aberto')box.append(falta(n,o));
+    if(onde==='cobrar'||onde==='vos'||onde==='aberto'&&(fora(n)||o))box.classList.add('bloco-pede');
+    if(n.retorno&&(onde==='cobrar'||onde==='espera'))pequeno('Espera de ',min?N.duracao(min):'agora');
+    else if(onde==='cobrar'||onde==='aberto')pequeno(N.minutosDe(n.inicio,agora)?'há '+N.duracao(N.minutosDe(n.inicio,agora)):'agora');
+    else if(onde==='feito'&&!n.lancado)pequeno(N.duracao(N.minutosDe(n.inicio,n.fim)));
+    return box;
+  }
+  function item(n,{mostraNavio=false,data=false}={}){
+    const agora=Date.now(),onde=N.lugar(n,agora,ativos()),li=tag('li','bloco-item bloco-'+onde);li.tabIndex=-1;li.draggable=true;li.dataset.id=n.id;
     if(n.id===chegou)li.classList.add('bloco-chegou');
-    // Um clique marca, dois editam: clicar para marcar não pode abrir a edição sem querer.
-    li.onclick=e=>{if(!(/** @type {Element} */(e.target)).closest('button'))li.focus({preventScroll:true});};
+    // Um clique mostra ao lado, dois editam: clicar para ver não pode abrir a edição sem querer.
+    li.onclick=e=>{if((/** @type {Element} */(e.target)).closest('button'))return;li.focus({preventScroll:true});if(window.matchMedia('(max-width:900px)').matches)lado.scrollIntoView({block:'start'});};
     li.ondblclick=e=>{if(!(/** @type {Element} */(e.target)).closest('button'))editar(n);};
     const quando=el('time',N.hora(n.inicio),'bloco-hora');
     if(data||agora-n.inicio>20*36e5)quando.prepend(el('small',Per.dateLabel(N.local(n.inicio)).slice(0,5)));
-    const meio=tag('div','bloco-meio'),texto=tag('p','bloco-texto');
-    if(n.terno){const t=el('b',n.terno+'º terno','bloco-terno');t.style.setProperty('--cor','var(--terno-'+n.terno+')');texto.append(t);}
-    if(n.guindaste)texto.append(el('b',equipment(n.guindaste),'bloco-eq'));
-    texto.append(n.texto||(n.prints.length?'':'Sem texto'));
-    // Quem deve resposta mostra o tempo de espera grande: amarelo com 15 min, vermelho com 30.
-    const min=N.minutosDe(n.inicio,n.fim??agora),info=[],cobra=n.retorno&&(onde==='espera'||onde==='cobrar');
-    if(n.fim!=null)info.push('até '+N.hora(n.fim)+' · '+N.duracao(min));
-    else{if(!cobra)info.push(min?'há '+N.duracao(min):'agora');if(n.lembrar)info.push(n.lembrar<=agora?'era para '+N.hora(n.lembrar):(n.retorno?'cobra às ':'lembra às ')+N.hora(n.lembrar));if(n.retorno&&onde!=='espera')info.push('esperando retorno');}
-    if(!n.navio){if(aba!=='geral')info.push('Geral');}else if(mostraNavio)info.push(n.navioNome||'Navio');
-    if(n.lancado)info.push(n.lancado+' lançado');
-    meio.append(texto,el('small',info.join(' · '),'bloco-info'));
+    const meio=tag('div','bloco-meio'),o=N.ocorrencia(n.texto),info=[];
+    if(n.guindaste)info.push(equipment(n.guindaste));
+    if(n.vos)info.push(n.vos.resumo);
+    else if(onde==='vos'&&n.intervalo){const c=N.parada(n);info.push((c.length===1?c[0]+' · ':'')+N.hora(n.inicio)+' às '+N.hora(n.fim)+' · '+N.duracao(N.minutosDe(n.inicio,n.fim)));}
+    else if(o)info.push(TAMPAS_TITULO[o.tipo]+' · '+oQueE(o));
+    if(n.desde&&!n.vos)info.push('às '+N.hora(n.desde));
+    if(n.resposta)info.push('Resposta: '+n.resposta.trim());
+    else if(n.cobrancas?.length)info.push('cobrado '+contagem(n.cobrancas.length,'vez','vezes'));
+    if(!n.navio){if(aba!=='geral')info.push('sem navio');}else if(mostraNavio)info.push(n.navioNome||'Navio');
+    meio.append(el('p',n.texto||(n.prints.length?'Print':'Sem texto'),'bloco-texto'));
+    if(info.length)meio.append(el('small',info.join(' · '),'bloco-info'));
     if(n.prints.length){const f=tag('div','bloco-fotos');f.append(...n.prints.map(p=>miniatura(p,n)));meio.append(f);}
-    const feito=n.fim!=null,qual=n.texto||'print',ok=btn('',()=>resolver(n,'campo'),'bloco-ok');
-    ok.innerHTML=ICONE.ok;ok.setAttribute('aria-label',(feito?'Reabrir: ':'Resolver: ')+qual);ok.title=(feito?'Reabrir':'Resolver')+' (Espaço)';ok.tabIndex=-1;ok.classList.toggle('bloco-marcado',feito);
-    const acoes=tag('div','bloco-mais'),acao=(icone,rotulo,tecla,fn)=>{const b=btn('',fn,'bloco-acao');b.innerHTML=ICONE[icone];b.setAttribute('aria-label',rotulo+': '+qual);b.title=rotulo+' ('+tecla+')';b.tabIndex=-1;acoes.append(b);return b;};
-    if(!feito){acao('fixar',n.fixado?'Soltar':'Fixar','F',()=>fixar(n,'campo')).classList.toggle('bloco-ligada',!!n.fixado);acao('lembrar','Lembrar','+ = 10 min',()=>{escolhendo=n.id;pintar(n.id);});}
-    if(escolhendo===n.id){
-      const fim=N.fimTurno(agora)-30*MIN,opcao=(rotulo,t)=>{const b=btn(rotulo,()=>adiar(n,'campo',t()),'bloco-acao bloco-prazo');b.tabIndex=-1;b.title='Lembrar às '+N.hora(t());return b;};
-      acoes.classList.add('bloco-aberta');acoes.replaceChildren(el('span','Lembrar em'),...[['10 min',10],['30 min',30],['1 hora',60]].map(([r,m])=>opcao(r,()=>Date.now()+Number(m)*MIN)),...(fim>agora?[opcao('Fim do turno · '+N.hora(fim),()=>fim)]:[]));
-      li.append(ok,quando,meio,acoes);
-    }else{
-
-    acao('editar','Editar','Enter',()=>editar(n));acao('apagar','Apagar','Delete',()=>apagar(n,'campo'));
-    li.append(ok,quando,meio,acoes);
-    }
-    if(cobra){const t=el('span',min?N.duracao(min):'agora','bloco-tempo'+(min>=30?' bloco-30':min>=15?' bloco-15':''));t.title='Tempo esperando';li.classList.add('bloco-com-tempo');li.append(t);}
-    const codigos=n.fim!=null&&!n.lancado&&P&&min>0?N.parada(n):[];
-    if(codigos.length)meio.append(btn('Lançar '+(codigos.length===1?codigos[0]:'parada')+' · '+min+' min',()=>lancar(n),'bloco-link'));
-    li.setAttribute('aria-label',[N.hora(n.inicio),N.quem(n),n.texto||'print',cobra&&'esperando há '+N.duracao(min),info.join(', ')].filter(Boolean).join(', '));
+    const feito=n.fim!=null&&onde==='feito',qual=n.texto||'print',rotulo=feito?'Reabrir':onde==='vos'?'Só arquivar':'Resolver',ok=btn('',()=>resolver(n,'campo'),'bloco-ok');
+    ok.innerHTML=ICONE.ok;ok.setAttribute('aria-label',rotulo+': '+qual);ok.title=rotulo+' (Espaço)';ok.tabIndex=-1;ok.classList.toggle('bloco-marcado',feito);
+    const estado=situacao(n,onde,agora);
+    li.append(ok,quando,chip(n),meio,estado);
+    li.setAttribute('aria-label',[N.hora(n.inicio),N.quem(n),qual,estado.innerText||estado.textContent,info.join(', ')].filter(Boolean).join(', '));
     return li;
   }
-  function secao(nomeDela,notas,classe,vazia,opcoes,zona=''){
-    const s=tag('section','bloco-secao '+classe),h=el('h3',nomeDela);if(notas.length)h.append(el('span',String(notas.length)));
-    s.append(h);if(zona)s.dataset.zona=zona;
-    // Lista vazia é só uma linha. A caixa abre ao arrastar.
-    if(!notas.length&&zona){h.append(el('small',vazia));s.classList.add('bloco-vazia');s.append(el('p','Solte aqui','bloco-nada'));return s;}
-    if(notas.length){const ul=tag('ul');ul.append(...notas.map(n=>item(n,opcoes)));s.append(ul);}else s.append(el('p',vazia,'bloco-nada'));
+  function secao(onde,notas,opcoes,nomeDela=NOMES[onde]){
+    const s=tag('section','bloco-secao bloco-s-'+onde),h=el('h3','');
+    if(onde==='cobrar'){const i=el('i','');i.innerHTML=ICONE.lembrar;h.append(i);}
+    h.append(nomeDela);if(notas.length)h.append(el('span',String(notas.length)));
+    s.append(h);if(NOMES[onde])s.dataset.zona=onde;
+    // Lista vazia só aparece ao arrastar, como lugar para soltar.
+    if(!notas.length){s.classList.add('bloco-vazia');s.append(el('p','Solte aqui','bloco-nada'));return s;}
+    const ul=tag('ul');ul.append(...notas.map(n=>item(n,opcoes)));s.append(ul);
     return s;
+  }
+  function pintarVistas(g){
+    const focada=vistas.contains(document.activeElement)&&document.activeElement!==ternoFiltro;
+    vistas.replaceChildren(...VISTAS.map(([chave,rotulo,zonas])=>{
+      const b=btn('',()=>verVista(chave),'bloco-vista'),sel=chave===vista&&!buscando(),total=zonas.reduce((s,z)=>s+g[z].length,0);
+      b.setAttribute('role','tab');b.setAttribute('aria-selected',String(sel));b.tabIndex=chave===vista?0:-1;b.dataset.vista=chave;
+      // Soltar aqui: em Pendentes vira anotação; em Fixados, fixa; no Diário, resolve.
+      if(chave!=='vos')b.dataset.zona=zonas.at(-1);
+      b.append(rotulo,el('b',String(total)));return b;
+    }));
+    if(focada)/** @type {HTMLElement} */(vistas.querySelector('[tabindex="0"]')).focus({preventScroll:true});
+  }
+  function pintarFiltro(){
+    const s=barcoVisto(),total=s?ternosDe(s):Math.max(1,...frota().map(ternosDe)),opcoes=[['','Todos os ternos'],...Array.from({length:total},(_,i)=>[String(i+1),(i+1)+'º terno']),['geral','Geral e a conferir']];
+    if(!opcoes.some(o=>o[0]===filtro))filtro='';
+    const chave=JSON.stringify(opcoes);
+    if(ternoFiltro.dataset.opcoes!==chave){ternoFiltro.dataset.opcoes=chave;ternoFiltro.replaceChildren(...opcoes.map(([v,t])=>new Option(t,v)));}
+    ternoFiltro.value=filtro;
+  }
+  const barcoVisto=()=>frota().find(s=>s.id===aba);
+  function verVista(chave){
+    if(buscando())limparLinha();
+    vista=chave;etapa='';escolhendo=null;sel=null;pintar();listas.scrollTop=0;
+  }
+  // Leva a tela até a anotação: aba do navio, lista e filtro em que ela aparece.
+  function mostrarNota(n){
+    if(!n)return;
+    mostrarAba(n);if(!noFiltro(n))filtro='';
+    vista=vistaDe(lugarDe(n))||vista;sel=n.id;etapa='';
   }
   function pintar(foco=null){
     // Redesenhar no meio de um arraste soltaria a anotação.
     if(!dialog.open||arrastada)return;
-    const antes=chegou?posicoes():null;
-    const agora=Date.now(),ativo=document.activeElement?.closest?.('.bloco-item'),segura=ativo&&document.activeElement===ativo?/** @type {HTMLElement} */(ativo).dataset.id:null;
+    const antes=chegou?posicoes():null,estava=Math.max(0,linhas().findIndex(x=>x.dataset.id===sel));
+    const agora=Date.now(),ativo=document.activeElement,segura=ativo?.classList.contains('bloco-item')?/** @type {HTMLElement} */(ativo).dataset.id:null;
     const notas=D.todas(),tudo=N.separar(notas,agora,ativos()),barra=listaAbas();
     if(!barra.some(a=>a.chave===aba))aba='todos';
-    pintarAbas(barra,tudo);
-    const g=Object.fromEntries(Object.entries(tudo).map(([onde,l])=>[onde,l.filter(n=>naAba(n,onde))])),t=Per.brasilia(new Date(agora)),mostraNavio=aba==='todos'&&varios(notas.filter(n=>n.fim==null));
-    escala.textContent='Turno '+String(t.shift).padStart(2,'0')+'×'+String((t.shift+6)%24).padStart(2,'0');
+    pintarAbas(barra,tudo);pintarFiltro();
+    const g=Object.fromEntries(Object.entries(tudo).map(([onde,l])=>[onde,l.filter(n=>naAba(n,onde)&&noFiltro(n))]));
     // Quem resolveu no fim do turno ainda alcança aqui na virada.
-    const feitos=g.feito.filter(n=>N.turno(n.fim)===N.turno(agora)||agora-n.fim<36e5),o={mostraNavio},rola=[listas.scrollTop,lado.scrollTop];
-    if(painel)listas.replaceChildren(painel.node);
-    else if(buscando()){
-      const termo=rasc.texto.slice(1),achados=termo.trim()?N.buscar(notas,termo):[];
-      listas.replaceChildren(secao('Busca',achados.slice(0,100),'bloco-busca',termo.trim()?'Nada encontrado.':'Escreva o que procura.',{mostraNavio:true,data:true}));
-    }else listas.replaceChildren(secao('Cobrar agora',g.cobrar,'bloco-agora','Nada para cobrar.',o,'cobrar'),secao('Esperando retorno',g.espera,'','Ninguém te deve resposta.',o,'espera'),secao('Em aberto',g.aberto,'','Nada em aberto.',o,'aberto'));
-    const diario=secao('Diário do turno',feitos,'bloco-diario','O que você resolver aparece aqui.',{mostraNavio:varios(feitos)},'feito');
-    const passa=btn('Passagem',()=>passagem(),'bloco-link');passa.title='Texto da passagem de turno para copiar';diario.querySelector('h3').append(passa);
-    const pronta=passagemPerto(agora)?[btn('Passagem pronta para copiar',()=>passagem(),'bloco-pronta')]:[];
-    pronta[0]?.append(el('small','O turno termina às '+N.hora(N.fimTurno(agora))));
-    lado.replaceChildren(...pronta,secao('Fixados',g.fixo,'bloco-fixos','Arraste para cá o que você consulta toda hora.',o,'fixo'),diario);
-    [listas.scrollTop,lado.scrollTop]=rola;
-    pintarWindows();
+    g.feito=g.feito.filter(n=>N.turno(n.fim)===N.turno(agora)||agora-n.fim<36e5);
+    pintarVistas(g);
+    const t=Per.brasilia(new Date(agora)),rola=listas.scrollTop;
+    escala.textContent='Turno '+String(t.shift).padStart(2,'0')+'×'+String((t.shift+6)%24).padStart(2,'0')+' · '+N.hora(agora);
+    if(buscando()){
+      const termo=rasc.texto.slice(1),achados=termo.trim()?N.buscar(notas,termo).slice(0,100):[];
+      listas.replaceChildren(achados.length?secao('busca',achados,{mostraNavio:true,data:true},'Busca'):el('p',termo.trim()?'Nada encontrado.':'Escreva o que procura.','bloco-nada'));
+    }else{
+      const zonas=VISTAS.find(v=>v[0]===vista)[2],o={mostraNavio:aba==='todos'&&varios(notas)};
+      const pronta=vista==='pendentes'&&passagemPerto(agora)?[btn('Passagem pronta para copiar',()=>passagem(),'bloco-pronta')]:[];
+      pronta[0]?.append(el('small','O turno termina às '+N.hora(N.fimTurno(agora))));
+      listas.replaceChildren(...pronta,...(zonas.some(z=>g[z].length)?[]:[el('p',VAZIAS[vista],'bloco-nada')]),...zonas.map(z=>secao(z,g[z],o)));
+    }
+    listas.scrollTop=rola;
+    const l=linhas();
+    if(typeof foco==='string'&&foco!=='campo')sel=foco;else if(typeof foco==='number')sel=l[Math.min(foco,l.length-1)]?.dataset.id;
+    if(!l.some(x=>x.dataset.id===sel))sel=l[Math.min(estava,l.length-1)]?.dataset.id??null;
+    marcar();pintarLado();pintarWindows();
     const alvo=foco??segura;
     pintarTeclas();if(antes)deslizar(antes);
     if(alvo==='campo')campo.focus({preventScroll:true});
     else if(alvo!=null){
-      const l=linhas(),no=typeof alvo==='number'?l[Math.min(alvo,l.length-1)]:l.find(x=>x.dataset.id===alvo);
+      const no=l.find(x=>x.dataset.id===(foco==null?alvo:sel));
       if(no)no.focus({preventScroll:true}),no.scrollIntoView?.({block:'nearest'});else campo.focus();
     }
   }
+  const marcar=()=>{for(const x of linhas())x.classList.toggle('bloco-escolhida',x.dataset.id===sel);};
+  // Andar na lista ou clicar mostra a anotação ao lado.
+  listas.addEventListener('focusin',e=>{
+    const li=/** @type {HTMLElement} */((/** @type {Element} */(e.target)).closest('.bloco-item'));
+    if(!li||li.dataset.id===sel&&!etapa)return;
+    sel=li.dataset.id;etapa='';escolhendo=null;marcar();pintarLado();
+  });
   // Só as teclas que servem para o que a pessoa está fazendo agora.
   function pintarTeclas(){
-    const no=document.activeElement,n=no?.classList.contains('bloco-item')?achar(/** @type {HTMLElement} */(no).dataset.id):null;
-    teclas.textContent=painel?'Esc volta para as listas'
+    const no=document.activeElement,n=no?.classList.contains('bloco-item')?achar(/** @type {HTMLElement} */(no).dataset.id):null,onde=n&&lugarDe(n);
+    teclas.textContent=etapa?'Esc volta para a anotação'
       :rasc.editando?'Enter guarda · Esc cancela a edição'
-      :n?n.fim!=null?'Espaço reabre · Enter edita · Delete apaga':'Espaço resolve · Enter edita · F fixa · + lembra em 10 min'
+      :n?onde==='feito'?'Espaço reabre · Enter edita · Delete apaga':(onde==='vos'?'Espaço arquiva':'Espaço resolve')+' · Enter edita · F fixa · + '+(n.retorno?'cobrei, mais 10 min':'lembra em 10 min')
       :buscando()?'↓ vai aos resultados · Esc sai da busca'
       :rasc.texto?'Enter guarda'+(sugestoes.length?' · Tab completa':'')+' · Alt+← → troca o navio'
       :'↓ vai à lista · Alt+← → troca o navio · / busca · Alt+P fecha';
   }
   dialog.addEventListener('focusin',pintarTeclas);
   // As linhas que ficam deslizam para o lugar novo; a que mudou de lista acende onde chegou.
-  let chegou=null,arrastada=null,escolhendo=null;
-  const secoes=()=>/** @type {HTMLElement[]} */([...corpo.querySelectorAll('[data-zona]')]);
+  let chegou=null,arrastada=null;
+  const secoes=()=>/** @type {HTMLElement[]} */([...listas.querySelectorAll('[data-zona]')]);
   function posicoes(){
     const m=new Map();
     for(const s of secoes()){
@@ -369,16 +444,20 @@
     chegou=n.id;pintar(foco);chegou=null;agendar();
   }
   const posicao=id=>Math.max(0,linhas().findIndex(x=>x.dataset.id===id));
-  const NOMES={cobrar:'Cobrar agora',espera:'Esperando retorno',aberto:'Em aberto',fixo:'Fixados'};
-  const fixar=(n,foco)=>n.fim!=null?dizer('Reabra com Espaço antes de fixar.'):n.fixado?mexer(n,{fixado:false},'Solto.',foco):mexer(n,N.mover(n,'fixo'),'Fixado.',foco);
+  const fixar=(n,foco)=>n.fim!=null?dizer('Reabra com Espaço antes de fixar.'):n.fixado?mexer(n,{fixado:false},'Voltou para as anotações.',foco):mexer(n,N.mover(n,'fixo'),'Fixado.',foco);
   function adiar(n,foco,t=Date.now()+10*MIN){
     if(n.fim!=null)return dizer('Já está resolvido.');
+    if(n.retorno)return mexer(n,N.cobrei(n,Date.now(),t),'Cobrança anotada. O VOS cobra de novo às '+N.hora(t)+'.',foco);
     mexer(n,{lembrar:t,avisado:false},'Lembrar às '+N.hora(t)+'.',foco);
   }
-  function resolver(n,foco=posicao(n.id)){
-    if(n.fim!=null)return mexer(n,{fim:null},'Reaberto.',foco);
-    const fim=Date.now(),c=N.parada(n),min=N.minutosDe(n.inicio,fim);
-    mexer(n,N.mover(n,'feito',fim),'Resolvido em '+N.duracao(min)+'.'+(c.length&&min?' Dá para lançar pelo diário.':''),foco);
+  // Resolver encerra o recado, não lança nada. O que parece parada, tampa ou translado passa para Para o VOS.
+  function resolver(n,foco=/** @type {any} */(posicao(n.id)),arquiva=false){
+    const onde=lugarDe(n);
+    if(onde==='feito')return mexer(n,{fim:null,intervalo:false},'Reaberto.',foco);
+    meio.delete(n.id);
+    if(onde==='vos'||arquiva)return mexer(n,N.mover(n,'feito'),'Arquivado, sem lançamento.',foco);
+    const fim=Date.now(),falta=!n.lancado&&!fora(n)&&!!(N.parada(n).length||N.ocorrencia(n.texto)),min=N.minutosDe(n.inicio,fim);
+    mexer(n,{...N.mover(n,'feito',fim),falta},(min?'Resolvido em '+N.duracao(min):'Resolvido')+'.'+(falta?' Falta lançar: está em Para o VOS.':''),foco);
   }
   function apagar(n,onde=/** @type {any} */(posicao(n.id))){
     if(!gravar(()=>D.apagar(n.id)))return;
@@ -396,25 +475,28 @@
     const no=/** @type {HTMLElement} */((/** @type {Element} */(e.target)).closest?.('[data-zona],[data-aba]'));
     if(!no)return null;
     if(no.dataset.aba)return no.dataset.aba!=='todos'&&navioDaAba(no)!==(n.navio||null)?no:null;
-    return no.dataset.zona!==N.lugar(n,Date.now(),ativos())?no:null;
+    if(no.dataset.vista===vista&&no.dataset.vista==='pendentes')return null;
+    const z=no.dataset.zona;return z!=='vos'&&z!==lugarDe(n)?no:null;
   }
   const acender=no=>{if(no===sobre)return;sobre?.classList.remove('bloco-solta');sobre=no;sobre?.classList.add('bloco-solta');};
-  function largar(){acender(null);fantasma?.remove();fantasma=arrastada=null;dialog.classList.remove('bloco-arrastando');corpo.querySelector('.bloco-levando')?.classList.remove('bloco-levando');}
-  corpo.addEventListener('dragstart',e=>{
+  // O cabeçalho fica na moldura da janela, fora do <dialog>: os dois recebem o arraste e as teclas.
+  const partes=[dialog,topo];
+  function largar(){acender(null);fantasma?.remove();fantasma=arrastada=null;for(const p of partes)p.classList.remove('bloco-arrastando');corpo.querySelector('.bloco-levando')?.classList.remove('bloco-levando');}
+  listas.addEventListener('dragstart',e=>{
     const li=/** @type {HTMLElement} */((/** @type {Element} */(e.target)).closest?.('.bloco-item')),n=li&&achar(li.dataset.id);
     if(!n)return;
     e.stopPropagation();e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',n.texto||'print');
     fantasma=el('div',(N.quem(n)?N.quem(n)+' · ':'')+(n.texto||'Print'),'bloco-fantasma');dialog.append(fantasma);e.dataTransfer.setDragImage?.(fantasma,14,18);
     arrastada=n.id;
     // O navegador cancela o arraste se a origem muda no mesmo instante.
-    setTimeout(()=>{if(arrastada!==n.id)return;dialog.classList.add('bloco-arrastando');li.classList.add('bloco-levando');});
+    setTimeout(()=>{if(arrastada!==n.id)return;for(const p of partes)p.classList.add('bloco-arrastando');li.classList.add('bloco-levando');});
   });
-  for(const nomeDele of ['dragenter','dragover'])dialog.addEventListener(nomeDele,e=>{
+  for(const p of partes)for(const nomeDele of ['dragenter','dragover'])p.addEventListener(nomeDele,e=>{
     if(!arrastada)return;
     e.stopPropagation();const no=alvoDe(e);acender(no);
     if(no){e.preventDefault();(/** @type {DragEvent} */(e)).dataTransfer.dropEffect='move';}
   });
-  dialog.addEventListener('drop',e=>{
+  for(const p of partes)p.addEventListener('drop',e=>{
     if(!arrastada)return;
     e.preventDefault();e.stopPropagation();const no=alvoDe(e),n=achar(arrastada);largar();
     if(!no||!n)return;
@@ -425,95 +507,296 @@
   });
   dialog.addEventListener('dragend',()=>{const era=arrastada;largar();if(era)pintar();});
 
-  // ---------- Parada vira lançamento ----------
-  function fecharPainel(redesenha=true){if(!painel)return;const id=painel.id;painel=null;if(redesenha){pintar(id);if(!dialog.contains(document.activeElement)||document.activeElement===dialog)campo.focus();}}
+  // ---------- Ao lado: a anotação escolhida, o lançamento ou a passagem ----------
+  // O que foi escolhido num formulário fica na memória: olhar outra anotação não perde nada.
+  const meio=new Map();
+  let assinatura='';
+  const fecharEtapa=()=>{etapa='';escolhendo=null;pintar(sel);if(!dialog.contains(document.activeElement)||document.activeElement===dialog)campo.focus();};
+  function pintarLado(){
+    const n=sel&&achar(sel),onde=n?lugarDe(n):'';if(!n&&etapa==='parada')etapa='';
+    const igual=JSON.stringify(etapa==='passagem'?[etapa]:[etapa,escolhendo,aba,n&&{...n,resposta:0,avisado:0,lembrar:onde==='vos'||etapa?0:n.lembrar},onde,frota().map(s=>[s.id,s.name,s.gangs])]);
+    if(igual===assinatura){
+      // Nada mudou: só o relógio da espera anda, e o que está sendo digitado fica.
+      const t=lado.querySelector('[data-espera]');if(t&&n)t.textContent=esperaDe(n);
+      return;
+    }
+    assinatura=igual;
+    lado.replaceChildren(etapa==='passagem'?telaPassagem():!n?vazioAoLado():etapa==='parada'?telaParada(n):detalhe(n,onde));
+    lado.scrollTop=0;
+  }
+  function vazioAoLado(){const b=tag('div','bloco-caso');b.append(el('h3','Nada escolhido'),el('p','Escolha uma anotação para ver os detalhes.'));return b;}
+  const esperaDe=n=>{const m=N.espera(n);return m?N.duracao(m)+' de espera':'agora';};
+  function dica(texto,atencao=false){const d=el('div','','bloco-dica'+(atencao?' bloco-atencao':'')),i=el('i','');i.innerHTML=ICONE.dica;d.append(i,el('span',texto));return d;}
+  const botoes=(...l)=>{const d=tag('div','bloco-acoes');d.append(...l);return d;};
+  const linhaDupla=(a,b)=>{const d=tag('div','bloco-par');d.append(typeof a==='string'?el('span',a):a,typeof b==='string'?el('b',b):b);return d;};
+  const selo=(texto,tipo='')=>el('span',texto,'bloco-selo '+tipo);
   function campoDe(rotulo,no,classe=''){const l=el('label','','bloco-campo-de '+classe);l.append(el('span',rotulo),no);return l;}
-  const formaFrase=t=>{const s=t.trim().replace(/\s*[?.!]+$/,'');return s?s[0].toUpperCase()+s.slice(1)+'.':'';};
+  // Escolha entre poucas opções, em botões grandes. Funciona com as setas, como todo grupo de opções.
+  let grupo=0;
+  function escolha(rotulo,opcoes,valor,tipo='radio'){
+    const f=el('fieldset','','bloco-escolha'),nomeDele='bloco-e'+(++grupo);f.append(el('legend',rotulo));
+    for(const [v,texto] of opcoes){const l=el('label'),i=tag('input');i.type=tipo;i.name=nomeDele;i.value=v;i.checked=Array.isArray(valor)?valor.includes(v):v===valor;l.append(i,el('span',texto));f.append(l);}
+    return f;
+  }
+  const marcados=f=>/** @type {HTMLInputElement[]} */([...f.querySelectorAll('input:checked')]).map(i=>i.value);
+  const ternosPara=s=>Array.from({length:ternosDe(s)},(_,i)=>[String(i+1),(i+1)+'º terno']);
+
+  function cabeca(n,onde){
+    const o=N.ocorrencia(n.texto),topo=tag('div','bloco-caso-topo'),quem=tag('div','bloco-quem');quem.append(chip(n));if(n.guindaste)quem.append(el('b',equipment(n.guindaste)));
+    topo.append(quem,el('span',onde==='feito'?'Diário':onde==='vos'?'Para o VOS':n.vao?'Vínculo N4':o?'Frase rápida':'Rádio','bloco-tipo'));
+    const nos=[topo,el('h2',n.texto||(n.prints.length?'Print':'Sem texto'))],info=[n.intervalo&&n.fim!=null?'Das '+N.hora(n.inicio)+' às '+N.hora(n.fim):'Anotado às '+N.hora(n.inicio)];
+    if(aba==='todos'||onde==='guardado')info.push(n.navio?n.navioNome||'Navio':'Geral');
+    if(n.lembrar&&!n.retorno&&n.fim==null)info.push('lembrar às '+N.hora(n.lembrar));
+    if(n.fim!=null&&!n.intervalo)info.push('resolvido às '+N.hora(n.fim));
+    nos.push(el('p',info.join(' · '),'bloco-info'));
+    if(n.prints.length){const f=tag('div','bloco-fotos');f.append(...n.prints.map(p=>miniatura(p,n)));nos.push(f);}
+    return nos;
+  }
+  // Editar, fixar e apagar: servem para qualquer anotação.
+  function rodape(n,onde){
+    const d=tag('div','bloco-outras'),b=(icone,texto,rotulo,fn)=>{const x=btn('',fn,'bloco-outra');x.innerHTML=ICONE[icone];x.append(texto);x.setAttribute('aria-label',rotulo+': '+(n.texto||'print'));d.append(x);};
+    b('editar','Editar','Editar',()=>editar(n));
+    if(onde!=='feito'&&onde!=='vos')b('fixar',n.fixado?'Soltar':'Fixar',n.fixado?'Soltar':'Fixar',()=>fixar(n,'campo'));
+    b('apagar','Apagar','Apagar',()=>apagar(n,'campo'));
+    return d;
+  }
+  function prazos(n){
+    const agora=Date.now(),fim=N.fimTurno(agora)-30*MIN,d=tag('div','bloco-prazos');d.append(el('span',n.retorno?'Cobrar em':'Lembrar em'));
+    const opcao=(rotulo,t)=>{const b=btn(rotulo,()=>adiar(n,'campo',t()),'bloco-prazo');b.title='Às '+N.hora(t());d.append(b);};
+    for(const [r,m] of /** @type {[string,number][]} */([['10 min',10],['30 min',30],['1 hora',60]]))opcao(r,()=>Date.now()+m*MIN);
+    if(fim>agora)opcao('Fim do turno · '+N.hora(fim),()=>fim);
+    return d;
+  }
+  function houveParada(n){
+    const d=linhaDupla(el('h3','Houve parada?'),btn('Informar horários →',()=>{etapa='parada';pintarLado();pintarTeclas();lado.querySelector('input')?.focus({preventScroll:true});},'bloco-link'));
+    d.classList.add('bloco-houve');
+    return [d,dica(n.vao?'O intervalo do N4 é uma pista. Receber a resposta não lança esses minutos.':'O tempo esperando resposta não é o tempo da parada. Para lançar, confirme o início e o fim.')];
+  }
+  const intervaloN4=n=>{try{const [,,a,b]=JSON.parse(n.vao);return Number.isFinite(a)&&b>a?{a,b}:null;}catch{return null;}};
+
+  function detalhe(n,onde){
+    const o=N.ocorrencia(n.texto);
+    if(onde==='vos')return n.vos?.tipo==='parada'||!n.vos&&!o?telaParada(n):telaMovimento(n,o||n.vos.oc);
+    const b=tag('div','bloco-caso');b.append(...cabeca(n,onde));
+    if(onde==='feito'){
+      if(n.lancado)b.append(selo(n.lancado+' lançado','bloco-bom'));
+      if(n.real)b.append(el('p','Parada das '+N.hora(n.real[0])+' às '+N.hora(n.real[1])+' · '+N.duracao(N.minutosDe(...n.real)),'bloco-info'));
+      if(n.resposta){const c=tag('div','bloco-cartao');c.append(el('small','Retorno do rádio'),el('p',n.resposta));b.append(c);}
+      b.append(botoes(btn('Reabrir',()=>resolver(n,'campo'),'bloco-secundario')));
+      if(!n.lancado){if(o)b.append(botoes(btn('Preparar '+o.tipo,()=>{mexer(n,{falta:true},'Está em Para o VOS.','campo');vista='vos';pintar(n.id);},'bloco-secundario')));else b.append(...houveParada(n));}
+      b.append(rodape(n,onde));return b;
+    }
+    const s=barcoDe(n);
+    if(fora(n)){
+      const f=escolha('Para qual terno vai a anotação?',ternosPara(s),'');
+      f.onchange=()=>mexer(n,{terno:+marcados(f)[0]},'Agora é do '+marcados(f)[0]+'º terno.','campo');
+      b.append(dica('O '+n.terno+'º terno não está ativo neste navio. A anotação fica guardada até você conferir.',true),f,
+        botoes(btn('Manter sem terno',()=>mexer(n,{terno:null},'Ficou sem terno.','campo'),'bloco-secundario'),btn('Resolver',()=>resolver(n,'campo'),'bloco-principal')),rodape(n,onde));
+      return b;
+    }
+    if(o&&!n.retorno&&onde!=='fixo')return telaMovimento(n,o);
+    if(onde==='fixo'||onde==='guardado'){
+      b.append(el('p',onde==='fixo'?'Referência para consulta durante o turno.':'O navio desta anotação saiu da operação.','bloco-nota'),botoes(btn('Voltar às anotações',()=>fixar(n,'campo'),'bloco-secundario'),btn('Resolver',()=>resolver(n,'campo'),'bloco-principal')),rodape(n,onde));
+      return b;
+    }
+    const outro=btn('Outro horário',()=>{escolhendo=escolhendo?null:n.id;pintarLado();},'bloco-link');outro.setAttribute('aria-expanded',String(!!escolhendo));
+    if(n.retorno){
+      const c=tag('div','bloco-cartao'),vao=intervaloN4(n),tempo=el('b',esperaDe(n));tempo.dataset.espera='';
+      if(vao)c.append(linhaDupla('Intervalo consultado',clock(vao.a)+' → '+clock(vao.b)+' · '+Math.round((vao.b-vao.a)/MIN)+' min sem baixa'));
+      c.append(linhaDupla('Pedido às '+N.hora(n.pedido??n.inicio),tempo));
+      if(n.lembrar)c.append(linhaDupla((onde==='cobrar'?'Cobrança às ':'Cobrar às ')+N.hora(n.lembrar),onde==='cobrar'?selo('na hora de cobrar','bloco-alerta-selo'):selo('aguardando','bloco-azul')));
+      if(n.cobrancas?.length)c.append(linhaDupla('Cobrado '+contagem(n.cobrancas.length,'vez','vezes'),n.cobrancas.slice(-4).map(t=>N.hora(t)).join(' · ')));
+      const resposta=tag('textarea','bloco-resposta');resposta.rows=2;resposta.maxLength=500;resposta.placeholder='O que responderam?';resposta.value=n.resposta||'';
+      resposta.oninput=()=>gravar(()=>D.alterar(n.id,{resposta:resposta.value}));
+      // Enter resolve, como na linha de cima; Shift+Enter quebra a linha.
+      resposta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();resolver(achar(n.id),'campo');}};
+      b.append(c,campoDe('Retorno do rádio',resposta),botoes(btn('Cobrei · +10 min',()=>adiar(achar(n.id),'campo'),'bloco-secundario'),btn('Resolver recado',()=>resolver(achar(n.id),'campo'),'bloco-principal')),outro);
+    }else b.append(botoes(btn('Cobrar em 10 min',()=>mexer(n,N.cobrei(n),'O VOS cobra às '+N.hora(Date.now()+10*MIN)+'.','campo'),'bloco-secundario'),btn('Resolver',()=>resolver(n,'campo'),'bloco-principal')),outro);
+    if(escolhendo)b.append(prazos(n));
+    b.append(...houveParada(n),rodape(n,onde));
+    return b;
+  }
+
+  // ---------- Lançar no VOS ----------
+  const formaFrase=t=>{const s=t.trim().replace(/\s+/g,' ').replace(/\s*[?.!]+$/,'');return s?s[0].toUpperCase()+s.slice(1)+'.':'';};
   const cascas=()=>['vos-hourly-phrases-v1','vos-valores-excel-v1','vos-calculation-basis-v1'].map(k=>localStorage.getItem(k)).join('|');
-  function lancar(n){
-    const barcos=frota();
-    if(!barcos.length)return dizer('Nenhum navio em operação para receber o lançamento.');
-    const codigos=N.parada(n),node=tag('form','bloco-painel');
-    const barco=tag('select'),codigo=tag('select'),de=tag('input'),ate=tag('input'),frase=tag('textarea'),ternos=el('fieldset','','bloco-ternos'),so=tag('input'),previa=tag('div','bloco-previa');
-    if(!barcos.some(s=>s.id===n.navio))barco.add(new Option('Escolha o navio',''));
-    for(const s of barcos)barco.add(new Option(s.name,s.id));barco.value=barcos.some(s=>s.id===n.navio)?n.navio:'';
-    if(codigos.length!==1)codigo.add(new Option('Escolha o motivo',''));
-    for(const c of [...codigos,...P.stops.filter(c=>!codigos.includes(c))])codigo.add(new Option(c+' · '+TIPOS[c],c));
-    codigo.value=codigos.length===1?codigos[0]:'';
-    de.type=ate.type='time';const a0=Math.floor(N.local(n.inicio)/MIN)*MIN,b0=Math.floor(N.local(n.fim)/MIN)*MIN;de.value=clock(a0);ate.value=clock(b0);
-    frase.rows=2;frase.maxLength=1500;frase.value=formaFrase(n.texto);so.type='checkbox';
+  const DIA=864e5;
+  // Horário digitado, sem data. Com referência, vale o dia mais perto dela; sem, o mais recente que já passou.
+  function instante(texto,base=null){
+    const agora=N.local(Date.now()),ref=base??agora,t=Math.floor(ref/DIA)*DIA+Number(texto.slice(0,2))*36e5+Number(texto.slice(3))*MIN,l=[t-DIA,t,t+DIA];
+    if(base==null)return l.filter(x=>x<=agora+MIN).at(-1);
+    return l.sort((x,y)=>Math.abs(x-base)-Math.abs(y-base))[0];
+  }
+  const jaPassou=t=>{if(t>N.local(Date.now())+MIN)throw Error('Esse horário ainda não chegou. Confira a hora.');};
+  // Hora do terno antes da primeira com contêiner: a planilha só aceita a frase (regra 1).
+  function antesDoPrimeiro(s,terno,time){
+    const r=Reg.records(s).find(x=>x.gang===terno&&(['LOAD','DISCH'].some(k=>x.row.values[k]>0)||x.mph?.load2>0||x.mph?.disch2>0));
+    return !!r&&time<r.time;
+  }
+  const linhaVos=(s,terno,time)=>Val.snapshot({id:s.id,gang:terno,equipment:s.equipment?.[terno-1]||''},Per.keyOf(Per.period(s.id,terno,time)),Est.texts()[Per.keyOf(Per.period(s.id,terno,time))]||'',window.vosOcorrencias.summarizeOccurrences(Est.texts()[Per.keyOf(Per.period(s.id,terno,time))]||''),true);
+  function escolherNavio(n,guardado){
+    const barcos=frota(),qual=tag('select'),certo=barcos.some(s=>s.id===(guardado?.navio??n.navio));
+    if(!certo)qual.add(new Option('Escolha o navio',''));
+    for(const s of barcos)qual.add(new Option(s.name,s.id));qual.value=certo?guardado?.navio??n.navio:'';
+    return {qual,nos:barcos.length&&!barcos.some(s=>s.id===n.navio)?[campoDe('Navio',qual)]:[],barco:()=>barcos.find(s=>s.id===qual.value)};
+  }
+  // Parte comum: prévia, lançar com desfazer, e deixar pronto para depois.
+  function lancador(n,node,{montar,estado,resumo}){
+    const previa=tag('div','bloco-previa'),salvar=el('button','Lançar','bloco-principal');salvar.type='submit';previa.setAttribute('role','status');
+    const onde=lugarDe(n),depois=btn('Deixar para depois',()=>{
+      const v=estado(),texto=resumo();
+      meio.delete(n.id);etapa='';mexer(achar(n.id),{vos:{...v,resumo:texto},retorno:false,lembrar:null,fixado:false},'Está em Para o VOS. Nada foi lançado.','campo');
+    },'bloco-secundario');
+    let plano=null;
+    const lancar=()=>{
+      plano=null;salvar.disabled=true;salvar.textContent='Lançar';previa.replaceChildren();
+      try{plano=montar();}catch(e){previa.append(el('p',e.message,'bloco-falta'));return;}
+      const ul=tag('ul');ul.append(...plano.saida.map(([h,t])=>{const li=el('li',h);li.append(el('b',t));return li;}));previa.append(ul,...plano.alertas.map(t=>el('p',t,'bloco-alerta')));
+      salvar.disabled=false;salvar.textContent=plano.soma?'Somar mesmo assim':'Lançar '+plano.codigo;
+    };
+    const conferir=()=>{lancar();depois.disabled=!resumo();};
+    for(const tipo of ['input','change'])node.addEventListener(tipo,()=>{meio.set(n.id,estado());conferir();});
+    node.onsubmit=e=>{
+      e.preventDefault();conferir();if(!plano)return;
+      const feito=plano,antes={...achar(n.id)};
+      try{window.vosUndo?.flush();P.commit(plano.plan);window.vosUndo?.flush();}
+      catch(erro){previa.append(el('p',erro.message,'bloco-falta'));return;}
+      const foto=cascas();meio.delete(n.id);etapa='';
+      gravar(()=>D.alterar(n.id,{lancado:feito.codigo,real:feito.real||null,terno:antes.terno??feito.terno??null,navio:feito.navio.id,navioNome:feito.navio.name,fim:antes.fim??Date.now(),vos:null,falta:false,lembrar:null,fixado:false}));
+      pintar('campo');agendar();
+      dizer(feito.codigo+' lançado. Confira na tabela.',{fica:true,acao:()=>{
+        window.vosUndo?.flush();
+        if(cascas()!==foto)return dizer('Houve outra mudança depois. Use Ctrl+Z na tabela para voltar uma por uma.');
+        if(window.vosUndo?.undo()){gravar(()=>D.guardar(antes));mostrarNota(antes);pintar();agendar();dizer('Lançamento desfeito.');}
+      }});
+    };
+    const voltar=etapa?btn('Voltar',()=>fecharEtapa(),'bloco-secundario'):btn('Só arquivar',()=>resolver(achar(n.id),'campo',true),'bloco-secundario');
+    const pe=etapa?[]:[rodape(n,onde)];
+    if(onde!=='vos')node.append(previa,...pe,botoes(voltar,depois,salvar));
+    else node.append(previa,...pe,botoes(voltar,...(etapa?[]:[btn('Voltar às anotações',()=>mexer(achar(n.id),N.mover(n,'aberto'),'Voltou para Anotações.','campo'),'bloco-secundario')]),salvar));
+    conferir();
+    return {conferir};
+  }
+
+  // Parada: início e fim de verdade, dividida nas viradas da hora.
+  function telaParada(n){
+    const node=tag('form','bloco-caso bloco-painel'),v=meio.get(n.id)||(n.vos?.tipo==='parada'?n.vos:null),vao=intervaloN4(n);
+    const codigos=N.parada({...n,texto:(n.vao?'':n.texto)+' '+(n.resposta||'')}),{qual,nos,barco}=escolherNavio(n,v);
+    const codigo=tag('select'),de=tag('input'),ate=tag('input'),frase=tag('textarea'),so=tag('input'),ternos=tag('div','');
+    codigo.add(new Option('Escolha o motivo',''));for(const c of [...codigos,...P.stops.filter(c=>!codigos.includes(c))])codigo.add(new Option(c+' · '+TIPOS[c],c));
+    de.type=ate.type='time';frase.rows=2;frase.maxLength=1500;so.type='checkbox';
+    const comeco=n.desde??(n.dito||n.intervalo?n.inicio:null);
+    codigo.value=v?v.codigo:codigos.length===1?codigos[0]:'';
+    de.value=v?v.de:comeco?N.hora(comeco):'';ate.value=v?v.ate:n.intervalo&&n.fim!=null?N.hora(n.fim):'';
+    // A pergunta não é a causa: com intervalo do N4 a frase sai da resposta.
+    frase.value=v?v.frase:formaFrase(n.resposta||(n.vao?'':n.texto));so.checked=!!v?.so;
+    let tocouSo=!!v?.so;
+    const pintarTernos=(marca)=>{const s=barco();ternos.replaceChildren(s?escolha('Ternos parados',ternosPara(s),marca??(n.terno?[String(n.terno)]:[]),'checkbox'):el('span',''));};
+    pintarTernos(v?.ternos);
     const marca=el('label','','bloco-marca');marca.append(so,el('span','Lançar só a frase, sem minutos (antes do 1º contêiner)'));
-    const salvar=el('button','Lançar','bloco-principal');salvar.type='submit';
-    const acoes=tag('div','bloco-acoes');acoes.append(salvar,btn('Cancelar',()=>fecharPainel(),'bloco-secundario'));
-    const horas=tag('div','bloco-linha');horas.append(campoDe('Início',de),campoDe('Fim',ate),campoDe('Motivo',codigo,'bloco-largo'));
-    previa.setAttribute('role','status');
-    node.append(el('h3','Lançar no VOS'),el('p','Confira antes. Só entra na tabela quando você clicar em Lançar.','bloco-nada'),...(barcos.length>1||!barco.value?[campoDe('Navio',barco)]:[]),horas,ternos,campoDe('Frase',frase),marca,previa,acoes);
-    let tocouSo=false,plano=null;
-    // Dias inteiros não aparecem: o horário digitado vale para o dia mais perto da anotação.
-    const perto=(texto,base)=>{const dia=864e5,t=Math.floor(base/dia)*dia+Number(texto.slice(0,2))*36e5+Number(texto.slice(3))*MIN;return [t-dia,t,t+dia].sort((x,y)=>Math.abs(x-base)-Math.abs(y-base))[0];};
-    const escolhidos=()=>[...ternos.querySelectorAll('input:checked')].map(i=>+/** @type {HTMLInputElement} */(i).value);
-    function pintarTernos(){
-      const s=barcos.find(x=>x.id===barco.value),total=Math.max(Number(s?.gangs)||1,n.terno||1);
-      ternos.replaceChildren(el('legend','Ternos parados'),...Array.from({length:total},(_,i)=>{const l=el('label'),c=tag('input');c.type='checkbox';c.value=String(i+1);c.checked=n.terno===i+1;l.append(c,el('span',(i+1)+'º'));return l;}));
-    }
-    // Hora do terno antes da primeira com contêiner: a planilha só aceita a frase (regra 1).
-    function antesDoPrimeiro(s,terno,time){
-      const r=Reg.records(s).find(x=>x.gang===terno&&(['LOAD','DISCH'].some(k=>x.row.values[k]>0)||x.mph?.load2>0||x.mph?.disch2>0));
-      return !!r&&time<r.time;
-    }
+    const horas=tag('div','bloco-linha');horas.append(campoDe('Início real',de),campoDe('Fim real',ate));
+    const usarN4=vao?[btn('Usar o intervalo do N4 · '+clock(vao.a)+' às '+clock(vao.b),()=>{de.value=clock(vao.a);ate.value=clock(vao.b);node.dispatchEvent(new Event('input'));},'bloco-link')]:[];
+    node.append(...cabeca(n,lugarDe(n)),...(n.resposta?[dica('Retorno do rádio: '+n.resposta.trim())]:[]),...nos,horas,...usarN4,campoDe('Motivo da parada',codigo),ternos,campoDe('Frase para o VOS',frase),marca);
+    const base=()=>vao?vao.a:n.vos?.a??(comeco?N.local(comeco):n.fim!=null?N.local(n.fim):null);
+    const limites=()=>{
+      if(!de.value||!ate.value)throw Error('Informe o início e o fim da parada.');
+      const a=instante(de.value,base());let b=Math.floor(a/DIA)*DIA+Number(ate.value.slice(0,2))*36e5+Number(ate.value.slice(3))*MIN;
+      if(b===a)throw Error('O fim precisa ser depois do início.');
+      if(b<a)b+=DIA;
+      if(b-a>12*36e5)throw Error('A parada passaria de 12 horas. Confira o início e o fim.');
+      jaPassou(b);
+      return [a,b];
+    };
     function montar(){
-      const s=barcos.find(x=>x.id===barco.value),lista=escolhidos(),texto=frase.value.trim();
+      const s=barco(),lista=marcados(ternos).map(Number),texto=frase.value.trim().replace(/\s+/g,' ');
+      if(!frota().length)throw Error('Nenhum navio em operação para receber o lançamento.');
       if(!s)throw Error('Escolha o navio.');
+      const [a,b]=limites();
       if(!codigo.value)throw Error('Escolha o motivo da parada.');
       if(!lista.length)throw Error('Marque o terno que parou.');
-      if(!de.value||!ate.value)throw Error('Informe o início e o fim.');
-      const a=perto(de.value,a0),b=perto(ate.value,b0);
-      if(b<=a)throw Error('O fim precisa ser depois do início.');
-      if(b-a>12*36e5)throw Error('A parada passa de 12 horas. Confira o início e o fim.');
       if(!texto)throw Error('Escreva a frase.');
       const pedacos=N.porHora(a,b),cedo=lista.flatMap(g=>pedacos.filter(p=>antesDoPrimeiro(s,g,p.time)).map(p=>g+'/'+p.time));
       if(!tocouSo)so.checked=cedo.length===lista.length*pedacos.length;
-      const {plan}=P.intervalPlan(s,lista,codigo.value,texto,a,b,false),antes=k=>JSON.parse(plan.raw[k]||'{}'),v=antes('values'),bases=antes('bases'),extra=antes('analysis')[s.id]?.extra||{};
+      const {plan}=P.intervalPlan(s,lista,codigo.value,texto,a,b,false),antes=k=>JSON.parse(plan.raw[k]||'{}'),val=antes('values'),bases=antes('bases'),extra=antes('analysis')[s.id]?.extra||{};
       const saida=[],alertas=[];
       for(const g of lista)for(const p of pedacos){
-        const r=Per.period(s.id,g,p.time),k=Per.keyOf(r),nomeHora=g+'º terno · '+Per.label(p.time);
-        const seca=so.checked||cedo.includes(g+'/'+p.time);
+        const k=Per.keyOf(Per.period(s.id,g,p.time)),nomeHora=g+'º terno · '+Per.label(p.time),seca=so.checked||cedo.includes(g+'/'+p.time);
         if(seca){
           // Só a frase: tempo, guindaste e intervalo ficam como estavam.
-          for(const [mapa,velho] of [[plan.data.values,v],[plan.data.bases,bases],[plan.data.analysis[s.id].extra,extra]])if(velho[k]===undefined)delete mapa[k];else mapa[k]=velho[k];
+          for(const [mapa,velho] of [[plan.data.values,val],[plan.data.bases,bases],[plan.data.analysis[s.id].extra,extra]])if(velho[k]===undefined)delete mapa[k];else mapa[k]=velho[k];
         }
-        const era=Val.snapshot({id:s.id,gang:g,equipment:s.equipment?.[g-1]||''},k,Est.texts()[k]||'',window.vosOcorrencias.summarizeOccurrences(Est.texts()[k]||''),true);
-        const ja=era.minutes[codigo.value]||0;
+        const era=linhaVos(s,g,p.time),ja=era.minutes[codigo.value]||0;
         saida.push([nomeHora,seca?'só a frase':p.min+' min']);
         if(ja&&!seca)alertas.push(nomeHora+' já tem '+ja+' min de '+codigo.value+'. Vai somar e ficar com '+(ja+p.min)+'.');
         if(!seca&&era.totalMinutes+p.min>60)alertas.push(nomeHora+' passa de 60 min: '+(era.totalMinutes+p.min)+' min parados.');
         if(!seca&&!era.equipment)alertas.push(nomeHora+' está sem guindaste. Informe na tabela depois.');
       }
-      return {plan,saida,alertas,soma:alertas.some(x=>x.includes('Vai somar')),codigo:codigo.value,total:saida.length};
+      if(pedacos.length>1)saida.push(['Total da parada',N.duracao(Math.round((b-a)/MIN))]);
+      return {plan,saida,alertas,soma:alertas.some(x=>x.includes('Vai somar')),codigo:codigo.value,navio:s,terno:lista.length===1?lista[0]:null,real:[a,b].map(t=>N.real(t,Date.now()))};
     }
-    function conferir(){
-      plano=null;salvar.disabled=true;salvar.textContent='Lançar';previa.replaceChildren();
-      try{plano=montar();}catch(e){previa.append(el('p',e.message,'bloco-falta'));return;}
-      const ul=tag('ul');ul.append(...plano.saida.map(([h,t])=>{const li=el('li',h);li.append(el('b',t));return li;}));previa.append(ul,...plano.alertas.map(t=>el('p',t,'bloco-alerta')));
-      salvar.disabled=false;salvar.textContent=plano.soma?'Somar mesmo assim':'Lançar '+plano.codigo;
+    const estado=()=>{let a=null;try{a=limites()[0];}catch{}return {tipo:'parada',navio:qual.value,codigo:codigo.value,de:de.value,ate:ate.value,ternos:marcados(ternos),frase:frase.value,so:tocouSo&&so.checked,a};};
+    const resumo=()=>{try{const [a,b]=limites();return [codigo.value||'Parada',clock(a)+' às '+clock(b),N.duracao(Math.round((b-a)/MIN))].join(' · ');}catch{return '';}};
+    so.addEventListener('change',()=>{tocouSo=true;});qual.addEventListener('change',()=>{const m=marcados(ternos);pintarTernos(m.length?m:undefined);});
+    lancador(n,node,{montar,estado,resumo});
+    return node;
+  }
+
+  // Tampas e translado: a frase, a quantidade e o tempo saem do mesmo cálculo dos botões do VOS.
+  function telaMovimento(n,oc){
+    const node=tag('form','bloco-caso bloco-painel'),v=meio.get(n.id)||(n.vos&&n.vos.tipo!=='parada'?n.vos:null),tampas=oc.tipo==='HCT',{qual,nos,barco}=escolherNavio(n,v);
+    const ternos=tag('div',''),resto=tag('div',''),quando=tag('input'),tempo=tag('input');quando.type='time';
+    tempo.type='text';tempo.inputMode='numeric';tempo.maxLength=2;tempo.autocomplete='off';
+    const dito=n.desde??(n.dito?n.inicio:null);
+    quando.value=v?v.hora:dito?N.hora(dito):'';let digitado=v?.tempo||'';
+    const cartao=tag('div','bloco-cartao');cartao.append(linhaDupla(el('b',tampas?'Bay '+oc.bay:'Bay '+oc.de+' → '+oc.para),tampas?contagem(oc.qtd,'tampa','tampas'):'translado'));
+    const terno=()=>+marcados(ternos)[0]||0,chaveHora=()=>{const s=barco();return s&&terno()&&quando.value?Per.keyOf(Per.period(s.id,terno(),instante(quando.value,v?.a??(dito?N.local(dito):null)))):'';};
+    const pintarTernos=m=>{const s=barco();ternos.replaceChildren(s?escolha(tampas?'Qual terno movimentou?':'Qual terno mudou de bay?',ternosPara(s),m??(n.terno?String(n.terno):ternosDe(s)===1?'1':'')):el('span',''));};
+    pintarTernos(v?.terno);
+    const guindasteDe=()=>{const s=barco(),k=chaveHora();return s&&terno()?Val.equipmentFor({id:s.id,gang:terno(),equipment:s.equipment?.[terno()-1]||''},k||Per.keyOf(Per.period(s.id,terno(),N.local(Date.now()))))||'':'';};
+    // A casaria só existe para o STS.
+    const pintarResto=m=>resto.replaceChildren(tampas?escolha('O que houve?',[['Abertura','Abertura'],['Fechamento','Fechamento']],m??oc.acao):/^STS/.test(guindasteDe())?escolha('Passou pela casaria?',[['Não','Não'],['Sim','Sim']],m??(oc.casaria?'Sim':'')):el('span',''));
+    pintarResto(v?.resposta);
+    const horas=tag('div','bloco-linha');horas.append(campoDe(tampas?'Hora da movimentação':'Hora do translado',quando),campoDe('Tempo (min)',tempo));
+    node.append(...cabeca(n,lugarDe(n)),...nos,cartao,ternos,resto,horas,...(dito?[]:[dica('A anotação é das '+N.hora(n.inicio)+'. Confirme a hora em que aconteceu.')]));
+    function montar(){
+      const s=barco(),g=terno(),resposta=marcados(resto)[0]||'';
+      if(!frota().length)throw Error('Nenhum navio em operação para receber o lançamento.');
+      if(!s)throw Error('Escolha o navio.');
+      if(!g)throw Error(tampas?'Marque o terno que movimentou.':'Marque o terno.');
+      if(tampas&&!resposta)throw Error('Marque se abriu ou fechou.');
+      if(!tampas&&resto.querySelector('input')&&!resposta)throw Error('Informe se passou pela casaria.');
+      if(!quando.value)throw Error('Informe a hora.');
+      const t=instante(quando.value,v?.a??(dito?N.local(dito):null));jaPassou(t);
+      const hora=Math.floor(t/36e5)*36e5,k=Per.keyOf(Per.period(s.id,g,hora)),bay=Fro.bayFor(s.id),guindaste=s.equipment?.[g-1]||'';
+      const linha=R.guided(oc.tipo,tampas?{action:resposta,count:oc.qtd,bay:bay(oc.bay)}:{from:bay(oc.de),to:bay(oc.para),casaria:resposta||'Não'});
+      if(!linha)throw Error(tampas?'Confira a quantidade e a bay.':'As duas posições são a mesma bay. Confira.');
+      const plan=P.snapshot(),dados=plan.data,era=linhaVos(s,g,hora),texto=dados.texts[k]||'',alertas=[],seca=antesDoPrimeiro(s,g,hora),nomeHora=g+'º terno · '+Per.label(hora);
+      const auto=L.minutesFor(dados,k,linha,oc.tipo,guindaste);
+      if(!digitado)tempo.value=auto==null?'':String(auto);tempo.disabled=seca;
+      if(texto.split('\n').some(l=>l.trim()===linha.trim()))alertas.push(nomeHora+' já tem essa mesma frase. Confira se não é a mesma movimentação.');
+      if(tampas&&resposta==='Fechamento'){
+        const aberto=window.vosAnalysis.throughHour(s,Per.period(s.id,g,hora)).overview.hatch.bays.find(x=>+x.bay===+bay(oc.bay))?.open||0;
+        if(oc.qtd>aberto)alertas.push('No VOS a bay '+bay(oc.bay)+' tem '+(aberto?contagem(aberto,'tampa aberta','tampas abertas'):'nenhuma tampa aberta')+' até essa hora.');
+      }
+      let depois=null;
+      if(seca)dados.texts[k]=R.groupSameCodes([texto.trimEnd(),linha].filter(Boolean).join('\n'));
+      else{
+        const min=/^\d{1,2}$/.test(tempo.value)?+tempo.value:0;if(!min)throw Error('Informe o tempo em minutos.');
+        depois=L.add(dados,k,{code:oc.tipo,line:linha,minutes:min},{equipment:guindaste,group:R.groupSameCodes});
+        if(depois.totalMinutes>60)alertas.push(nomeHora+' passa de 60 min: '+depois.totalMinutes+' min parados.');
+        if(!era.equipment)alertas.push(nomeHora+' está sem guindaste. Informe na tabela depois.');
+      }
+      const ja=era.minutes[oc.tipo]||0;
+      return {plan,saida:[[nomeHora,seca?'só a frase':contagem(+tempo.value,'min','min')],[linha,''],...(ja&&!seca?[['Com o que já estava na hora',ja+' + '+tempo.value+' = '+depois.minutes[oc.tipo]+' min']]:[])],alertas,soma:alertas.some(x=>x.includes('já tem essa')),codigo:oc.tipo,navio:s,terno:g};
     }
-    so.onchange=()=>{tocouSo=true;};barco.addEventListener('change',()=>{pintarTernos();conferir();});
-    node.addEventListener('input',conferir);
-    node.onsubmit=e=>{
-      e.preventDefault();conferir();if(!plano)return;
-      const feito=plano.codigo;
-      try{window.vosUndo?.flush();P.commit(plano.plan);window.vosUndo?.flush();}
-      catch(erro){previa.append(el('p',erro.message,'bloco-falta'));return;}
-      const depois=cascas();
-      gravar(()=>D.alterar(n.id,{lancado:feito}));fecharPainel();
-      dizer(feito+' lançado. Confira na tabela.',{fica:true,acao:()=>{
-        window.vosUndo?.flush();
-        if(cascas()!==depois)return dizer('Houve outra mudança depois. Use Ctrl+Z na tabela para voltar uma por uma.');
-        if(window.vosUndo?.undo()){gravar(()=>D.alterar(n.id,{lancado:null}));pintar();dizer('Lançamento desfeito.');}
-      }});
-    };
-    painel={node,id:n.id};pintarTernos();conferir();pintar();
-    /** @type {HTMLElement} */(!barco.value?barco:!codigo.value?codigo:!n.terno?ternos.querySelector('input'):salvar).focus({preventScroll:true});listas.scrollTop=0;
+    const estado=()=>{let a=null;try{a=quando.value?instante(quando.value,v?.a??(dito?N.local(dito):null)):null;}catch{}return {tipo:oc.tipo,oc,navio:qual.value,terno:marcados(ternos)[0]||'',resposta:marcados(resto)[0]||'',hora:quando.value,tempo:digitado,a};};
+    const resumo=()=>{const x=estado();return x.hora&&x.terno&&(x.resposta||!tampas)?[oc.tipo,x.terno+'º terno',tampas?x.resposta+' de '+contagem(oc.qtd,'tampa','tampas')+' bay '+oc.bay:'bay '+oc.de+' → '+oc.para,x.hora].join(' · '):'';};
+    tempo.addEventListener('input',()=>{digitado=tempo.value=tempo.value.replace(/\D/g,'');});
+    qual.addEventListener('change',()=>pintarTernos(marcados(ternos)[0]));
+    // Outro terno ou outra hora pode ser outro guindaste: muda a casaria e o tempo.
+    if(!tampas)for(const x of [ternos,quando])x.addEventListener('input',()=>pintarResto(marcados(resto)[0]));
+    lancador(n,node,{montar,estado,resumo});
+    return node;
   }
 
   // ---------- Passagem de turno ----------
@@ -528,14 +811,15 @@
   const resumo=tag('div','bloco-resumo');resumo.hidden=true;resumo.title='Bloco da operação (Alt+P)';
   function pintarTopo(){
     if(!resumo.isConnected){const s=document.querySelector('body>header .save-indicator');if(!s)return;s.after(resumo);}
-    const agora=Date.now(),g=N.separar(D.todas(),agora,ativos()),cobrar=g.cobrar.length,resto=g.espera.length+g.aberto.length;
-    const partes=[cobrar?cobrar+' para cobrar':'',resto?resto+' em aberto':'',passagemPerto(agora)?'passagem pronta':''].filter(Boolean);
+    const agora=Date.now(),g=N.separar(D.todas(),agora,ativos()),cobrar=g.cobrar.length,resto=g.espera.length+g.aberto.length,lancar=g.vos.length;
+    const partes=[cobrar?cobrar+' para cobrar':'',resto?resto+' em aberto':'',lancar?lancar+' para lançar':'',passagemPerto(agora)?'passagem pronta':''].filter(Boolean);
     resumo.hidden=!partes.length;resumo.textContent=partes.join(' · ');resumo.classList.toggle('bloco-vencida',cobrar>0);
   }
 
   // Passagem de turno: a mesma em Lançamentos, em Conferir VOS e aqui. Junta os números do navio com o que veio do rádio.
-  function passagem(){
-    const node=tag('div','bloco-painel bloco-passagem'),area=tag('textarea','bloco-texto-passagem'),qual=tag('select'),onde=tag('select'),agora=Date.now(),atual=N.turno(agora),anterior=N.turno(agora-6*36e5);
+  function passagem(){etapa='passagem';assinatura='';pintar();lado.querySelector('.bloco-principal')?.focus({preventScroll:true});if(window.matchMedia('(max-width:900px)').matches)lado.scrollIntoView({block:'start'});}
+  function telaPassagem(){
+    const node=tag('div','bloco-caso bloco-painel bloco-passagem'),area=tag('textarea','bloco-texto-passagem'),qual=tag('select'),onde=tag('select'),agora=Date.now(),atual=N.turno(agora),anterior=N.turno(agora-6*36e5);
     const rotulo=k=>{const [d,s]=k.split('@');return s.padStart(2,'0')+'×'+String((+s+6)%24).padStart(2,'0')+' de '+d.split('-').reverse().slice(0,2).join('/');};
     qual.add(new Option('Turno '+rotulo(atual),atual));qual.add(new Option('Turno '+rotulo(anterior),anterior));
     for(const s of frota())onde.add(new Option('Só '+s.name,s.id));
@@ -560,7 +844,7 @@
     area.setAttribute('aria-label','Texto da passagem de turno');area.spellcheck=false;
     const copiar=btn('Copiar',async()=>{
       if(qual.value===N.turno(Date.now()))try{localStorage.setItem(PASSADO,qual.value);}catch{}
-      lado.querySelector('.bloco-pronta')?.remove();pintarTopo();
+      listas.querySelector('.bloco-pronta')?.remove();pintarTopo();
       area.select();
       try{await navigator.clipboard.writeText(area.value);dizer('Copiado. É só colar no WhatsApp.');}
       catch{dizer(document.execCommand('copy')?'Copiado. É só colar no WhatsApp.':'O texto está selecionado. Use Ctrl+C.');}
@@ -573,11 +857,11 @@
       fechar();lista.value=s.id;Est.showView('analysis');
     },'bloco-link');
     function acertar(){const s=um(),tem=!!s&&!!window.vosLink;salvar.hidden=revisar.hidden=!tem;if(tem)salvar.textContent=window.vosLink.peek(s.id)?.direct?'Salvar no Excel':'Baixar VOS';}
-    const acoes=tag('div','bloco-acoes');acoes.append(copiar,salvar,revisar,btn('Voltar',()=>fecharPainel(),'bloco-secundario'));
+    const acoes=tag('div','bloco-acoes');acoes.append(copiar,salvar,revisar,btn('Voltar',()=>fecharEtapa(),'bloco-secundario'));
     const escolhas=tag('div','bloco-escolhas');escolhas.append(qual,onde);
     qual.onchange=onde.onchange=numeros.onchange=radio.onchange=escrever;escrever();
-    node.append(el('h3','Passagem de turno'),escolhas,marcas,area,acoes);qual.setAttribute('aria-label','Turno');onde.setAttribute('aria-label','O que entra');
-    painel={node,id:null};pintar();copiar.focus({preventScroll:true});listas.scrollTop=0;
+    node.append(el('h2','Passagem de turno'),escolhas,marcas,area,acoes);qual.setAttribute('aria-label','Turno');onde.setAttribute('aria-label','O que entra');
+    return node;
   }
   // Aberta de fora: já no navio pedido.
   function abrirPassagem(id=null){
@@ -593,14 +877,14 @@
     const todas=vencidas(),novas=todas.filter(n=>primeira||!n.avisado);
     if(!todas.length){tirar();primeira=false;return;}
     if(!novas.length){if(tiraAviso)mostrar(todas);return;}
-    // Com outra janela do VOS na frente, o aviso ficaria escondido atrás dela.
-    esperando=!dialog.open&&!!document.querySelector('dialog[open]');
+    // Com uma pergunta do VOS na frente, o aviso ficaria escondido atrás dela.
+    esperando=!dialog.open&&!!J.modal();
     if(esperando)return;
     primeira=false;
     try{for(const n of novas)D.alterar(n.id,{avisado:true});}catch{}
-    if(dialog.open){
+    if(J.visivel(dialog)){
       const longe=novas.filter(n=>!naAba(n,'cobrar'));
-      if(longe.length)dizer('Cobrar agora · '+nome(longe[0].navio)+': '+fraseDe(longe),{rotulo:'Ver',fica:true,acao:()=>irPara(chaveDe(longe[0]),longe[0].id)});
+      if(longe.length)dizer('Cobrar agora · '+nome(longe[0].navio)+': '+fraseDe(longe),{rotulo:'Ver',fica:true,acao:()=>{if(buscando())limparLinha();mostrarNota(achar(longe[0].id));base=navioPadrao();if(!rasc.editando)rasc.navio=undefined;pintarSinais();pintar(longe[0].id);}});
       return;
     }
     mostrar(todas);noWindows(todas);
@@ -615,7 +899,7 @@
   function agendar(){
     avisar();pintarTopo();clearTimeout(relogio);if(automated)return;
     const agora=Date.now(),proximo=Math.min(...D.todas().filter(n=>n.fim==null&&n.lembrar>agora).map(n=>n.lembrar-agora+50),30000);
-    relogio=setTimeout(()=>{if(dialog.open&&!painel)pintar();agendar();},proximo);
+    relogio=setTimeout(()=>{if(dialog.open)pintar();agendar();},proximo);
   }
   // Aviso do Windows: só quando o VOS não está na frente e a pessoa já liberou no navegador.
   const Aviso=()=>'Notification' in window?window.Notification:null;
@@ -637,9 +921,12 @@
 
   // ---------- Abrir, fechar e teclas ----------
   function abrir(id=null){
+    // Com uma pergunta na frente, o Bloco abre por cima dela, como modal, e volta a ser gaveta depois.
+    const porCima=!!J.modal()&&J.modal()!==dialog;
+    if(porCima&&dialog.open)J.de(dialog)?.fechar(true);
     if(!dialog.open){
       const no=/** @type {any} */(document.activeElement),trecho=no?.matches?.('input,textarea')?{valor:no.value,de:no.selectionStart,ate:no.selectionEnd}:null;
-      const naTabela=no&&no!==document.body&&!document.querySelector('dialog[open]')&&document.body.dataset.view==='phrases'&&(no.closest('.excel-cells,.sheet-value')||no.id==='phrase-result');
+      const naTabela=no&&no!==document.body&&!no.closest('.janela')&&document.body.dataset.view==='phrases'&&(no.closest('.excel-cells,.sheet-value')||no.id==='phrase-result');
       const refaz=naTabela?window.vosAtalhos?.leave():null;
       volta=()=>{
         if(refaz)refaz();else if(no?.isConnected&&no!==document.body)no.focus({preventScroll:true});
@@ -650,31 +937,44 @@
       // Abre no navio que está no VOS. A aba escolhida fica até ele mudar; rascunho volta para a aba dele.
       if(rasc.aba)aba=rasc.aba;else if(base===undefined||base!==navioPadrao())aba=navioPadrao()??'todos';
       base=navioPadrao();if(!listaAbas().some(a=>a.chave===aba))aba='todos';
-      tirar();dizer();campo.value=rasc.texto;dialog.showModal();
+      tirar();dizer();campo.value=rasc.texto;assinatura='';
     }
-    if(id!=null)mostrarAba(achar(id));
+    if(J.modal()){if(!dialog.open){topo.append(sair);dialog.prepend(topo);dialog.showModal();}}
+    else J.abrir(dialog,{aoEscapar(){voltarUm();return true;},tipo:'bloco',chave:'bloco',unica:true,classe:'bloco',topo,titulo:'Bloco da operação',curto:'Bloco',gaveta:true,larga:larguraGuardada(),acoes:[largura],aoArrumar:pintarLargura,devolver(){devolver();return document.activeElement!==document.body;},aoFechar(){guardarEstado();agendar();},aoVoltar(){pintar();campo.focus();}});
+    if(id!=null)mostrarNota(achar(id));
     pintarSinais();pintar(id);if(id==null){campo.focus();campo.setSelectionRange(campo.value.length,campo.value.length);}
     agendar();
   }
-  function fechar(){
+  function guardarEstado(){
     if(buscando())limparLinha();
-    painel=escolhendo=null;zoom.hidden=true;zoom.replaceChildren();lembrarRascunho();dialog.close();
+    etapa='';escolhendo=null;vista='pendentes';filtro='';zoom.hidden=true;zoom.replaceChildren();lembrarRascunho();volta=null;
   }
-  dialog.addEventListener('close',()=>{const f=volta;volta=null;f?.();agendar();});
+  // O que está na linha de escrever fica guardado: fechar não perde nada.
+  function fechar(){const j=J.de(dialog);if(j)return j.fechar(true);const f=volta;dialog.close();sair.remove();guardarEstado();f?.();agendar();}
+  const sair=J.botao('x','Fechar (Esc)',()=>fechar(),'bloco-sair');
+  // Gaveta estreita para anotar sem sair de onde está; larga para ler detalhes, prints e a passagem. A escolha fica.
+  const larguraGuardada=()=>{try{return localStorage.getItem('ui.bloco-largo')==='1';}catch{return false;}};
+  const largura=J.botao('abre','Alargar',()=>{
+    const j=J.de(dialog);if(!j)return;j.alargar(!j.larga);
+    try{localStorage.setItem('ui.bloco-largo',j.larga?'1':'0');}catch{}
+  },'bloco-largura');
+  function pintarLargura(j){const t=j.larga?'Estreitar':'Alargar';largura.replaceChildren(J.desenho(j.larga?'fecha':'abre'));largura.title=t;largura.setAttribute('aria-label',t);}
+  dialog.addEventListener('cancel',e=>{e.preventDefault();voltarUm();});
+  function devolver(){const f=volta;volta=null;f?.();}
   function voltarUm(){
     if(!zoom.hidden)return reduzirZoom();
     if(escolhendo){const id=escolhendo;escolhendo=null;return pintar(id);}
-    if(painel)return fecharPainel();
+    if(etapa)return fecharEtapa();
     if(rasc.editando||buscando()){const id=rasc.editando;limparLinha();dizer();pintar(id);if(!id)campo.focus();return;}
     fechar();
   }
-  dialog.addEventListener('cancel',e=>{e.preventDefault();voltarUm();});
   document.addEventListener('keydown',e=>{
     if(e.code!=='KeyP'||!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing)return;
     e.preventDefault();e.stopPropagation();
-    if(!e.repeat)dialog.open?fechar():abrir();
+    if(!e.repeat)J.modal()===dialog||J.de(dialog)?.ativa()&&J.visivel(dialog)&&!J.modal()?fechar():abrir();
   },true);
-  dialog.addEventListener('keydown',e=>{
+  dialog.addEventListener('keydown',teclar);topo.addEventListener('keydown',teclar);
+  function teclar(e){
     // As teclas do Bloco não chegam aos atalhos da tabela que está atrás.
     e.stopPropagation();
     if(e.key==='Escape'){e.preventDefault();return voltarUm();}
@@ -686,6 +986,7 @@
     if(!zoom.hidden&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&/^Arrow(Left|Right)$/.test(e.key)&&!zoom.classList.contains('bloco-real')){e.preventDefault();return passarFoto(e.key==='ArrowRight'?1:-1);}
     if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||!zoom.hidden)return;
     const l=linhas(),no=/** @type {HTMLElement} */(e.target);
+    if(passoLista(e,no))return;
     const passo=e.shiftKey?0:e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
     if(passo&&abas.contains(no)){e.preventDefault();andar(passo);/** @type {HTMLElement} */(abas.querySelector('[aria-selected=true]')).focus();return;}
     if(no===campo){if(passo&&!campo.value&&!rasc.prints.length){e.preventDefault();return andar(passo);}if(e.key==='Tab'&&!e.shiftKey&&sugestoes.length&&campo.selectionStart===campo.value.length){e.preventDefault();return aceitar(sugestoes[0]);}if(e.key==='ArrowDown'&&l.length){e.preventDefault();l[0].focus();}return;}
@@ -699,16 +1000,18 @@
     }[e.key.length===1?e.key.toLowerCase():e.key];
     if(!faz)return;
     e.preventDefault();if(e.repeat&&!e.key.startsWith('Arrow'))return;faz();
-  });
-  let fora=false;
-  dialog.addEventListener('pointerdown',e=>{fora=e.target===dialog;});
-  dialog.addEventListener('click',e=>{if(escolhendo&&!(/** @type {Element} */(e.target)).closest('.bloco-mais')){escolhendo=null;pintar();}});
-  dialog.addEventListener('click',e=>{if(fora&&e.target===dialog)fechar();});
+  }
+  // Setas dentro das quatro listas (Pendentes, Para o VOS, Fixados e Diário).
+  function passoLista(e,no){
+    if(!no.classList.contains('bloco-vista')||!/^Arrow(Left|Right)$/.test(e.key))return false;
+    const i=VISTAS.findIndex(v=>v[0]===vista);e.preventDefault();verVista(VISTAS[(i+(e.key==='ArrowRight'?1:3))%4][0]);return true;
+  }
+  ternoFiltro.onchange=()=>{filtro=ternoFiltro.value;etapa='';sel=null;pintar();};
 
   // Outra aba, navio que saiu ou aba que voltou a aparecer.
-  window.addEventListener('storage',e=>{if(e.key===D.CHAVE||e.key===null){if(!painel)pintar();agendar();}});
-  for(const nomeDele of ['vos-ship-removed','vos-fleet-updated'])window.addEventListener(nomeDele,()=>{if(!painel)pintar();});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!painel)pintar();agendar();}});
+  window.addEventListener('storage',e=>{if(e.key===D.CHAVE||e.key===null){pintar();agendar();}});
+  for(const nomeDele of ['vos-ship-removed','vos-fleet-updated'])window.addEventListener(nomeDele,()=>pintar());
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){pintar();agendar();}});
   document.addEventListener('close',e=>{if(e.target!==dialog&&esperando)agendar();},true);
   window.vosBloco={abrir,fechar,conferir:agendar,passagem:abrirPassagem};
   if(automated)agendar();else setTimeout(agendar,1200);

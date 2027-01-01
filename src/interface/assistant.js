@@ -110,7 +110,7 @@
   }
   function openCode(code){
     const control=document.querySelector('#phrase-buttons [data-code="'+code+'"]');
-    if(control)control.click();
+    if(control)control.dispatchEvent(new Event('vos-form'));
     else notify('Ative '+code+' em Configurar paralisações para usar este atalho.');
     return Boolean(control);
   }

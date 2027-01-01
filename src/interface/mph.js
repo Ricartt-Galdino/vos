@@ -16,9 +16,12 @@
   const dialog=el('dialog','','mph-dialog'),form=el('form');
   // Indicadores e gráfico das horas, que antes ficavam sempre abertos acima da grade.
   const above=el('div','','desempenho'),strip=el('div','','period-strip');strip.append(panel);above.append(strip);
-  dialog.append(above,form);document.body.append(dialog);
+  dialog.append(above,form);
+  // Ajustar a hora é uma pergunta curta: continua modal, em um quadro só dela.
+  const ajuste=el('dialog','','mph-dialog mph-ajuste'),campos=el('form');ajuste.append(campos);document.body.append(dialog,ajuste);
   // Leitura curta da hora, no cartão da hora (escrever.js).
   const brief=btn('',showGoals,'hora-mph');brief.title='Ver o desempenho · Ctrl+M';
+  const J=window.vosJanelas;
   let current,signature;
   let totals;
   function verdict(j){
@@ -96,27 +99,37 @@
     }
     return grid;
   }
-  // Abre o intervalo na janela de movimentações e volta para cá quando ela fecha.
-  function openGap(g,period){
-    dialog.close();
-    window.vosMovimentos.review(g,()=>showGoals(period));
+  // O intervalo abre por cima. Ao fechar, as metas continuam onde estavam.
+  function openGap(g){
+    window.vosMovimentos.review(g,{metas:true});
   }
   // Sem intervalo medido: leva à hora, com o cursor nas Observações. Ctrl+M volta ao mesmo período.
   function openHour(r){
-    dialog.close();
+    J.ceder(dialog);
     window.vosRecords.open(window.vosAssistant.ship(),r);
     document.getElementById('phrase-result').focus();
   }
   function showGoals(opened){
+    const ship=window.vosAssistant.ship();if(!ship)return;
+    pintarMetas(opened);
+    J.abrir(dialog,{tipo:'desempenho',chave:'desempenho',unica:true,titulo:'Desempenho · '+ship.name,curto:'Desempenho',larg:980,alt:760,aoVoltar:voltar}).rotular({titulo:'Desempenho · '+ship.name,curto:'Desempenho'});
+    dialog.scrollTop=0;dialog.tabIndex=-1;dialog.dataset.foco='';dialog.focus({preventScroll:true});
+    if(typeof opened==='string')form.querySelector('.meta-quadro details[open]')?.scrollIntoView?.({block:'nearest'});
+  }
+  // Os dados mudaram com a janela aberta: refaz mantendo o que estava aberto e a rolagem.
+  function refazer(){
+    const ship=window.vosAssistant.ship();if(!ship||!totals)return;
+    const antes=[...form.querySelectorAll('details')].map(d=>d.open);
+    pintarMetas();[...form.querySelectorAll('details')].forEach((d,i)=>{if(antes[i]!=null)d.open=antes[i];});
+    J.de(dialog)?.rotular({titulo:'Desempenho · '+ship.name,curto:'Desempenho'});
+  }
+  const voltar=J.acompanhar(dialog,['vos-context','vos-records-synced','vos-equipment-updated','vos-rates-updated','vos-progress-updated','vos-fleet-updated'],refazer);
+  function pintarMetas(opened){
     const ship=window.vosAssistant.ship(),slot=Est.schedule();
     const back=typeof opened==='string';
     above.hidden=false;
     if(!back)opened=window.vosMetas.periodOf({...slot,gang:Number(Est.context().gang)});
-    const title=el('h3','Desempenho · '+ship.name);
-    title.id='mph-title';dialog.setAttribute('aria-labelledby',title.id);
-    const header=el('div','','goal-header'),caption=el('div');
-    caption.append(title);
-    header.append(caption);
+    const header=el('div','','goal-header');
     // À vista os quatro gráficos e o que falta; o resto fica em Mais detalhes.
     const rest=el('details','','goal-more meta-mais'),inside=el('div');
     rest.append(el('summary','Mais detalhes'),inside);
@@ -163,18 +176,12 @@
 
     if(volumes.childElementCount)inside.append(volumes);
     if(inside.childElementCount)form.append(rest);
-    form.append(btn('Fechar',()=>dialog.close()));
     form.onsubmit=e=>e.preventDefault();form.oninput=null;
-    dialog.showModal();
-    dialog.scrollTop=0;
-    // O foco fica na janela, não na primeira linha: Tab segue daí.
-    dialog.tabIndex=-1;dialog.focus({preventScroll:true});
-    if(back)board.querySelector('details[open]')?.scrollIntoView?.({block:'nearest'});
   }
   function edit(){
     const p=current;
     if(!p)return;
-    above.hidden=true;
+    const form=campos,dialog=ajuste;
     const title=el('h3',p.gang+'º terno · '+Per.label(p.time)+' · '+(p.row.equipment||'Sem guindaste'));
     title.id='mph-title';dialog.setAttribute('aria-labelledby',title.id);
     form.replaceChildren(title,el('p','Cada tampa vale 1,5 movimento. Somam-se carga, descarga, gearboxes, excessos e movimentos do segundo guindaste.'));
@@ -352,8 +359,8 @@
   document.addEventListener('keydown',e=>{
     if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.isComposing||e.key.toLowerCase()!=='m')return;
     e.preventDefault();
-    if(dialog.open&&dialog.querySelector('#mph-title')){dialog.close();return;}
-    if(document.querySelector('dialog[open]'))return;
+    if(J.modal())return;
+    const j=J.de(dialog);if(j?.ativa()){j.fechar();return;}if(j)return j.mostrar();
     if(!window.vosAssistant.ship()){Est.notify('Selecione um navio para ver o desempenho.');return;}
     showGoals();
   });

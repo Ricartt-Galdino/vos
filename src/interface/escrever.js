@@ -18,7 +18,7 @@
   const pad=n=>String(n%24).padStart(2,'0');
   const hour=()=>{const s=window.vosEstado.schedule();return pad(s.shift+s.hour)+'×'+pad(s.shift+s.hour+1);};
   const shown=()=>document.body.dataset.view==='phrases'&&!!window.vosEstado.context?.()&&!panel.classList.contains('book-open');
-  const ready=()=>shown()&&!document.querySelector('dialog[open]');
+  const ready=()=>shown()&&!document.querySelector('dialog[open]:not(.nao-prende)');
   const touch=()=>!!window.matchMedia?.('(pointer: coarse)').matches;
   function place(){
     const r=panel.getBoundingClientRect(),css=getComputedStyle(panel);

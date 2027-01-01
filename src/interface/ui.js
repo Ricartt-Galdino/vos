@@ -85,7 +85,7 @@
       text=owner.getAttribute('title')||text;owner.removeAttribute('title');
       tip.textContent=text;
       // Janelas modais ficam na camada superior: o balão precisa estar dentro delas.
-      (owner.closest('dialog[open]')||document.body).append(tip);
+      (owner.closest('dialog[open]:not(.em-janela)')||document.body).append(tip);
       tip.hidden=false;
       const a=owner.getBoundingClientRect(),t=tip.getBoundingClientRect();
       let x=a.left+a.width/2-t.width/2,y=a.bottom+7;

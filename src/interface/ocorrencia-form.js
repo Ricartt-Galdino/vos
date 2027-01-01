@@ -64,7 +64,8 @@
       row(count('count','Tampas',v.count||(known.missingPhrases.includes('HCT')?known.shown.HCM:'')||''),...brief?[]:[bay('bay','Bay',v.bay??(gap.next.bay||''))],timeBox=field('Tempo (min)',time));
     }
     if(code==='CMO'){
-      const pass=v.from&&v.to&&window.vosLaunch?.position?.().house(v.from,v.to),known=Number(localStorage.getItem('vos-casaria-v1:'+ship.id));
+      // A referência é a do navio desta ocorrência, não a do que está em Lançamentos.
+      const known=Number(localStorage.getItem('vos-casaria-v1:'+ship.id)),pass=!!known&&v.from&&v.to&&(+v.from<=known)!==(+v.to<=known);
       if(brief){values.from=()=>v.from;values.to=()=>v.to;row(timeBox=field('Tempo (min)',time));}
       else row(bay('from','Da bay',v.from??gap.prev.bay),bay('to','Para a bay',v.to??(gap.next.bay!==gap.prev.bay?gap.next.bay:'')),timeBox=field('Tempo (min)',time));
       if(/^STS/.test(crane()))ask('casaria','Passou pela casaria?',[['Não','Não'],['Sim','Sim']],pass?'Sim':known?'Não':'');

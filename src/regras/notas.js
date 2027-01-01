@@ -33,11 +33,22 @@
     return real(t,agora);
   }
 
+  // Tampas e translado escritos do jeito curto: "hct 2 66", "abriu 2 tampas bay 66", "cmo 54 50".
+  function ocorrencia(texto){
+    const t=semAcento(texto).toLowerCase().trim().replace(/[.!]+$/,'');
+    let m=/^(?:cmo|translado)\s+(?:d[ae] )?(?:bay )?(\d{1,3})(?:\s*(?:->|→|-|\/|x)\s*|\s+(?:(?:para|p\/)\s*(?:a )?)?)(?:bay )?(\d{1,3})((?:,|\s)+(?:com |passagem |pela |de |da )*casaria)?$/.exec(t);
+    if(m)return +m[1]===+m[2]?null:{tipo:'CMO',de:String(+m[1]),para:String(+m[2]),casaria:!!m[3]};
+    const abriu=/\b(abriu|abriram|abrir|abertura)\b/.test(t),fechou=/\b(fechou|fecharam|fechar|fechamento)\b/.test(t);
+    m=/^(hct )?(\d{1,2})( tampas?)? (\d{1,3})$/.exec(t.replace(/\b(abriu|abriram|abrir|abertura|fechou|fecharam|fechar|fechamento|de|da|na|bay)\b|[:,]/g,' ').replace(/\s+/g,' ').trim());
+    if(!m||!m[1]&&!m[3]||!+m[2]||!+m[4])return null;
+    return {tipo:'HCT',qtd:+m[2],bay:String(+m[4]),acao:abriu===fechou?'':abriu?'Abertura':'Fechamento'};
+  }
+
   // linha: o que foi escrito. inicio: quando começou a escrever. sem: sinais que a pessoa tirou.
   // antes: a anotação em edição; horário que não mudou continua sendo o mesmo instante.
   function ler(linha,{agora=Date.now(),inicio=agora,sem=[],antes=null,guindastes=window.vosValores?.equipmentOptions||[]}={}){
     let s=String(linha).trim().replace(/\s+/g,' ');
-    const visto=[],fora=new Set(sem),r={texto:'',inicio:antes?antes.inicio:inicio,fim:antes?.fim??null,terno:null,guindaste:null,retorno:false,lembrar:null,auto:false,visto};
+    const visto=[],fora=new Set(sem),r={texto:'',inicio:antes?antes.inicio:inicio,fim:antes?.fim??null,terno:null,guindaste:null,retorno:false,lembrar:null,desde:null,auto:false,visto};
     const usa=tipo=>{visto.push(tipo);return !fora.has(tipo);};
 
     // No fim, em qualquer ordem: "?" espera retorno, "+10" ou "+04:30" lembra.
@@ -76,6 +87,18 @@
         if(guindastes.includes(eq)&&usa('guindaste')){r.guindaste=eq;s=s.slice(m[0].length);}
       }
     }
+    // No fim de uma parada, tampa ou translado: "chuva 22:10" ou "chuva das 22:10 às 22:20". É quando aconteceu, não quando foi anotado.
+    const RUM='(?:([01]?\\d|2[0-3])[:h]([0-5]\\d))',conhecida=x=>x.trim()&&(ocorrencia(x)||parada({texto:x,guindaste:r.guindaste}).length);
+    m=new RegExp('[\\s,]+(?:das |de )?'+RUM+'\\s?(?:às|as|a|até|ate|-|–)\\s?'+RUM+'$','i').exec(s);
+    if(m){
+      if(!visto.includes('hora')&&conhecida(s.slice(0,m.index))){
+        const ate=passado(+m[3]*60+ +m[4],agora),de=ate&&passado(+m[1]*60+ +m[2],ate);
+        if(de&&usa('hora')){r.inicio=de;r.fim=ate;s=s.slice(0,m.index);}
+      }
+    }else if((m=new RegExp('[\\s,]+(?:desde )?(?:às |as )?'+RUM+'$','i').exec(s))&&conhecida(s.slice(0,m.index))){
+      const min=+m[1]*60+ +m[2],de=antes?.desde&&clock(min*MIN)===hora(antes.desde)?antes.desde:passado(min,agora);
+      if(de&&usa('desde')){r.desde=de;s=s.slice(0,m.index);}
+    }
     // Pediu e espera resposta: cobra sozinho em 15 min, a não ser que a pessoa diga outro horário ou tire.
     if(r.retorno&&r.fim==null&&!visto.includes('lembrar')&&!antes?.retorno){r.auto=true;if(usa('lembrar'))r.lembrar=agora+COBRA;}
     r.texto=s.trim();
@@ -84,8 +107,8 @@
   // A anotação de volta em uma linha, para editar. sem: sinais que ela não tinha e o texto parece ter.
   function escrever(n,agora=Date.now()){
     const linha=[hora(n.inicio).replace(':','')+(n.fim!=null?'-'+hora(n.fim).replace(':',''):''),n.terno||'',n.guindaste?equipment(n.guindaste).replace(' ',''):'',
-      n.texto+(n.retorno?'?':''),n.lembrar?'+'+hora(n.lembrar):''].filter(Boolean).join(' ');
-    const r=ler(linha,{agora,antes:n}),sem=['terno','guindaste','retorno','lembrar'].filter(k=>r[k]&&!n[k]);
+      n.texto+(n.desde?' '+hora(n.desde):'')+(n.retorno?'?':''),n.lembrar?'+'+hora(n.lembrar):''].filter(Boolean).join(' ');
+    const r=ler(linha,{agora,antes:n}),sem=['terno','guindaste','retorno','lembrar','desde'].filter(k=>r[k]&&!n[k]);
     return {linha,sem};
   }
 
@@ -107,26 +130,30 @@
   // Quanto falta para o turno acabar.
   const fimTurno=t=>t-local(t)%HORA+(6-Per.brasilia(new Date(t)).hour)*HORA;
 
+  // O que falta lançar: já preparado (vos), ou resolvido que parece parada, tampa ou translado (falta).
+  const paraVos=n=>!n.lancado&&(!!n.vos||n.fim!=null&&!!n.falta);
   // Onde a anotação aparece. Cada uma em um lugar só. ativos: ids dos navios em operação.
   function lugar(n,agora=Date.now(),ativos=null){
+    if(paraVos(n))return 'vos';
     if(n.fim!=null)return 'feito';
     if(n.lembrar&&n.lembrar<=agora)return 'cobrar';
     if(n.fixado)return !n.navio||!ativos||ativos.includes(n.navio)?'fixo':'guardado';
     return n.retorno?'espera':'aberto';
   }
   function separar(notas,agora=Date.now(),ativos=null){
-    const g={cobrar:[],espera:[],aberto:[],fixo:[],guardado:[],feito:[]};
+    const g={vos:[],cobrar:[],espera:[],aberto:[],fixo:[],guardado:[],feito:[]};
     for(const n of [...notas].sort((a,b)=>a.inicio-b.inicio))g[lugar(n,agora,ativos)].push(n);
     g.feito.sort((a,b)=>b.fim-a.fim);
     return g;
   }
   // O que muda na anotação para ela ir a uma lista. Lembrete vencido sai, senão ela voltaria para "Cobrar agora".
   function mover(n,lista,agora=Date.now()){
-    const r={fim:null,fixado:lista==='fixo'};
-    if(lista==='feito')return {fim:agora,fixado:false};
+    const r={fim:null,intervalo:false,fixado:lista==='fixo',vos:null,falta:false};
+    if(lista==='feito')return {fim:n.fim??agora,fixado:false,vos:null,falta:false};
     if(lista==='cobrar')return {...r,lembrar:agora,avisado:true};
     if(n.lembrar&&n.lembrar<=agora)r.lembrar=null;
     if(lista!=='fixo')r.retorno=lista==='espera';
+    if(lista==='espera'&&!n.retorno)r.pedido=agora;
     if(lista==='espera'&&!(n.lembrar>agora)){r.lembrar=agora+COBRA;r.avisado=false;}
     return r;
   }
@@ -136,10 +163,14 @@
     if(n<2880)return Math.floor(n/60)+' h'+(n%60?' '+String(n%60).padStart(2,'0'):'');
     return Math.floor(n/1440)+' dias';
   }
+  // Espera pela resposta: do pedido até agora. Não é o tempo da parada.
+  const espera=(n,agora=Date.now())=>minutosDe(n.pedido??n.inicio,agora);
+  // Cobrou de novo: renova o lembrete e guarda a hora de cada cobrança.
+  const cobrei=(n,agora=Date.now(),t=agora+10*MIN)=>({retorno:true,pedido:n.retorno?n.pedido??n.inicio:agora,lembrar:t,avisado:false,cobrancas:[...(Array.isArray(n.cobrancas)?n.cobrancas:[]),...(n.retorno?[agora]:[])]});
   const quem=n=>[n.terno?n.terno+'º terno':'',n.guindaste?equipment(n.guindaste):''].filter(Boolean).join(' · ');
   function buscar(notas,termo){
     const partes=semAcento(termo).toLowerCase().split(/\s+/).filter(Boolean);
-    return notas.filter(n=>{const t=semAcento([n.texto,n.navioNome||'geral',quem(n),n.guindaste||''].join(' ')).toLowerCase();return partes.every(p=>t.includes(p));})
+    return notas.filter(n=>{const t=semAcento([n.texto,n.resposta||'',n.navioNome||'geral',quem(n),n.guindaste||''].join(' ')).toLowerCase();return partes.every(p=>t.includes(p));})
       .sort((a,b)=>b.inicio-a.inicio);
   }
 
@@ -178,23 +209,27 @@
   // navios: números de cada navio, já escritos em linhas, para sair junto do que veio do rádio.
   function passagem(notas,chave,agora=Date.now(),navios=[]){
     const [data,inicio]=chave.split('@'),pad=n=>String(n%24).padStart(2,'0');
-    const grupos=new Map(navios.map(n=>[n.id,{nome:n.nome,linhas:n.linhas,aberto:[],feito:[]}]));
-    const por=n=>{const k=n.navio||'';if(!grupos.has(k))grupos.set(k,{nome:n.navio?n.navioNome||'Navio':'Geral',linhas:[],aberto:[],feito:[]});return grupos.get(k);};
+    const grupos=new Map(navios.map(n=>[n.id,{nome:n.nome,linhas:n.linhas,aberto:[],vos:[],feito:[]}]));
+    const por=n=>{const k=n.navio||'';if(!grupos.has(k))grupos.set(k,{nome:n.navio?n.navioNome||'Navio':'Geral',linhas:[],aberto:[],vos:[],feito:[]});return grupos.get(k);};
     const ordem=[...notas].sort((a,b)=>Number(!a.navio)-Number(!b.navio)||a.inicio-b.inicio);
-    const frase=n=>(quem(n)?quem(n)+': ':'')+(n.texto||'Print, ver no VOS');
+    const frase=n=>(quem(n)?quem(n)+': ':'')+(n.texto||'Print, ver no VOS')+(n.resposta?' — '+n.resposta.trim().replace(/\s+/g,' '):'');
+    const dia=t=>agora-t>LONGE?Per.dateLabel(local(t)).slice(0,5)+' ':'';
+    const tempo=n=>{const [a,b]=n.real||[n.inicio,n.fim];return hora(a)+' a '+hora(b)+' '+frase(n)+' ('+duracao(minutosDe(a,b))+(n.lancado?', '+n.lancado+' lançado':'')+')';};
     for(const n of ordem){
-      if(n.fim!=null){if(turno(n.fim)===chave)por(n).feito.push(n);}
+      if(paraVos(n))por(n).vos.push(n);
+      else if(n.fim!=null){if(turno(n.fim)===chave)por(n).feito.push(n);}
       else if(!n.fixado||n.lembrar&&n.lembrar<=agora)por(n).aberto.push(n);
     }
     const linhas=['*Passagem '+pad(+inicio)+'×'+pad(+inicio+6)+' · '+data.split('-').reverse().slice(0,2).join('/')+'*'];
     for(const g of grupos.values()){
-      if(!g.linhas.length&&!g.aberto.length&&!g.feito.length)continue;
+      if(!g.linhas.length&&!g.aberto.length&&!g.vos.length&&!g.feito.length)continue;
       linhas.push('','*'+g.nome+'*',...g.linhas);
-      if(g.aberto.length)linhas.push('Em aberto:',...g.aberto.map(n=>'- '+frase(n)+' (desde '+(agora-n.inicio>LONGE?Per.dateLabel(local(n.inicio)).slice(0,5)+' ':'')+hora(n.inicio)+(n.retorno?', esperando retorno':'')+')'));
-      if(g.feito.length)linhas.push('Resolvido:',...g.feito.map(n=>'- '+hora(n.inicio)+' a '+hora(n.fim)+' '+frase(n)+' ('+duracao(minutosDe(n.inicio,n.fim))+')'));
+      if(g.aberto.length)linhas.push('Em aberto:',...g.aberto.map(n=>'- '+frase(n)+' (desde '+dia(n.inicio)+hora(n.inicio)+(n.retorno?', esperando retorno':'')+')'));
+      if(g.vos.length)linhas.push('Falta lançar no VOS:',...g.vos.map(n=>'- '+(n.intervalo&&!n.vos?dia(n.inicio)+tempo(n):frase(n)+(n.vos?.resumo?' ('+n.vos.resumo+')':' (anotado '+dia(n.inicio)+hora(n.inicio)+', conferir horários)'))));
+      if(g.feito.length)linhas.push('Resolvido:',...g.feito.map(n=>'- '+tempo(n)));
     }
     if(linhas.length===1)linhas.push('Nada anotado neste turno.');
     return linhas.join('\n');
   }
-  window.vosNotasRegras={ler,escrever,lugar,mover,sugerir,fimTurno,separar,buscar,parada,porHora,perto,passagem,duracao,minutosDe,quem,hora,local,turno};
+  window.vosNotasRegras={ler,escrever,ocorrencia,paraVos,espera,cobrei,real,lugar,mover,sugerir,fimTurno,separar,buscar,parada,porHora,perto,passagem,duracao,minutosDe,quem,hora,local,turno};
 })();

@@ -140,7 +140,7 @@
   document.addEventListener('keydown',e=>{
     if(e.code!=='KeyT'||!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing||e.defaultPrevented||!usable())return;
     e.preventDefault();
-    if(e.repeat||document.querySelector('dialog[open]'))return;
+    if(e.repeat||document.querySelector('dialog[open]:not(.nao-prende)'))return;
     panel.contains(document.activeElement)?close():enter();
   });
   panel.addEventListener('keydown',e=>{

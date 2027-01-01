@@ -58,7 +58,7 @@
     if(!filling())return;
     // Evita que Alt+seta volte a página do navegador durante o preenchimento.
     event.preventDefault();
-    if(document.querySelector('dialog[open]'))return;
+    if(document.querySelector('dialog[open]:not(.nao-prende)')||event.target?.closest?.('.janela'))return;
     if(step){if(!summaryOpen())moveHour(step);}
     else if(event.repeat)return;
     else openGang(gang);

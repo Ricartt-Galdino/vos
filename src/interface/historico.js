@@ -48,11 +48,9 @@
     const ids=new Set([...list.map(p=>p.slot.id),...extra.map(g=>g.id)]);
     return {lines:[...lines,...new Set(extra.map(g=>g.text))],ship:ids.size===1?window.vosFrota.fleet().find(s=>s.id===[...ids][0])?.name||'':''};
   }
-  const dialog=el('dialog','','historico');dialog.setAttribute('aria-labelledby','historico-titulo');document.body.append(dialog);
-  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+  const dialog=el('dialog','','historico');document.body.append(dialog);
   function draw(){
-    const steps=U.steps(),later=new Map(),list=el('ol'),head=el('div','','historico-topo'),title=el('h2','Histórico de alterações');
-    title.id='historico-titulo';head.append(title,btn('Fechar',()=>dialog.close()));
+    const steps=U.steps(),later=new Map(),list=el('ol');
     const after=k=>later.has(k)?later.get(k):localStorage.getItem(k);
     for(let i=steps.length-1;i>=0;i--){
       const step=steps[i],{lines,ship}=describe(step,after),n=steps.length-i,item=el('li'),box=el('div');
@@ -69,9 +67,13 @@
       back.title=n===1?'Desfaz só esta alteração':'Desfaz esta e as '+(n-1)+' que vieram depois';
       item.append(box,back);list.append(item);
     }
-    dialog.replaceChildren(head,el('p',steps.length?'Desde que esta página foi aberta, até 60 alterações. A mais nova fica em cima.':'Nada mudou desde que esta página foi aberta.'),...(steps.length?[list]:[]));
+    dialog.replaceChildren(el('p',steps.length?'Desde que esta página foi aberta, até 60 alterações. A mais nova fica em cima.':'Nada mudou desde que esta página foi aberta.'),...(steps.length?[list]:[]));
   }
-  function open(){if(document.querySelector('dialog[open]'))return;draw();dialog.showModal();}
+  const J=window.vosJanelas,voltar=J.acompanhar(dialog,['vos-records-synced','vos-equipment-updated','vos-rates-updated','vos-analysis-settings','vos-progress-updated'],draw);
+  function open(){
+    if(J.modal())return;
+    draw();J.abrir(dialog,{tipo:'historico',chave:'historico',unica:true,titulo:'Histórico de alterações',curto:'Histórico',larg:620,alt:640,aoVoltar:voltar});
+  }
   window.vosDeck.menu.append(btn('Histórico de alterações',open));
   window.vosHistorico={open,describe};
 })();

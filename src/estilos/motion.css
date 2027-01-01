@@ -38,7 +38,7 @@ dialog[open]::backdrop{animation:vos-fade var(--soft) var(--ease)}
 
 /* Quem prefere menos movimento não recebe animações */
 @media(prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;scroll-behavior:auto!important}
+  *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
 }
 
 .vos-sheet #phrase-hours button{transition:background-color var(--quick) var(--ease),color var(--quick) var(--ease),box-shadow var(--quick) var(--ease)}

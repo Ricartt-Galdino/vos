@@ -28,9 +28,10 @@
   nav.append(addGang,H.bar);
   const dialog=el('dialog','','book-dialog');
   document.body.append(dialog);
+  // Os 16 períodos ficam abertos ao lado do preenchimento. As outras perguntas daqui são modais.
+  const quadro=el('dialog','','book-dialog period-view'),J=window.vosJanelas;document.body.append(quadro);
   let data;
   function popup(title){
-    dialog.classList.remove('period-view');
     const head=el('div','','book-head'),close=btn('×',()=>dialog.close());
     close.setAttribute('aria-label','Fechar');
     head.append(el('strong',title),close);dialog.replaceChildren(head);
@@ -47,7 +48,7 @@
   function confirmRequest(select,value,r=ctx(),done=()=>{}){
     const item=data?.items.get(start(r));
     panel.querySelector('.req-confirm')?.remove();
-    dialog.querySelector('.req-confirm')?.remove();
+    quadro.querySelector('.req-confirm')?.remove();
     const apply=()=>{if(request(value,r))done();};
     if(value||!item?.hours){apply();return;}
     select.value=select.classList.contains('req-select')?'REQUESTED':'1';
@@ -107,9 +108,25 @@
     panel.classList.remove('book-open');home.setAttribute('aria-pressed','false');
   }
   window.addEventListener('vos-context',close);
+  const nomePeriodos=()=>({titulo:'16 períodos · '+(currentShip()?.name||'')+' · '+ctx().gang+'º terno',curto:'Períodos · '+ctx().gang+'º T',cor:'var(--terno-'+ctx().gang+')'});
   function periods(){
-    popup('Períodos · '+names[ctx().gang-1]+' GANG');
-    dialog.classList.add('period-view');
+    if(J.modal())return;
+    pintarPeriodos();
+    J.abrir(quadro,{tipo:'periodos',chave:'periodos',unica:true,larg:1500,alt:800,aoVoltar:voltarPeriodos,...nomePeriodos()}).rotular(nomePeriodos());
+    quadro.scrollTop=0;
+  }
+  // Segue o terno de Lançamentos. Uma confirmação aberta só some se o terno mudou.
+  let ternoVisto='';
+  const voltarPeriodos=J.acompanhar(quadro,['vos-context','vos-records-synced','vos-equipment-updated','vos-rates-updated','vos-fleet-updated'],()=>{
+    if(!ctx()||!currentShip())return J.de(quadro)?.fechar(true);
+    const agora=ctx().id+'/'+ctx().gang,mesmo=agora===ternoVisto;
+    if(mesmo&&(quadro.querySelector('.req-confirm')||quadro.querySelector('.start-picker')?.contains(document.activeElement)))return;
+    const abertos=mesmo&&[...quadro.querySelectorAll('.book-period>button:last-child')].map(b=>b.getAttribute('aria-expanded'));
+    pintarPeriodos();if(abertos)[...quadro.querySelectorAll('.book-period>button:last-child')].forEach((b,i)=>{if(b.getAttribute('aria-expanded')!==abertos[i])b.click();});
+    J.de(quadro)?.rotular(nomePeriodos());
+  });
+  function pintarPeriodos(){
+    quadro.replaceChildren();ternoVisto=ctx().id+'/'+ctx().gang;
     const r=ctx(),ship=currentShip(),base=data.origin;
     const form=el('form','','start-picker'),date=el('input'),shift=el('select');
     date.type='date';date.required=true;date.value=iso(base).slice(0,10);date.setAttribute('aria-label','Data inicial');
@@ -123,19 +140,19 @@
         info.textContent='Há registros fora desse intervalo de 16 períodos. Confira a data inicial.';return;
       }
       if(save({vos:{...ship.vos,start:t}})){
-        const p=period(r.id,r.gang,t);window.vosRecords.switchHour(p.date,p.shift,0);periods();
+        const p=period(r.id,r.gang,t);window.vosRecords.switchHour(p.date,p.shift,0);pintarPeriodos();
       }
     };
-    dialog.append(form,info);
+    quadro.append(form,info);
     const grid=el('div','','scale-table');
     const codes=[...E.copyFields.moves,'GUT',...E.copyFields.stops,'TOTAL'];
     const head=el('div','','scale-row scale-label');
     for(const name of ['HORA','CRANE','DRIVER',...codes,'TROCA'])head.append(el('b',name));
-    grid.append(head);dialog.append(grid);
+    grid.append(head);quadro.append(grid);
     for(let i=0;i<16;i++){
       const t=base+i*block,p=period(r.id,r.gang,t),stats=data.items.get(t);
       const line=el('div','','book-period'),go=btn((i+1)+'º  ·  '+Per.dateLabel(t)+'   '+range(t),()=>{
-        close();dialog.close();window.vosRecords.switchHour(p.date,p.shift,0);
+        close();J.ceder(quadro);window.vosRecords.switchHour(p.date,p.shift,0);
       });
       if(start(r)===t)line.classList.add('current');
       const req=el('select');req.setAttribute('aria-label','REQ do '+(i+1)+'º período');
@@ -156,7 +173,7 @@
         const slot={...p,hour:j},adj=Ter.adjust(Per.keyOf(slot)),row=stats?.mph[j];
         const time=t+j*hour;
         const cells=btn('',()=>{
-          close();dialog.close();window.vosRecords.switchHour(slot.date,slot.shift,j);
+          close();J.ceder(quadro);window.vosRecords.switchHour(slot.date,slot.shift,j);
           panel.querySelector('.sheet-scroll').scrollIntoView?.({block:'nearest'});
         },'scale-row');
         cells.title='Preencher '+Per.label(time);

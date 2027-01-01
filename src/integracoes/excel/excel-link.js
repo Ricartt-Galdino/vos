@@ -455,14 +455,8 @@
     if(!event.ctrlKey||event.key.toLowerCase()!=='s'||event.altKey||event.shiftKey||!['ships','phrases','analysis'].includes(document.body.dataset.view))return;
     event.preventDefault();
     if(event.repeat||busy)return;
-    // Janela da hora, Bloco, Desempenho e Histórico saem da frente. As outras são perguntas: ficam.
-    const open=$('dialog[open]');
-    if(open){
-      if(open.id==='mov-dialog'){if(!window.vosMovimentos.release())return;}
-      else if(open.matches('.bloco'))window.vosBloco.fechar();
-      else if(open.matches('.historico')||open.querySelector('.desempenho:not([hidden])'))open.close();
-      else return;
-    }
+    // As janelas de consulta continuam abertas. As modais são perguntas: ficam na frente.
+    if($('dialog[open]:not(.em-janela)')){if(current())window.vosMovimentos?.release(current());return;}
     if(document.body.dataset.view==='ships'){
       const all=window.vosFrota.fleet();
       return all.length===1?save(all[0].id):Est.notify(all.length?'Abra o navio que quer salvar no Excel.':'Nenhum navio para salvar.');
@@ -471,6 +465,8 @@
     if(document.body.dataset.view==='analysis')return $('.av-export')?.click();
     if(document.activeElement?.matches('input,select,textarea'))document.activeElement.blur();
     if($('.phrase-panel.book-open')&&!window.vosStatement.saveOpen())return;
+    // Ocorrência pela metade em uma janela deste navio: avisa antes, para não ficar de fora.
+    if(window.vosMovimentos&&!window.vosMovimentos.release(current()))return;
     save(current());
   });
   function handoff(ship){

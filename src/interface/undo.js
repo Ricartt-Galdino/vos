@@ -67,7 +67,7 @@
   function pair(undoSide,redoSide){close();const step=done.at(-1);if(step)step.side=[undoSide,redoSide];}
   // Texto em edição fora da grade (frases, formulários, diálogos) usa o desfazer do navegador.
   function native(target){
-    if(document.querySelector('dialog[open]'))return true;
+    if(document.querySelector('dialog[open]:not(.nao-prende)')||target?.closest?.('.janela'))return true;
     if(!target||target===document.body)return false;
     if(target.isContentEditable||target.tagName==='TEXTAREA')return true;
     return /^(INPUT|SELECT)$/.test(target.tagName)&&!target.closest('.vos-sheet');

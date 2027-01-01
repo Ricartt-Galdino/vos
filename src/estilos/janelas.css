@@ -1,0 +1,94 @@
+/* Telas sobre Lançamentos (janelas.js): o quadro da frente, o fundo apagado, a gaveta do Bloco e o que ficou pela metade.
+   Camadas: 46 guardadas, 49+ fundo e quadros, 95 gaveta. As perguntas modais ficam na camada do navegador, acima de tudo. */
+:root{--gaveta:0px;--jan-sombra:0 18px 60px rgba(8,22,38,.28),0 2px 8px rgba(8,22,38,.12)}
+html[data-theme=dark]{--jan-sombra:0 18px 60px rgba(0,0,0,.6)}
+.jan-fundo{position:fixed;inset:0;background:rgba(13,27,42,.42);animation:jan-surge .14s var(--ease)}
+html[data-theme=dark] .jan-fundo{background:rgba(4,9,15,.6)}
+.jan-fundo[hidden]{display:none}
+.janela{position:fixed;box-sizing:border-box;display:flex;flex-direction:column;min-width:0;border-radius:var(--r-4);background:var(--surface);color:var(--text);box-shadow:var(--jan-sombra);outline:0;overflow:hidden;container:janela/inline-size;contain:layout paint style;animation:jan-surge .14s var(--ease)}
+@keyframes jan-surge{from{opacity:0}}
+/* Colunas do mesmo quadro: uma peça só, separada por um fio */
+.janela[data-pos=inicio]{border-radius:var(--r-4) 0 0 var(--r-4)}
+.janela[data-pos=meio]{border-radius:0;border-left:1px solid var(--line-3)}
+.janela[data-pos=fim]{border-radius:0 var(--r-4) var(--r-4) 0;border-left:1px solid var(--line-3)}
+.janela[data-pos=cheia]{border-radius:0}
+.janela[data-pos=gaveta]{border-radius:0;border-left:1px solid var(--line-3);box-shadow:-10px 0 34px rgba(8,22,38,.16);animation-name:jan-desliza}
+@keyframes jan-desliza{from{opacity:0;transform:translateX(18px)}}
+html body:not(#_) .janela.janela:is(:focus,:focus-visible),html body:not(#_) .janela dialog:focus-visible,html body:not(#_) .janela .mov-corpo:focus-visible{outline:0}
+html body:not(#_) .janela:focus-visible{box-shadow:var(--jan-sombra)}
+html body:not(#_) .janela dialog:focus-visible{box-shadow:none}
+.janela:is(.jan-guardada,.jan-atras){visibility:hidden;pointer-events:none}
+.jan-topo{position:relative;flex:none;display:flex;align-items:center;gap:var(--s-2);min-height:48px;box-sizing:border-box;padding:0 6px 0 var(--s-4);background:var(--band);color:var(--chrome-strong)}
+.jan-topo::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--cor,transparent)}
+.jan-nome{flex:1;min-width:0;display:flex;align-items:baseline;gap:var(--s-2);overflow:hidden;white-space:nowrap}
+.jan-nome strong{font:600 var(--t-5)/1.4 var(--f-titulo);overflow:hidden;text-overflow:ellipsis}
+.jan-nome small{flex:none;font-size:var(--t-2);color:var(--chrome-text)}
+.jan-topo>:not(.jan-botoes){flex:1;min-width:0}
+.jan-botoes{flex:none;display:flex;align-items:center;gap:4px;margin-left:auto}
+html body:not(#_) .janela .jan-botao{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;min-width:36px;height:36px;min-height:0;margin:0;padding:0;border:0;border-radius:var(--r-2);background:none;color:inherit;font:600 var(--t-3)/1 var(--f-ui);white-space:nowrap;cursor:pointer}
+.jan-botao svg{display:block;width:18px;height:18px}
+html body:not(#_) .janela .jan-botao[hidden]{display:none}
+html body:not(#_) .janela .jan-botao:hover{background:rgba(255,255,255,.16)}
+html body:not(#_) .janela .jan-botao[aria-pressed=true]{background:rgba(255,255,255,.2)}
+html body:not(#_) .janela .jan-botao:focus-visible{outline:2px solid var(--chrome-strong);outline-offset:-3px;box-shadow:none}
+html body:not(#_) .janela .jan-botao.jan-comparar{padding:0 10px}
+@container janela (max-width:1000px){.jan-comparar>span:not(.jan-icone){display:none}}
+.jan-corpo{flex:1;min-height:0;display:flex;flex-direction:column}
+html body:not(#_):not(#_):not(#_) dialog.em-janela{position:relative;inset:auto;flex:1;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;width:100%;max-width:none;height:auto;min-height:0;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;animation:none}
+/* Ficou pela metade: um botão discreto para retomar */
+.jan-guardadas{position:fixed;z-index:46;left:16px;bottom:16px;display:flex;flex-direction:column;gap:6px}
+.com-doca .jan-guardadas{bottom:calc(var(--doca-alt) + 54px)}
+.jan-guardadas[hidden]{display:none}
+.jan-guardada-item{display:flex;align-items:center;border:1px solid var(--amber);border-radius:var(--r-3);background:var(--amber-soft);color:var(--amber-text);box-shadow:var(--shadow-2);overflow:hidden}
+html body:not(#_) .jan-guardada-item button{height:38px;min-height:0;margin:0;padding:0 var(--s-3);border:0;border-radius:0;background:none;color:inherit;font:500 var(--t-3)/1 var(--f-ui);white-space:nowrap;cursor:pointer}
+html body:not(#_) .jan-guardada-item button:hover{background:color-mix(in srgb,var(--amber) 16%,transparent)}
+html body:not(#_) .jan-guardada-item button:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-3px;box-shadow:none}
+.jan-retomar{display:flex;align-items:center;gap:var(--s-2)}
+.jan-retomar b{font-weight:650}
+html body:not(#_) .jan-guardada-item .jan-descartar{border-left:1px solid color-mix(in srgb,var(--amber) 45%,transparent);font-size:var(--t-2)}
+/* Com espaço, a gaveta empurra a página em vez de cobrir a tabela */
+body.com-gaveta>main{margin-right:var(--gaveta)}
+@media(max-width:800px){html body:not(#_) .janela .jan-botao{min-width:44px;height:44px}html body:not(#_) .janela .jan-comparar,html body:not(#_) .janela .bloco-largura{display:none}}
+@media print{.janela,.jan-fundo,.jan-guardadas{display:none}}
+
+/* Miolo de cada tela */
+html body:not(#_):not(#_):not(#_) .janela dialog.bloco{overflow:hidden;padding:0}
+html body:not(#_):not(#_):not(#_) .janela dialog.mov{overflow:hidden;padding:0}
+.jan-topo>.bloco-topo{min-height:46px;padding:0;background:none}
+.bloco-topo .bloco-marca-topo{width:30px;height:30px;border-radius:var(--r-2)}
+html body:not(#_):not(#_):not(#_) .janela dialog.historico{padding:var(--s-3) 0 0}
+html body:not(#_):not(#_):not(#_) .janela #summary-drawer{padding:0 var(--s-5) var(--s-5)}
+html body:not(#_):not(#_):not(#_) .janela dialog.mph-dialog{padding:var(--s-4) var(--s-5) var(--s-5)}
+html body:not(#_):not(#_):not(#_) .janela dialog.deck-import{padding:0 var(--s-4)}
+html body:not(#_):not(#_):not(#_) .janela dialog.period-view{padding:var(--s-4)}
+
+.janela .occurrence-summary h3{display:none}
+/* A tira do Desempenho segue a largura da janela, não a da tela. */
+html body:not(#_):not(#_) .janela .desempenho .period-strip{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}
+
+/* Movimentações N4 dentro do quadro */
+.jan-topo.jan-topo>.mov-topo{padding:0;background:none}
+.janela.mov-leitura .jan-topo{background:#112e4c}
+.janela .mov-topo{gap:var(--s-3)}
+html body:not(#_) .mov .mov-titulo{white-space:nowrap}
+.bh-parado{background:repeating-linear-gradient(-50deg,var(--bh-warn-soft) 0 5px,var(--bh-warn-cell-line) 5px 6px)!important;color:var(--bh-warn-text)!important;border-color:var(--bh-warn-cell-line)!important}
+.bh-grid>small.bh-parado,.bh-min>small.bh-parado{border-radius:4px;background:var(--bh-warn-soft)!important}
+html body:not(#_) .mov :is(.bh-hit,.bh-card).bh-beira{outline:2px solid var(--bh-warn-dot);outline-offset:1px}
+html body:not(#_) .mov .bh-list tr.bh-beira td{box-shadow:inset 0 2px var(--bh-warn-dot),inset 0 -2px var(--bh-warn-dot)}
+html body:not(#_) .mov .bh-vaos .mov-tempo.mov-aceso,html body:not(#_) .mov .mov-tempo.mov-aceso{border-color:var(--bh-warn-dot);box-shadow:0 0 0 1px var(--bh-warn-dot);background:var(--bh-warn-soft)}
+.bh-bridge.mov-aceso{color:var(--bh-warn)!important;font-weight:650!important}
+/* No painel estreito: a pausa, o que já foi lançado e logo o que houve. As outras pistas vêm depois. */
+@container janela (max-width:760px){:is(.mov-cruza,.mov-radio){order:6}.mov-radio:has(.mov-pista){order:1}}
+@container janela (max-width:875px){.jan-topo:has(>.mov-topo .bh-ternos:not(:empty)) .jan-botoes{align-self:flex-start;padding-top:6px}}
+.mov-destino{flex:1 1 240px;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;font-size:var(--t-3)}
+.mov-destino[hidden]{display:none}
+.mov-destino small{font-size:var(--t-2);color:var(--text-3)}
+.mov-destino b{font-weight:600}
+.mov-alvo{display:inline-flex;align-items:center;gap:6px;padding:2px 8px 2px 6px;border-radius:var(--r-1);background:var(--surface-3);font-weight:600;font-variant-numeric:tabular-nums}
+.mov-alvo::before{content:"";width:4px;height:14px;border-radius:2px;background:var(--cor)}
+html body:not(#_) dialog:is(.mov-modal,.bloco:not(.em-janela)){container:janela/inline-size}
+html body:not(#_) .bloco .bloco-sair{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;background:none;color:var(--chrome-strong)}
+/* Lado a lado: a hora é uma só e manda a primeira coluna. Na outra, só o que é do terno dela. */
+.janela.mov:is([data-pos=meio],[data-pos=fim]) :is(.mov-do-navio,.bh-ajuda){display:none}
+.janela.mov:is([data-pos=meio],[data-pos=fim]) .mov-horas{visibility:hidden}
+.jan-topo:has(>.bloco-topo) .jan-botoes{align-self:flex-start;padding-top:8px}

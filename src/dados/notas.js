@@ -14,6 +14,7 @@
     if(nova===undefined)return dados[id];
     if(nova===null)delete dados[id];else dados[id]=nova;
     localStorage.setItem(CHAVE,JSON.stringify(dados));
+    window.dispatchEvent(new Event('vos-notas'));
     return nova;
   }
   const guardar=n=>mudar(n.id,()=>n);

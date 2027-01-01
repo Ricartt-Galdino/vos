@@ -45,10 +45,6 @@ main .phrase-panel{margin:0 auto;}
 .af-done>.af-primary{margin:16px 0 0}
 .af-box>.af-inline{margin:10px 0}
 #automatic-view .af-box{padding:var(--s-4) var(--s-5);margin-top:13px}
-#automatic-view .af-row{padding-block:11px}
-#automatic-view .af-route{font-size:var(--t-2)}
-#automatic-view .af-output{margin-top:7px}
-#automatic-view .af-row:has(.af-action input[type=text]:placeholder-shown) .af-action input[type=text]:placeholder-shown{background:var(--amber-soft);border-color:var(--amber-line)}
 @media(min-width:1280px){
   .phrase-panel #phrase-buttons{grid-template-columns:repeat(15,minmax(0,1fr))}
   .phrase-panel #phrase-buttons button small{font-size:10px;overflow-wrap:anywhere}

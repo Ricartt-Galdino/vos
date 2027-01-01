@@ -283,9 +283,11 @@
     const state=tag('div','av-state');state.dataset.tone=tone;
     state.append(icon(tone==='empty'?'list':tone),tag('span','',!all.hours?'Ainda sem lançamentos':
       missing?(missing===1?'Falta 1 coisa':'Faltam '+missing+' coisas'):kept?'A planilha ainda marca '+plural(kept,'erro','erros')+'. Dá para baixar assim mesmo.':all.over?'Tudo certo. Pode baixar o VOS.':'Nada pendente até agora.'));
+    // Uma conta só: o total daqui é a soma dos dois grupos de O que falta, e é o mesmo número do menu.
+    if(missing)state.querySelector(':scope>span:last-of-type').append(tag('small','',' '+[lists.excel.length&&plural(lists.excel.length,'erro','erros')+' do Excel',missing-lists.excel.length&&(missing-lists.excel.length)+' para investigar'].filter(Boolean).join(' · ')));
     hero.append(icon('audit'),title,actions,state);
     page.append(hero,message);
-    if(all.hours)page.append(ready(engine.verdict(all)));
+    if(all.hours)page.append(ready(engine.verdict(all),lists.look.length>0));
 
     const cards=(groups,where)=>{for(const items of groups)where.append(card(items));return where;},lines=(list,where)=>cards(engine.groups(list),where);
     const columns=tag('div','av-colunas');
@@ -479,22 +481,18 @@
     }
   }
   // Pronto para o servidor? O mesmo critério da aba VERIFICAÇÃO, só para leitura: não impede de baixar.
-  function ready({state,errors,warnings,yellow,kept}){
+  function ready({state,kept},look){
     const [title,text]={
       open:['Em operação','A resposta sai quando o navio encerrar, com LAST CNTR em todos os ternos.'],
       error:['Reprovado','A planilha bloqueia o PDF e o arquivamento enquanto houver erro. Dá para baixar e corrigir aos poucos.'],
-      warn:['Aprovado com avisos','Nenhum erro. Olhe os avisos antes de enviar.'],
+      warn:['Aprovado com avisos','Nenhum erro. Antes de enviar, olhe '+(look?'Investigar e ':'')+'Informações.'],
       ok:['Aprovado','Nada a corrigir.']
     }[state];
-    const box=tag('section','av-card av-ready'),copy=tag('div','av-ready-copy'),counts=tag('div','av-ready-counts');
+    const box=tag('section','av-card av-ready'),copy=tag('div','av-ready-copy');
     box.dataset.state=state;box.setAttribute('aria-label','Pronto para o servidor?');
     copy.append(tag('small','','Pronto para o servidor?'),tag('strong','',title),
-      tag('span','',text+(yellow?' '+(yellow===1?'1 item amarelo':yellow+' itens amarelos')+' da lista também '+(yellow===1?'conta':'contam')+' como erro no Excel.':'')+(kept?' '+(kept===1?'1 erro':kept+' erros')+' você marcou como certo, mas o Excel ainda aponta.':'')));
-    for(const [kind,n,one,many] of [['error',errors,'erro','erros'],['warn',warnings,'aviso','avisos']]){
-      const item=tag('div');item.dataset.kind=kind;item.classList.toggle('av-zero',!n);
-      item.append(tag('b','',String(n)),tag('small','',n===1?one:many));counts.append(item);
-    }
-    box.append(icon({open:'list'}[state]||state),copy,counts);return box;
+      tag('span','',text+(kept?' '+(kept===1?'1 erro':kept+' erros')+' você marcou como certo, mas o Excel ainda aponta.':'')));
+    box.append(icon({open:'list'}[state]||state),copy);return box;
   }
   // Intervalos longos do N4 ainda sem explicação: uma linha por terno e período, para não virar uma lista sem fim.
   function gapsOf(ship){

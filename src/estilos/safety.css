@@ -10,7 +10,7 @@
 .safety-toast-actions{display:flex;flex-wrap:wrap;gap:var(--s-2);margin-top:10px}
 .safety-toast-actions:empty{display:none}
 .safety-toast-actions button{min-height:32px;padding:0 var(--s-3);font-size:var(--t-2);font-weight:600;cursor:pointer}
-.safety-toast-close{position:absolute;top:6px;right:6px;width:28px;height:28px;padding:0;font-size:18px;line-height:1;cursor:pointer}
+.safety-toast-close{position:absolute;top:6px;right:6px;width:28px;height:28px;padding:0;font-size:var(--t-6);line-height:1;cursor:pointer}
 @keyframes safety-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.safety-toast{animation:none}}
 
@@ -19,7 +19,7 @@
 .safety-sub{margin:6px 0 0;color:var(--text-2);font-size:var(--t-3);line-height:1.45;font-weight:400}
 .safety-content{display:flex;flex-direction:column;gap:14px}
 .safety-card{background:var(--surface);border:1px solid var(--line,var(--line));border-radius:var(--r-4);padding:16px 18px;scroll-margin-top:12px}
-.safety-card h3{margin:0 0 8px;font-size:15px;color:var(--text)}
+.safety-card h3{margin:0 0 8px;font-size:var(--t-5);color:var(--text)}
 .safety-card>p{margin:0 0 12px;color:var(--text-2);font-size:var(--t-3);line-height:1.5}
 .safety-status{border-left:4px solid var(--green)}
 .safety-status:has(.safety-bad){border-left-color:var(--red)}
@@ -53,7 +53,7 @@
 .safety-log li:first-child{border-top:0}
 .safety-log strong{color:var(--red-text);font-size:var(--t-1)}
 .safety-log span{color:var(--text);overflow-wrap:anywhere}
-.safety-report{display:block;width:100%;margin-top:6px;font:12px/1.4 Consolas,monospace}
+.safety-report{display:block;width:100%;margin-top:6px;font:var(--t-2)/1.4 Consolas,monospace}
 /* Isola o texto do diálogo dos estilos genéricos de <dialog p> do site */
 .safety-dialog p,.safety-dialog li,.safety-dialog span,.safety-dialog small{letter-spacing:0;text-transform:none}
 .safety-dialog .safety-sub,.safety-dialog .safety-card>p{font-weight:400;font-size:var(--t-3);line-height:1.5}

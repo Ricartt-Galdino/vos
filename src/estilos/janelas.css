@@ -92,3 +92,4 @@ html body:not(#_) .bloco .bloco-sair{display:grid;place-items:center;flex:none;w
 .janela.mov:is([data-pos=meio],[data-pos=fim]) :is(.mov-do-navio,.bh-ajuda){display:none}
 .janela.mov:is([data-pos=meio],[data-pos=fim]) .mov-horas{visibility:hidden}
 .jan-topo:has(>.bloco-topo) .jan-botoes{align-self:flex-start;padding-top:8px}
+@container janela (max-width:900px){.jan-topo>.bloco-topo{padding:8px 0 4px}}

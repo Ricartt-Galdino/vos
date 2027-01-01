@@ -10,7 +10,7 @@
   html body:not(#_):not(#_) .phrase-panel .book-nav #terno-selector{gap:4px;align-items:center}
   html body:not(#_):not(#_) .phrase-panel .book-nav :is(#terno-selector button[data-gang]:not([hidden]),button:first-child){
     display:inline-flex;flex-direction:row;align-items:center;align-self:center;gap:7px;height:32px;min-height:0;min-width:0;margin:0;padding:0 13px;border-radius:var(--r-3);font-size:var(--t-3)!important}
-  html body:not(#_):not(#_) .phrase-panel .book-nav #terno-selector button[data-gang] small{margin:0;font-size:12px!important}
+  html body:not(#_):not(#_) .phrase-panel .book-nav #terno-selector button[data-gang] small{margin:0;font-size:var(--t-2)!important}
   html body:not(#_):not(#_) .phrase-panel .book-nav :is(#terno-selector button,button:first-child)::after{content:none}
 
   /* Resto do cartão do topo */
@@ -42,15 +42,17 @@ html body:not(#_):not(#_) .phrase-panel .period-stack .period-hour span[data-col
 html body:not(#_):not(#_) .phrase-panel .period-stack .period-head{min-height:42px}
 html body:not(#_):not(#_) .phrase-panel .period-stack .period-hour span[data-zero]:not(.below-target){color:var(--text-3)}
 /* Legenda discreta embaixo de cada sigla, só na tabela em edição. HORA, REQ, CRANE e DRIVER dispensam. */
-html body:not(#_):not(#_) .phrase-panel .period-stack .vos-sheet .sheet-label:not([data-field=HORA],[data-field=REQ]){flex-direction:column;justify-content:flex-start;gap:2px;padding-top:6px}
+html body:not(#_):not(#_) .phrase-panel .period-stack .vos-sheet .sheet-label:not([data-field=HORA],[data-field=REQ]){flex-direction:column;justify-content:flex-start;gap:1px;padding-top:4px}
 html body:not(#_):not(#_) .phrase-panel .period-stack .vos-sheet .sheet-label:is([data-field=CRANE],[data-field=DRIVER]){justify-content:center;padding-top:0}
 html body:not(#_):not(#_) .phrase-panel .period-stack .vos-sheet .sheet-label:not([data-field=HORA],[data-field=REQ],[data-field=CRANE],[data-field=DRIVER]) span[data-brief]{display:block!important;font-size:0!important;line-height:0!important}
-html body:not(#_):not(#_) .phrase-panel .period-stack .vos-sheet .sheet-label span[data-brief]::after{content:attr(data-brief);display:block;font:400 9.5px/1.1 var(--f-ui);color:var(--text-3);text-align:center;text-wrap:balance}
-html body:not(#_):not(#_) .phrase-panel .period-stack .period-matrix>b[data-brief]{flex-direction:column;justify-content:flex-start;gap:2px;padding-top:6px}
-html body:not(#_):not(#_) .phrase-panel .period-stack .period-matrix>b[data-brief]::after{content:attr(data-brief);display:block;font:400 9.5px/1.1 var(--f-ui);letter-spacing:0;color:var(--text-3);text-align:center;text-wrap:balance}
+html body:not(#_):not(#_) .phrase-panel .period-stack .vos-sheet .sheet-label span[data-brief]::after{content:attr(data-brief);display:block;font:400 var(--t-1)/1 var(--f-ui);color:var(--text-3);text-align:center;text-wrap:balance}
+html body:not(#_):not(#_) .phrase-panel .period-stack .period-matrix>b[data-brief]{flex-direction:column;justify-content:flex-start;gap:1px;padding-top:4px}
+html body:not(#_):not(#_) .phrase-panel .period-stack .period-matrix>b[data-brief]::after{content:attr(data-brief);display:block;font:400 var(--t-1)/1 var(--f-ui);letter-spacing:0;color:var(--text-3);text-align:center;text-wrap:balance}
 /* Com espaço, a palavra vai inteira. */
 @media(min-width:1700px){
-  html body:not(#_):not(#_):not(.com-falta) .phrase-panel .period-stack .vos-sheet .sheet-label:not([data-field=HORA],[data-field=REQ],[data-field=CRANE],[data-field=DRIVER]) span[data-brief]{font:400 9.5px/1.1 var(--f-ui)!important;color:var(--text-3);text-align:center}
+  html body:not(#_):not(#_):not(.com-falta) .phrase-panel .period-stack .vos-sheet .sheet-label:not([data-field=HORA],[data-field=REQ],[data-field=CRANE],[data-field=DRIVER]) span[data-brief]{font:400 var(--t-1)/1 var(--f-ui)!important;color:var(--text-3);text-align:center}
   html body:not(#_):not(#_):not(.com-falta) .phrase-panel .period-stack .vos-sheet .sheet-label span[data-brief]::after{content:none}
   html body:not(#_):not(#_):not(.com-falta) .phrase-panel .period-stack .period-matrix>b[data-brief]::after{content:attr(data-full)}
 }
+/* Coluna estreita: a legenda aperta as letras em vez de cortar a palavra. */
+@media(max-width:1200px){html body:not(#_):not(#_) .phrase-panel .period-stack :is(.vos-sheet .sheet-label span[data-brief],.period-matrix>b[data-brief])::after{letter-spacing:-.045em}}

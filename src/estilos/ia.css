@@ -1,5 +1,5 @@
 /* Conferência · Resolver com IA */
-html body:not(#_) .ia-dialog{width:min(720px,96vw);max-height:90vh;padding:0;font:400 14px/1.5 var(--f-ui)}
+html body:not(#_) .ia-dialog{width:min(720px,96vw);max-height:90vh;padding:0;font:400 var(--t-4)/1.5 var(--f-ui)}
 html body:not(#_) .ia-dialog[open]{display:flex;flex-direction:column}
 .ia-topo{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);padding:18px 22px 6px}
 .ia-dialog p{margin:0}
@@ -7,7 +7,7 @@ html body:not(#_) .ia-dialog[open]{display:flex;flex-direction:column}
 .ia-dialog .ia-corpo .ia-nota{padding:0}
 .ia-dialog .ia-teste{margin:0 22px 8px;padding:6px 10px;border-radius:var(--r-3);background:var(--amber-soft);color:var(--amber-text);}
 .ia-corpo{display:grid;gap:10px;padding:14px 22px;overflow:auto;min-height:0}
-.ia-corpo h3{margin:8px 0 0;font-size:15px}
+.ia-corpo h3{margin:8px 0 0;font-size:var(--t-5)}
 .ia-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--s-3);padding:12px 14px;border:1px solid var(--line-2);border-radius:var(--r-4);cursor:pointer}
 .ia-item:has(input:checked){border-color:var(--blue);background:var(--blue-soft)}
 .ia-item>input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--blue-solid)}
@@ -17,7 +17,7 @@ html body:not(#_) .ia-dialog[open]{display:flex;flex-direction:column}
 .ia-opcoes{display:flex;flex-wrap:wrap;gap:var(--s-2)}
 html body:not(#_) .ia-dialog button.ia-opcao{min-height:36px;padding:0 14px;border:1px solid var(--line-2);border-radius:var(--r-3);background:var(--surface);color:var(--text)}
 html body:not(#_) .ia-dialog button.ia-opcao[aria-pressed=true]{border-color:var(--blue-solid);background:var(--blue-solid);color:var(--on-solid)}
-html body:not(#_) .ia-dialog .ia-pergunta legend{float:left;width:100%;margin:0;padding:0;font:600 14px/1.45 var(--f-ui);color:var(--text)}
+html body:not(#_) .ia-dialog .ia-pergunta legend{float:left;width:100%;margin:0;padding:0;font:600 var(--t-4)/1.45 var(--f-ui);color:var(--text)}
 .ia-resto{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--s-3);padding:10px 0;border-bottom:1px solid var(--line)}
 .ia-local,.ia-motivo{color:var(--text-2);font-size:var(--t-3)}
 .ia-antes,.ia-depois{display:grid;grid-template-columns:54px minmax(0,1fr);gap:var(--s-2);overflow-wrap:anywhere}

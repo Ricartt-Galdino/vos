@@ -170,11 +170,16 @@
     VALUE:simples(numero),LEN:simples(v=>escrita(v).length),SEARCH:simples((q,v,n=1)=>{
       const i=Math.trunc(numero(n))-1,t=escrita(v),m=i<0||i>t.length?null:new RegExp(escrita(q).replace(/~([?*~])|([?*])|[.+^${}()|[\]\\]/g,(x,lit,cor)=>lit?'\\'+lit:cor?(cor==='?'?'[^]':'[^]*?'):'\\'+x),'i').exec(t.slice(i));
       return m?m.index+i+1:VALUE;}),TRIM:simples(v=>escrita(v).trim().replace(/ +/g,' ')),UPPER:simples(v=>escrita(v).toUpperCase()),
-    LEFT:simples((v,n=1)=>[...escrita(v)].slice(0,numero(n)).join('')),REPT:simples((v,n)=>escrita(v).repeat(Math.max(0,Math.trunc(numero(n))))),
+    LEFT:simples((v,n=1)=>[...escrita(v)].slice(0,numero(n)).join('')),RIGHT:simples((v,n=1)=>{const s=[...escrita(v)];return s.slice(Math.max(0,s.length-numero(n))).join('');}),REPT:simples((v,n)=>escrita(v).repeat(Math.max(0,Math.trunc(numero(n))))),
     CONCATENATE:simples((...v)=>v.map(escrita).join('')),
     FIXED:simples((v,n=2)=>{v=numero(v);n=numero(n);if(erra(v))return v;const [a,b]=arredonda(v,n).toFixed(n).split('.');return a.replace(/\B(?=(\d{3})+$)/g,'.')+(b?','+b:'');}),
     TEXT:simples((v,f)=>{const n=numero(v);return erra(n)?escrita(v):formato(n,f);}),
     TEXTJOIN:(e,[sep,skip,...a])=>{const out=[];for(const x of a)for(const v of varios(x)?itens(x):[x]){if(erra(v))return v;const s=escrita(v);if(s!==''||!logico(skip))out.push(s);}return out.join(escrita(unico(sep,e)));},
+    ISFORMULA:(e,[f])=>{
+      faixa(f);const tem=(i,j)=>!!f.sh.cells.get(id(f.r1+i,f.c1+j))?.formula;
+      if(!e.arr||f.rows*f.cols===1)return tem(0,0);
+      return new Matriz(f.rows,f.cols,Array.from({length:f.rows*f.cols},(_,n)=>tem(Math.floor(n/f.cols),n%f.cols)));
+    },
     ROW:(e,[f])=>{if(!f)return e.r;faixa(f);return e.arr&&f.rows>1?new Matriz(f.rows,1,Array.from({length:f.rows},(_,i)=>f.r1+i)):f.r1;},
     INDEX:(e,[f,i,j])=>{
       if(!varios(f))return f;
@@ -249,7 +254,11 @@
       if(k===3&&t[p+1]?.[0]===6){p++;return nomeado(t[p++][1],s.slice(0,-1).replace(/^'|'$/g,'').replace(/''/g,"'"));}
       if(k===3||k===4){
         const a=referencia();
-        if(come(':')){const b=referencia();return e=>{const [sh,r1,c1]=a(e),[,r2,c2]=b(e);return new Faixa(sh,Math.min(r1,r2),Math.min(c1,c2),Math.max(r1,r2),Math.max(c1,c2));};}
+        if(come(':')){
+          // O fim da faixa pode ser um INDEX: soma até a linha em que se está.
+          const fim=t[p]?.[0]===6?base():null,b=fim?e=>{const v=fim(e);return erra(v)?v:(faixa(v),[v.sh,v.r1,v.c1]);}:referencia();
+          return e=>{const [sh,r1,c1]=a(e),y=b(e);if(erra(y))return y;const [,r2,c2]=y;return new Faixa(sh,Math.min(r1,r2),Math.min(c1,c2),Math.max(r1,r2),Math.max(c1,c2));};
+        }
         return e=>{const [sh,r,c]=a(e);return new Faixa(sh,r,c,r,c);};
       }
       if(k===6){
@@ -285,7 +294,7 @@
       const ref=atributo(attrs,'r'),m=/^([A-Z]+)(\d+)$/.exec(ref||'');if(!m)continue;
       const c=colunaDe(m[1]),r=+m[2],tipo=atributo(attrs,'t'),f=/<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/.exec(inner),v=/<v[^>]*>([\s\S]*?)<\/v>/.exec(inner)?.[1];
       if(f){
-        const src=texto(f[2]||''),kind=atributo(f[1],'t'),si=atributo(f[1],'si'),cell={estado:0,v:null,dr:0,dc:0,arr:kind==='array',run:null};
+        const src=texto(f[2]||''),kind=atributo(f[1],'t'),si=atributo(f[1],'si'),cell={estado:0,v:null,dr:0,dc:0,arr:kind==='array',run:null,formula:true};
         let master={src,r,c,run:null};
         if(kind==='shared'){if(src)mestres.set(si,master);else master=mestres.get(si);}
         const alvo=atributo(f[1],'ref');

@@ -12,6 +12,8 @@
   // "JB2", "02" e "JBS 2" são o mesmo berço.
   const pier=v=>window.vosBerth.code(String(v??''));
   const samePier=(ref,a,b)=>ref==='C8'&&!!a&&!!b&&pier(a)===pier(b);
+  // First e Last Move: na BASE 4.7 a planilha calcula pelos ternos.
+  const moveCell=/^OPERATIONAL BREAKDOWN!C1[45]$/;
   const block=ref=>Math.floor((parseInt(ref.match(/\d+$/)[0])-19)/9);
   const headings={H:'CRANE',I:'DRIVER',AO:'Observações',G:'REQ',AH:'Alteração',AI:'Hora da troca',AJ:'2º guindaste',AK:'Carga 2º',AL:'Descarga 2º'};
   W.cols.forEach((c,i)=>headings[c]=W.codes[i]);
@@ -45,7 +47,7 @@
     if(!date||!Number.isFinite(Per.stamp({date,shift}))||![1,7,13,19].includes(shift)||book.shift&&book.shift!==shift)
       throw Error('Confira a data e o horário do 1º período da planilha.');
     const link={id:ship.id,ship:norm(ship.name),voyage:norm(ship.vos?.voyage||book.main.values.C6),
-      date,shift,epoch:book.epoch,prior:index(book),owned:{},kept:{}};
+      date,shift,epoch:book.epoch,prior:index(book),owned:{},kept:{},calculated:book.calculated};
     // O que o site tinha ao vincular: mostra depois quem mudou cada campo.
     link.site=snapshot(ship,link).values;
     return link;
@@ -63,6 +65,7 @@
     const plain=v=>norm(v).replaceAll(' ','');
     return [...new Set([...Object.keys(model.values),...Object.keys(saved||{}),...(link.localKeys||[])])].filter(id=>{
       const want=model.values[id]??null,old=known[id]??null,ref=id.split('!')[1];
+      if(link.calculated&&moveCell.test(id))return false;
       if(want===null&&(ref==='D19'||col(ref)==='G'&&block(ref)>=0))return false;
       return !same(old,want)&&!samePier(ref,old,want)&&!(typeof old==='string'&&typeof want==='string'&&
         (same(old.trim(),want.trim())||(col(ref)==='H'||/^C[46]$/.test(ref))&&plain(old)===plain(want)));
@@ -110,6 +113,7 @@
       if(want===null&&(held.has(id)||paused.has(name+'!'+block(ref))))continue;
       if(ref==='D19'&&tab.follows)continue;
       if(tab.formula.has(ref)){
+        if(book.calculated&&moveCell.test(id)){delete owned[id];continue;}
         if(!same(tab.values[ref],want))left.push(describe(link,tab,ref)+' tem uma fórmula no Excel. Não foi trocado.');
         delete owned[id];continue;
       }
@@ -167,7 +171,7 @@
       }
       if(book.zip.files.size!==check.zip.files.size||[...book.zip.files.keys()].some(k=>!check.zip.files.has(k)))throw Error('Falha ao validar os componentes da planilha.');
     }
-    return {output,next:{...link,owned:diff.owned,kept:diff.kept,prior:index(check),signature:model.signature,
+    return {output,next:{...link,owned:diff.owned,kept:diff.kept,prior:index(check),calculated:check.calculated,signature:model.signature,
       localKeys:Object.keys(model.values),voyage:norm(check.main.values.C6)||link.voyage}};
   }
   async function compare(handle,expected){

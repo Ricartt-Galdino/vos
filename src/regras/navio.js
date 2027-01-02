@@ -23,10 +23,24 @@
     }
     return list.filter(Number.isFinite);
   }
-  // Last Move que o VOS copiou do N4, sem ninguém digitar.
-  const copied=vos=>!!vos?.C15&&vos.auto?.C15?.source==='N4'&&vos.auto.C15.value===vos.C15;
-  // O Last Move que vale: a cópia do N4 só entra depois que o navio encerra.
-  const lastMove=(ship,records)=>copied(ship.vos)&&!ended(ship,records)?'':ship.vos?.C15||'';
+  // First ou Last Move que o VOS copiou do N4, sem ninguém digitar. Não vale mais como digitado.
+  const copied=(vos,ref='C15')=>!!vos?.[ref]&&vos.auto?.[ref]?.source==='N4'&&vos.auto[ref].value===vos[ref];
+  const typedMove=(vos,ref)=>copied(vos,ref)?'':vos?.[ref]||'';
+  const minute=t=>Number.isFinite(t)?new Date(t).toISOString().slice(0,16):'';
+  // FIRST e LAST CNTR de um terno como vão para a planilha, mesmo que ele ainda não tenha hora lançada.
+  function cntr(ship,gang,group){
+    const from=key=>group.find(r=>Number.isFinite(r.mph[key]))?.mph[key];
+    return gang<=Math.max(1,ship.gangs||1)||group.length?H.times({id:ship.id,gang},{first:from('first'),last:from('last')}):{};
+  }
+  const gangsOf=(ship,records)=>[1,2,3,4,5].map(gang=>{
+    const group=records.filter(r=>r.gang===gang&&requested(r,true,ship));return {gang,group,...cntr(ship,gang,group)};
+  });
+  // First Move é o FIRST CNTR mais cedo dos ternos e Last Move o LAST CNTR mais tarde, como a BASE 4.7 calcula.
+  // O Last Move só aparece com o navio encerrado (regra 10). Valor digitado antes, na 4.6, vale até ser apagado.
+  function moves(ship,records){
+    const all=gangsOf(ship,records),pick=(key,f)=>{const list=all.map(g=>g[key]).filter(Number.isFinite);return list.length?minute(f(...list)):'';};
+    return {first:typedMove(ship.vos,'C14')||pick('first',Math.min),last:typedMove(ship.vos,'C15')||(ended(ship,records)?pick('last',Math.max):'')};
+  }
   // Navio encerrado: LAST CNTR em todos os ternos que trabalharam, desatracação, envio para conferência
   // ou Last Move informado. O Last Move que o VOS copia do N4 é só o último movimento até agora: não encerra.
   function ended(ship,records){
@@ -62,9 +76,20 @@
     // Depois do encerramento a planilha marca estes como erro: saem das observações e entram na lista.
     const owed=(rule,text)=>{if(over&&records.length)own.push([records.at(-1),rule,'error',text]);else vessel.push(text);};
     if(gaps.length)owed('ship-data','Dados do navio em branco · '+gaps.join(', '));
-    const times=['Pilot (pier)','Berthed','First Move','Last Move','Pilot (bar)','Unberthed'].filter((_,i)=>!vos['C'+(12+i)]&&(over||i<3));
+    const move=moves(ship,records),filled={...vos,C14:move.first,C15:move.last};
+    const times=['Pilot (pier)','Berthed','First Move','Last Move','Pilot (bar)','Unberthed'].filter((_,i)=>!filled['C'+(12+i)]&&(over||i<3));
     if(times.length)vessel.push('Horários do navio em branco · '+times.join(', '));
-    const order=[vos.C13,vos.C14,vos.C15,vos.C17].filter(Boolean);
+    // FIRST e LAST CNTR dentro da atracação, com 1 hora de folga (BASE 4.7). É como se pega dia ou mês trocado.
+    const berthed=Date.parse(String(vos.C13||'').slice(0,16)+'Z'),gone=Date.parse(String(vos.C17||'').slice(0,16)+'Z');
+    const day=t=>A.dateLabel(t).slice(0,5)+' '+clock(t);let astray=false;
+    if(Number.isFinite(berthed)&&records.length)for(const g of gangsOf(ship,records))for(const key of ['first','last']){
+      const t=g[key],early=t<berthed-hour,late=t>gone+hour;
+      if(!Number.isFinite(t)||!early&&!late)continue;
+      astray=true;
+      own.push([(key==='first'?g.group[0]:g.group.at(-1))||{...records[0],gang:g.gang},'cntr-berth','error',key.toUpperCase()+' CNTR do '+g.gang+'º terno está em '+day(t)+', mas o navio '+(early?'atracou em '+day(berthed):'desatracou em '+day(gone))+'. Confira o dia e o mês.']);
+    }
+    // Com um terno fora da atracação, a ordem dos horários só repetiria o mesmo erro.
+    const order=(astray?[vos.C13,vos.C17]:[vos.C13,filled.C14,filled.C15,vos.C17]).filter(Boolean);
     if(records.length&&order.some((t,i)=>i&&order[i-1]>t))
       own.push([records.at(-1),'ship-times','error','Confira a ordem de Berthed, First Move, Last Move e Unberthed.']);
     if(records.length&&ship.name===noName)own.push([records[0],'ship-name','error','A planilha veio sem o nome do navio.']);
@@ -121,11 +146,11 @@
       const typed=Date.parse(String(value||'').slice(0,16)+'Z');
       if(!Number.isFinite(typed)||!list.length||!list.every(Number.isFinite))return;
       const t=pick(...list),when=x=>A.dateLabel(x).slice(0,5)+' '+clock(x);
-      if(Math.abs(t-typed)>60000)own.push([records.at(-1),'ship-moves','warn',label+' está em '+when(typed)+', mas nos ternos é '+when(t)+'.']);
+      if(Math.abs(t-typed)>60000)own.push([records.at(-1),'ship-moves','warn',label+' está em '+when(typed)+', mas nos ternos é '+when(t)+'. Apague o horário digitado no Resumo para usar o dos ternos.']);
     };
-    apart('First Move',vos.C14,firsts,Math.min);
-    if(over)apart('Last Move',lastMove(ship,records),lasts,Math.max);
+    apart('First Move',typedMove(vos,'C14'),firsts,Math.min);
+    if(over)apart('Last Move',typedMove(vos,'C15'),lasts,Math.max);
     return {own,vessel};
   }
-  window.vosNavio={noName,key,start,requested,shifts,slots,ended,lastMove,review,onlyRemarks,summaryRules};
+  window.vosNavio={noName,key,start,requested,shifts,slots,ended,cntr,copied,typedMove,moves,review,onlyRemarks,summaryRules};
 })();

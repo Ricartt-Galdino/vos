@@ -345,8 +345,8 @@
     return box;
   }
   // Preenche sozinho o que tem fonte confiável, só em campo vazio. Um campo que
-  // ainda tem o último valor automático continua atualizando (ex.: Last Move a
-  // cada importação do N4); se você editar, o seu valor fica.
+  // ainda tem o último valor automático continua atualizando (ex.: o berço da
+  // Praticagem); se você editar, o seu valor fica.
   const shipKeys=['berth','side','loa'];
   function autoValues(ship){
     const out={},jbs=window.vosJbs?.lookup?.(ship.name);
@@ -356,13 +356,6 @@
       if(jbs.loa)out.loa=[jbs.loa,'Praticagem'];
       if(jbs.rank===0&&Number.isFinite(jbs.berthed))out.C13=[iso(jbs.berthed),'Praticagem'];
     }
-    let first=Infinity,last=-Infinity;
-    for(const [k,list] of Object.entries(window.vosAssistant.snapshot().data.events||{})){
-      if(Per.decode(k)?.id!==ship.id)continue;
-      for(const e of list||[])if(Number.isFinite(e.t)){first=Math.min(first,e.t);last=Math.max(last,e.t);}
-    }
-    // Last Move só depois do LAST CNTR: antes disso é só o último movimento até agora.
-    if(first<Infinity){out.C14=[iso(first),'N4'];if(window.vosNavio.ended(ship,Reg.records(ship)))out.C15=[iso(last),'N4'];}
     return out;
   }
   function autoFill(ship){
@@ -374,7 +367,8 @@
       if(shipKeys.includes(k))patch[k]=value;else patch.vos[k]=value;
       owned[k]={value,source};changed=true;
     }
-    if(ship.vos?.C15&&!window.vosNavio.lastMove(ship,Reg.records(ship))){patch.vos.C15='';delete owned.C15;changed=true;}
+    // First e Last Move saem dos ternos. A cópia do N4 que ficou guardada de antes não é mais usada.
+    for(const ref of ['C14','C15'])if(window.vosNavio.copied(ship.vos,ref)){patch.vos[ref]='';delete owned[ref];changed=true;}
     if(!changed)return ship;
     patch.vos.auto=owned;
     return window.vosEstado.updateShip(ship.id,patch)?currentShip():ship;
@@ -387,7 +381,9 @@
     panel.classList.add('book-open');home.setAttribute('aria-pressed','true');
     const title=el('div','','book-title');
     title.append(el('h2','Vessel Operational Statement'),btn('Voltar ao terno',leave));
-    const form=el('form','','book-form'),saved=el('span');
+    const form=el('form','','book-form'),saved=el('span'),move=window.vosNavio.moves(ship,Reg.records(ship));
+    // First e Last Move são calculados pelos ternos, como na BASE 4.7. Só dá para editar o que foi digitado antes.
+    const fromGangs=k=>['C14','C15'].includes(k)&&!window.vosNavio.typedMove(ship.vos,k);
     function editable(name,fields){
       const box=el('section','','book-card');box.append(el('h4',name));
       for(const [k,text,type='text'] of fields){
@@ -396,6 +392,10 @@
         if(type==='number'){input.step=1;input.min=0;input.max=9999999;}
         else if(k!=='berth')input.maxLength=100;
         if(k==='name')input.required=true;
+        if(fromGangs(k)){
+          input.value=k==='C14'?move.first:move.last;input.readOnly=true;
+          input.title=k==='C14'?'Calculado: é o FIRST CNTR mais cedo dos ternos.':'Calculado: é o LAST CNTR mais tarde dos ternos. Aparece quando todos encerram.';
+        }
         const label=field(text,input),own=ship.vos?.auto?.[k];
         if(own&&input.value&&own.value===(k==='berth'?window.vosBerth.code(input.value):input.value)){
           const tag=el('small',own.source==='N4'?'N4':'PRATICAGEM','book-auto'+(type==='datetime-local'?' on-date':''));
@@ -403,6 +403,7 @@
           input.addEventListener('input',()=>tag.remove(),{once:true});
           label.append(tag);
         }
+        if(input.readOnly)label.append(el('small','TERNOS','book-auto on-date'));
         box.append(label);
       }
       form.append(box);
@@ -430,7 +431,7 @@
       charts.replaceChildren(hatches,group,data.gauges(s));
       if(tot.skipped)charts.append(el('small',tot.skipped+' hora(s) sem equipamento ou com dados inválidos.'));
     };
-    const inputs=Object.fromEntries([...form.querySelectorAll('input,select')].map(n=>[n.name,n]));
+    const inputs=Object.fromEntries([...form.querySelectorAll('input,select')].filter(n=>!n.readOnly).map(n=>[n.name,n]));
     form.append(action);
     let dirty=false;
     form.oninput=()=>{dirty=true;saved.textContent='Alterações ainda não salvas';};
@@ -473,6 +474,8 @@
         if(patch.name!==ship.name){
           window.vosEstado.setContext({...window.vosEstado.context(),name:patch.name});openMain();return;
         }
+        // Apagou o First ou o Last Move digitado: o campo passa a mostrar o dos ternos.
+        if(['C14','C15'].some(k=>inputs[k]&&!patch.vos[k])){openMain();return;}
         draw();saved.textContent='Salvo neste navegador';
       }
     };

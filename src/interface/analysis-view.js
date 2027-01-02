@@ -59,7 +59,7 @@
     'duration':i=>[i.code+' acima de 60 minutos'],'zero':i=>[i.code+' com tempo zerado'],'manual':i=>[i.code+' muito acima do normal'],
     'quantity':i=>['Quantidade divergente em '+i.field],'interval':i=>['Intervalos de '+i.code+' não fecham'],'detail':i=>[i.code+' sem detalhe do motivo'],
     'unfinished':i=>['Frase incompleta em '+i.code],'duplicate':i=>['Frase repetida em '+i.code],
-    'not-requested':['Lançamento em período não requisitado'],'driver':['Quem operou?'],'cntr':['FIRST / LAST CNTR'],'outside-vos':['Fora da planilha'],'unread':['Campo ilegível na planilha'],'ship-name':['Qual é o navio?'],'start-guess':['Confira a data do 1º período'],'change':['Troca de guindaste incompleta'],'blank':['Hora em branco'],'ship-times':['Horários do navio fora de ordem'],
+    'not-requested':['Lançamento em período não requisitado'],'driver':['Quem operou?'],'cntr':['FIRST / LAST CNTR'],'cntr-berth':['FIRST / LAST CNTR fora da atracação'],'outside-vos':['Fora da planilha'],'unread':['Campo ilegível na planilha'],'ship-name':['Qual é o navio?'],'start-guess':['Confira a data do 1º período'],'change':['Troca de guindaste incompleta'],'blank':['Hora em branco'],'ship-times':['Horários do navio fora de ordem'],
     'saved':['Cálculo salvo com outro equipamento'],'equipment':['Lançamento sem guindaste'],'sum':['Paralisações passam de 60 minutos'],
     'idle-crane':['Guindaste sem movimento'],'stopped':['Movimentos em hora parada'],'future':['Lançamento em horário futuro'],
     'outside':['Fora do período do terno'],'casaria':['Passagem de casaria com MHC'],'code':['Sigla não cadastrada'],
@@ -221,7 +221,7 @@
   function goTo(ship,r,issue){
     records.open(ship,r,issue?.field,issue?.code);
     // FIRST e LAST CNTR ficam acima da grade, não na linha da hora.
-    if(issue?.rule==='cntr'){if(/^(Falta o )?LAST/.test(issue.message))window.gangHours.showLast();else window.gangHours.bar.querySelector('input[type=datetime-local]')?.focus();}
+    if(['cntr','cntr-berth'].includes(issue?.rule)){if(/^(Falta o )?LAST/.test(issue.message))window.gangHours.showLast();else window.gangHours.bar.querySelector('input[type=datetime-local]')?.focus();}
   }
   // Conferir VOS: o que falta em cima, Baixar VOS, e o resto recolhido.
   const opened=new Set();

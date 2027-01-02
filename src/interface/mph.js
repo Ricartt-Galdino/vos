@@ -244,8 +244,8 @@
     const entries=[...others.filter(p=>report.requested({...p,id:ctx.id},true,ship)),...points];
     totals=gross(entries);window.vosMetas.keep(ctx.id,entries);
     if(entries.length&&!totals.skipped){
-      const times=entries.map(p=>Per.stamp(Per.decode(p.key)));
-      const interval=(Date.parse(ship?.vos?.C15+'Z')-Date.parse(ship?.vos?.C14+'Z'))/3600000;
+      const logged=entries.map(p=>({...p,time:Per.stamp(Per.decode(p.key)),mph:Val.mphData(p.key)||{}})).sort((a,b)=>a.time-b.time);
+      const times=logged.map(p=>p.time),move=ship?window.vosNavio.moves(ship,logged):{},interval=(Date.parse(move.last+'Z')-Date.parse(move.first+'Z'))/3600000;
       totals.exactSpan=interval>0;
       const span=interval>0?interval:(Math.max(...times)-Math.min(...times))/3600000+1;
       const periods=report.shifts(ship,entries);

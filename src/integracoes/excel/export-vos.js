@@ -1,6 +1,6 @@
 (()=>{
   'use strict';
-  const Per=window.vosPeriodo,Nav=window.vosNavio,Val=window.vosValores,Ter=window.vosTernos;
+  const Per=window.vosPeriodo,Nav=window.vosNavio,Val=window.vosValores;
   const W=window.vosWorkbook;
   const hour=3600000,day=24*hour;
   const names=['1ST','2ND','3RD','4TH','5TH','6TH'].map(s=>s+' GANG');
@@ -44,7 +44,7 @@
     messages(main&&gangs[0]);
     if(W.isOld(gangs[0].values))throw Error('Esta planilha é do modelo antigo do VOS. Baixar VOS gera uma no modelo atual.');
     const anchors=[],dates=[];
-    // Na BASE 4.6 o período inicial dos outros ternos é uma fórmula que copia o da 1ST GANG.
+    // Desde a BASE 4.6 o período inicial dos outros ternos é uma fórmula que copia o da 1ST GANG.
     for(const g of gangs.slice(1).filter(Boolean))g.follows=/<c\s[^>]*?\br="D19"[^>]*><f>(?:'|&apos;)1ST GANG(?:'|&apos;)!\$?D\$?19<\/f>/.test(g.raw);
     for(const g of gangs.filter(Boolean)){
       const v=g.values;
@@ -72,8 +72,10 @@
     const fresh=!norm(main.values.C4)&&gangs.every(g=>!g||!g.busy.size&&!g.occupied.has('G7')&&!g.occupied.has('G8'));
     if(fresh){for(const g of gangs)if(g)g.used=false;anchors.length=0;dates.length=0;}
     if(new Set(anchors).size>1)throw Error('Os ternos preenchidos começam em períodos diferentes. Confira D19 no Excel.');
+    // Na BASE 4.7 o First e o Last Move são fórmulas que copiam os ternos.
+    const calculated=main.formula.has('C14')&&main.formula.has('C15');
     const shift=anchors[0],date=fresh?undefined:dates[0]||W.firstDate(W.timestamp(main.values.C14,epoch),shift);
-    return {zip,wb,tabs,strings,main,gangs,epoch,shift,date,fresh,ambiguous:new Set(dates).size>1};
+    return {zip,wb,tabs,strings,main,gangs,epoch,shift,date,fresh,calculated,ambiguous:new Set(dates).size>1};
   }
   function plan(book,ship,rows,date,shift,activate){
     const {main,gangs,epoch}=book;
@@ -109,8 +111,10 @@
     put(main,'C8',pier?'JBS '+pier[1]:ship.berth);
     put(main,'C9',ship.side);
     for(const [i,k] of ['line','voyage','service'].entries())put(main,'C'+(5+i),ship.vos?.[k]);
+    // Só chega na planilha 4.6: na 4.7 são fórmulas, e put não escreve por cima de fórmula.
+    const move=Nav.moves(ship,rows);
     for(let n=12;n<=17;n++){
-      const ref='C'+n,value=n===15?Nav.lastMove(ship,rows):ship.vos?.[ref];
+      const ref='C'+n,value=n===14?move.first:n===15?move.last:ship.vos?.[ref];
       if(value)put(main,ref,(Date.parse(value+'Z')-epoch)/day,false,value.replace('T',' '));
     }
     if(ship.loa)put(main,'C10',Number(String(ship.loa).replace(',','.'))||String(ship.loa));
@@ -128,8 +132,7 @@
         return Nav.requested(r,false,ship)&&!group.some(x=>x.time>=t&&x.time<t+6*hour);
       });
       // FIRST e LAST CNTR como estão na tela, mesmo que o terno ainda não tenha hora lançada.
-      const excelTime=key=>group.find(r=>Number.isFinite(r.mph[key]))?.mph[key];
-      const chosen=gang<=Math.max(1,ship.gangs||1)||group.length?Ter.times({id:ship.id,gang},{first:excelTime('first'),last:excelTime('last')}):{};
+      const chosen=Nav.cntr(ship,gang,group);
       const timed=Number.isFinite(chosen.first)||Number.isFinite(chosen.last);
       if(!group.length&&!empty.length&&!timed&&gang!==1)continue;
       const g=gangs[gang-1];messages(g);

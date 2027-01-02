@@ -251,7 +251,7 @@
     if(file.size>40*1024*1024)throw Error('O arquivo excede o limite de 40 MB.');
     return new Uint8Array(await file.arrayBuffer());
   }
-  // Navio sem planilha: preenche a base 4.6 e guarda. O navegador só pergunta onde salvar.
+  // Navio sem planilha: preenche a base 4.7 e guarda. O navegador só pergunta onde salvar.
   // Com "loose" sai uma cópia avulsa, sem virar a planilha do navio.
   async function generate(ship,loose=false){
     const rows=Reg.records(ship);
@@ -316,7 +316,7 @@
       const b=btn('',()=>{box.close();run();});b.append(el('strong',name),el('small',desc));choices.append(b);
     };
     choice('Abrir outra planilha','Continua um VOS já preenchido. Os horários que faltam no site entram sozinhos.',()=>continueShip(id));
-    choice('Gerar planilha nova','VOS 4.6 preenchido com tudo o que está no site.',()=>run(ship,()=>generate(ship)));
+    choice('Gerar planilha nova','VOS 4.7 preenchido com tudo o que está no site.',()=>run(ship,()=>generate(ship)));
     if(link){
       const info=el('div','','xl-file');
       info.append(el('strong',link.name),el('small',status(ship,link)),

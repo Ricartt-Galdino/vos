@@ -258,13 +258,17 @@
       return tables;
     }
     const load=async name=>cells(await xml(sheets.get(name)),strings);
-    const {result:c}=await load('OPERATIONALBREAKDOWN');
+    const front=await xml(sheets.get('OPERATIONALBREAKDOWN')),{result:c}=cells(front,strings);
+    // Na BASE 4.7 o First e o Last Move são fórmulas que copiam os ternos: ninguém digitou, e o Last Move
+    // aparece já no primeiro terno que termina. Ler como digitado encerraria o navio antes da hora (regra 10).
+    const formulas=new Set(nodes(front,'c').filter(n=>nodes(n,'f').length).map(n=>n.getAttribute('r')));
     const reference=timestamp(c.C14,epoch)??timestamp(c.C13,epoch);
     const berth=str(c.C8).replace(/^(?:JBS\s*)?0*([1-4])$/i,'0$1');
     const ship={name:str(c.C4),berth,side:str(c.C9),loa:str(c.C10).replace('.',',')};
     ship.vos={line:str(c.C5),voyage:str(c.C6),service:str(c.C7)};
     for(let i=12;i<=17;i++){
       const t=timestamp(c['C'+i],epoch);
+      if((i===14||i===15)&&formulas.has('C'+i))continue;
       if(Number.isFinite(t))ship.vos['C'+i]=new Date(t).toISOString().slice(0,16);
     }
     const predicted={};

@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="src/estilos/notas.css">
   <link rel="stylesheet" href="src/estilos/fluxo.css">
   <link rel="stylesheet" href="src/estilos/janelas.css">
+  <link rel="stylesheet" href="src/estilos/tampas.css">
 </head>
 <body>
   <header>
@@ -40,6 +41,7 @@
       <button class="nav-item active" id="nav-ships" type="button" aria-current="page"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10.189V14"/><path d="M12 2v3"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-8.188-3.639a2 2 0 0 0-1.624 0L3 14a11.6 11.6 0 0 0 2.81 7.76"/><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1s1.2 1 2.5 1c2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg><span class="nav-label">Navios</span></button>
       <button class="nav-item" id="nav-phrases" type="button"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg><span class="nav-label">Lançamentos</span></button>
       <button class="nav-item" id="nav-analysis" type="button" aria-controls="analysis-view"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg><span class="analysis-link nav-label">Conferir VOS</span><small id="analysis-count" hidden></small></button>
+      <button class="nav-item" id="nav-tampas" type="button" aria-controls="tampas-view"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12v8h18v-8M3 8l5-4M10 8h11M8 12v8M16 12v8"/></svg><span class="nav-label">Tampas</span></button>
       <button hidden class="nav-item" id="nav-automatic" type="button" aria-controls="automatic-view"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg><span class="nav-label">Importar N4</span></button>
     </nav>
     <div id="topo-acoes">
@@ -59,6 +61,7 @@
     <div class="title"><div><p>OPERAÇÃO PORTUÁRIA</p><h1>Relatório VOS</h1><div class="subtitle">Frases e observações por período e horário.</div></div></div>
     <section id="automatic-view" aria-label="Preencher automático" hidden></section>
     <section id="analysis-view" aria-label="Conferir VOS" hidden></section>
+    <section id="tampas-view" aria-label="Tampas a abrir" hidden></section>
     <section id="learning-view" aria-labelledby="lr-title" hidden>
       <div class="lr-top">
         <div><small class="lr-kicker">HISTÓRICO VOS</small><h1 id="lr-title">Aprendizado</h1>
@@ -119,6 +122,7 @@
   <script src="src/dados/registros.js"></script>
   <script src="src/dados/notas.js"></script>
   <script src="src/regras/notas.js"></script>
+  <script src="src/regras/tampas.js"></script>
   <script src="src/interface/janelas.js"></script>
   <script src="src/interface/excel-row.js"></script>
   <script src="src/interface/phrases.js"></script>
@@ -169,6 +173,7 @@
   <script src="src/interface/escrever.js"></script>
   <script src="src/interface/motion.js"></script>
   <script src="src/interface/instalar.js"></script>
+  <script src="src/interface/tampas.js"></script>
 </body>
 </html>
 

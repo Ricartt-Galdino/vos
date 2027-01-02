@@ -1,0 +1,56 @@
+/* VOS · Aba Tampas */
+#tampas-view{display:grid;gap:var(--s-3)}
+#tampas-view[hidden]{display:none}
+#tampas-view :is(h1,h3,p,ul,dl,dd,figure){margin:0;padding:0}
+.tp-cab{display:flex;justify-content:space-between;align-items:center;gap:var(--s-3)}
+.tp-cab p{color:var(--text-3);font-size:var(--t-3)}
+html body:not(#_) .tp-botao{min-height:34px;padding:0 14px;border:1px solid var(--line-2);border-radius:var(--r-2);background:var(--surface);color:var(--text);font:600 var(--t-3)/1 var(--f-ui);cursor:pointer;white-space:nowrap}
+html body:not(#_) .tp-botao:hover{background:var(--surface-3)}
+.tp-vagas{display:grid;grid-template-columns:1fr 1fr;gap:var(--s-3)}
+.tp-vaga{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);padding:var(--s-4);border:1.5px dashed var(--line-3);border-radius:var(--r-4);background:var(--surface)}
+.tp-vaga.tp-lida{border:1.5px solid var(--green-line)}
+.tp-vaga.tp-sobre{border-color:var(--blue);background:var(--blue-soft)}
+.tp-vaga>div{display:grid;gap:2px;min-width:0}
+.tp-vaga strong{font-size:var(--t-4)}
+.tp-vaga span{color:var(--text-3);font-size:var(--t-2)}
+.tp-total{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--s-4);padding:var(--s-5);border-radius:var(--r-4);background:var(--band);color:#fff}
+.tp-total>div{display:grid;gap:2px}
+.tp-total>div>strong{font:600 var(--t-8)/1.15 var(--f-titulo)}
+.tp-total :is(span,dt){font-size:var(--t-2);color:#c9d8ea}
+.tp-total dl{display:flex;gap:var(--s-6)}
+.tp-total dd{font-size:var(--t-5);font-weight:600}
+.tp-nota,.tp-aviso,.tp-cab p,.tp-erro{font-weight:400}
+.tp-nota,.tp-aviso{color:var(--text-2);font-size:var(--t-3)}
+.tp-erro{padding:var(--s-3);border:1px solid var(--red-line);border-radius:var(--r-3);background:var(--red-soft);color:var(--red-text);font-size:var(--t-3)}
+.tp-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:var(--s-3)}
+.tp-boca{display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-4);border:1px solid var(--line);border-radius:var(--r-4);background:var(--surface)}
+.tp-boca header{all:unset;display:flex;justify-content:space-between;align-items:baseline}
+.tp-boca h3{font:600 var(--t-5)/1.3 var(--f-titulo)}
+.tp-boca header strong{color:var(--blue-text);font-size:var(--t-4)}
+.tp-figs{display:flex;flex-wrap:wrap;gap:var(--s-4)}
+.tp-fig svg{display:block;max-width:100%;height:auto}
+.tp-fig figcaption{margin-top:4px;color:var(--text-3);font-size:var(--t-1)}
+.tp-fig rect{stroke:var(--surface);stroke-width:1}
+.tp-vazia{fill:var(--surface-3)}
+.tp-fica{fill:var(--line-3)}
+.tp-mexe.tp-descarga{fill:var(--amber)}
+.tp-mexe.tp-carga{fill:var(--blue)}
+.tp-fig rect.tp-tampa{fill:var(--text-4);stroke:none}
+.tp-fig rect.tp-abre{fill:var(--red)}
+.tp-boca ul{display:grid;gap:var(--s-2);list-style:none;font-size:var(--t-3)}
+.tp-boca li b{text-transform:capitalize}
+.tp-boca small{display:block;color:var(--text-3);font-size:var(--t-2)}
+.tp-boca small.tp-alerta{color:var(--red-text);font-weight:600}
+.tp-divisao{display:flex;align-items:center;gap:var(--s-2);margin-top:auto;color:var(--text-3);font-size:var(--t-2)}
+html body:not(#_) .tp-divisao input{width:86px;height:30px;margin:0;padding:0 8px;border:1px solid var(--field-line);border-radius:var(--r-2);background:var(--field);color:var(--text);font:var(--t-3)/1 var(--f-ui)}
+.tp-cores{display:flex;flex-wrap:wrap;gap:var(--s-2) var(--s-4);margin:0;padding:var(--s-2) var(--s-4) var(--s-3);border:1px solid var(--line);border-radius:var(--r-3);font-size:var(--t-3)}
+.tp-cores legend{padding:0 4px;color:var(--text-3);font-size:var(--t-2)}
+.tp-cores label{display:flex;align-items:center;gap:6px;margin:0}
+html body:not(#_) .tp-cores input{width:16px;height:16px;min-height:0;margin:0}
+.tp-cores i{width:12px;height:12px;border-radius:3px}
+@media (max-width:700px){.tp-vagas{grid-template-columns:1fr}.tp-grade{grid-template-columns:1fr}}
+/* Quatro itens no menu do celular: letra um pouco menor e, se ainda faltar largura, o menu rola. */
+@media (max-width:480px){
+  html body:not(#_):not(#_)>header #menu{min-width:0;overflow-x:auto;scrollbar-width:none}
+  html body:not(#_):not(#_)>header #menu .nav-item{flex:none;padding:0 4px;gap:3px;font-size:var(--t-2);letter-spacing:-.02em}
+}

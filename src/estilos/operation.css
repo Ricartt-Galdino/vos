@@ -1,6 +1,6 @@
 /* Navigation and common controls */
 body main{padding-inline:clamp(16px,2vw,32px)}
-:is(#ships-view,#overview-view,#analysis-view,#learning-view,#automatic-view){width:100%;margin-inline:auto}
+:is(#ships-view,#overview-view,#analysis-view,#learning-view,#automatic-view,#tampas-view){width:100%;margin-inline:auto}
 
 /* Keep the crew and hour in view while checking the two Excel ranges. */
 main .phrase-panel{margin:0 auto;}

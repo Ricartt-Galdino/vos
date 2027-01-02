@@ -1,4 +1,4 @@
-// VOS · As três telas (Navios, Lançamentos e Conferir VOS) e a volta ao último lugar de trabalho.
+// VOS · As telas (Navios, Lançamentos, Conferir VOS e Tampas) e a volta ao último lugar de trabalho.
 (() => {
   const Fro=window.vosFrota;
   const Per=window.vosPeriodo,Reg=window.vosRegistros;
@@ -41,11 +41,12 @@
     $('analysis-view').hidden=view!=='analysis';
     $('learning-view').hidden=view!=='learning';
     $('automatic-view').hidden=view!=='automatic';
-    $('global-context-controls').hidden=['ships','learning','automatic'].includes(view);
+    $('tampas-view').hidden=view!=='tampas';
+    $('global-context-controls').hidden=['ships','learning','automatic','tampas'].includes(view);
     document.body.dataset.view=view;
     if(!['analysis','automatic'].includes(view))viewed='';
     $('other-tools').open=false;
-    for(const page of ['phrases','ships','analysis','learning','automatic']){
+    for(const page of ['phrases','ships','analysis','learning','automatic','tampas']){
       const item=$('nav-'+page);
       // Importar N4 não está no menu: quem aparece marcado é Lançamentos, de onde ele abre.
       const on=page===(view==='automatic'?'phrases':view);

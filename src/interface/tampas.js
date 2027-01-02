@@ -2,11 +2,11 @@
 // As imagens são lidas aqui mesmo, no navegador, e não ficam guardadas: só o desenho das bays.
 (()=>{
   'use strict';
-  const {byId:$,el,btn,plural}=window.vosComum,T=window.vosTampas,CHAVE='vos-tampas-v1';
+  const {byId:$,el,btn,plural,read}=window.vosComum,T=window.vosTampas,CHAVE='vos-tampas-v1',MEMORIA='vos-tampas-navios-v1';
   const page=$('tampas-view'),LADOS=/** @type {const} */(['descarga','carga']);
   const NOME={descarga:'Descarga',carga:'Carga'},TELA={descarga:'Stow',carga:'Current'};
   const TINTA={rosa:'#f0abfc',amarelo:'#facc15',azul:'#3b82f6',verde:'#22c55e',vermelho:'#ef4444',laranja:'#f97316',ciano:'#06b6d4',roxo:'#8b5cf6'};
-  /** @type {{lidas:Record<string,any>,divisoes:Record<string,number[]>,paradas:string[]|null}} */
+  /** @type {{lidas:Record<string,any>,divisoes:Record<string,number[]>,paradas:string[]|null,navio?:string}} */
   let st={lidas:{},divisoes:{},paradas:null},erro='',lendo=false;
   // Guardado enxuto: cada célula vira três números em vez de um registro.
   const cores=Object.keys(TINTA),guarda=b=>({...b,lido:undefined,conves:b.conves.map(c=>[c.x,c.y,cores.indexOf(c.cor)]),porao:b.porao.map(c=>[c.x,c.y,cores.indexOf(c.cor)])});
@@ -18,7 +18,15 @@
   }
   try{const v=JSON.parse(localStorage.getItem(CHAVE)||'null');if(v?.lidas)st={divisoes:{},paradas:null,...v,lidas:troca(v.lidas,abre)};}catch{/* leitura antiga ilegível: começa vazia */}
 
-  async function receber(arquivos,lugar=''){
+  // Formato do navio: bays e fileiras. Muda de navio, muda o formato.
+  const forma=l=>l.bays.map(b=>b.bay+':'+b.conves.length+':'+b.porao.length).sort().join(' ');
+  // Assinatura curta do formato, para lembrar as divisões corrigidas de cada navio.
+  const marca=l=>{let h=5381;for(const c of forma(l))h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36);};
+  function lembrar(){
+    const l=LADOS.map(k=>st.lidas[k]).find(Boolean);if(!l)return;
+    try{const m=read(MEMORIA);m[marca(l)]={d:st.divisoes,t:Date.now()};localStorage.setItem(MEMORIA,JSON.stringify(Object.fromEntries(Object.entries(m).sort((a,b)=>b[1].t-a[1].t).slice(0,40))));}catch{/* sem espaço: vale só agora */}
+  }
+  async function receber(arquivos){
     const fotos=[...arquivos].filter(f=>f.type.startsWith('image/'));if(!fotos.length||lendo)return;
     lendo=true;erro='';desenhar();
     for(const foto of fotos.slice(0,2)){
@@ -27,10 +35,12 @@
         if(bmp.width*bmp.height>40e6)throw Error('Imagem grande demais. Use o print da tela.');
         const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;
         const x=/** @type {CanvasRenderingContext2D} */(c.getContext('2d',{willReadFrequently:true}));x.drawImage(bmp,0,0);bmp.close();
-        const l=T.ler(x.getImageData(0,0,c.width,c.height)),onde=l.tipo||lugar||LADOS.find(k=>!st.lidas[k])||'descarga';
-        // Print de outro navio: as cores e divisões ajustadas eram do anterior.
-        const outro=st.lidas[onde==='carga'?'descarga':'carga'];
-        if(!outro){st.divisoes={};}
+        const l=T.ler(x.getImageData(0,0,c.width,c.height)),onde=l.tipo||LADOS.find(k=>!st.lidas[k])||'descarga',par=onde==='carga'?'descarga':'carga';
+        // Print de outro navio: o que estava na tela era do anterior e sai, com os ajustes dele.
+        const antes=st.lidas[onde]||st.lidas[par];
+        if(antes&&forma(antes)!==forma(l))st={lidas:{},divisoes:{},paradas:null};
+        // Navio já visto: volta com a divisão que a pessoa corrigiu da outra vez.
+        const sabe=read(MEMORIA)[marca(l)];if(sabe&&!Object.keys(st.divisoes).length)st.divisoes={...sabe.d};
         st.paradas=null;st.lidas[onde]={tipo:l.tipo,bays:l.bays.map(b=>abre(guarda(b)))};
       }catch(e){erro=e instanceof Error&&e.message||'Não consegui ler a imagem.';}
     }
@@ -55,21 +65,13 @@
     });
     const f=el('figure','','tp-fig');f.append(n,el('figcaption',NOME[lado]));return f;
   }
-  const lugar=(i,n)=>n===1?'única':n===2?['esquerda','direita'][i]:n===3?['esquerda','centro','direita'][i]:(i+1)+'ª';
-  function cartao(h,conta){
+  function cartao(h,conta,feito){
     const card=el('article','','tp-boca'),n=h.abrir.reduce((a,b)=>a+b,0),topo=el('header');
     topo.append(el('h3','Bay '+h.titulo),el('strong',plural(n,'tampa','tampas')));
-    const figuras=el('div','','tp-figs');for(const l of LADOS){if(h.tampas.some(t=>t[l])){const f=desenho(h,l,conta);if(f)figuras.append(f);}}
-    const lista=el('ul');
-    h.tampas.forEach((t,i)=>{
-      if(!h.abrir[i])return;
-      const partes=LADOS.filter(l=>t[l]).map(l=>NOME[l].toLowerCase()+' '+t[l]),li=el('li');
-      li.append(el('b',lugar(i,h.tampas.length)),document.createTextNode(' · no porão: '+partes.join(', ')));
-      if(t.saiAntes)li.append(el('small',plural(t.saiAntes,'contêiner descarrega','contêineres descarregam')+' de cima dela antes.'));
-      const preso=Math.max(t.emCima.descarga,t.emCima.carga);
-      if(preso)li.append(el('small','Atenção: '+plural(preso,'contêiner que fica a bordo está','contêineres que ficam a bordo estão')+' em cima dela.','tp-alerta'));
-      lista.append(li);
-    });
+    const sinal=feito?el('p',feito.agora?plural(feito.agora,'tampa aberta agora','tampas abertas agora'):feito.abertas>=n?'✓ Já abriu e fechou':feito.abertas+' de '+n+' já abriu',feito.agora?'tp-chip tp-agora':'tp-chip'):null;
+    const figuras=el('div','','tp-figs');for(const l of LADOS){if(h.tampas.some(t=>t[l]||t.remocao)){const f=desenho(h,l,conta);if(f)figuras.append(f);}}
+    const lista=el('ol');
+    for(const p of T.passos(h))lista.append(el('li',p.replace(/^!/,''),p[0]==='!'?'tp-alerta':''));
     const pe=el('label','','tp-divisao'),campo=el('input'),total=h.base.partes.reduce((s,p)=>s+p.n,0);
     campo.value=T.textoDivisao(h.divisao);campo.inputMode='numeric';campo.autocomplete='off';campo.setAttribute('aria-label','Divisão das tampas da bay '+h.titulo);
     campo.onchange=()=>{
@@ -77,27 +79,50 @@
       if(!d){campo.setCustomValidity('A soma precisa dar '+total+' fileiras.');campo.reportValidity();campo.oninput=()=>campo.setCustomValidity('');return;}
       // Navio costuma ter a mesma divisão nas bays da mesma largura: vale para todas elas.
       for(const o of conta.bocas)if(o.base.partes.length===h.base.partes.length&&T.lerDivisao(campo.value,o.base))st.divisoes[o.boca]=d;
-      salvar();desenhar();
+      lembrar();salvar();desenhar();
     };
     pe.append(el('span','Fileiras por tampa'),campo);pe.title='Da esquerda para a direita do desenho. Vale para todas as bays com '+total+' fileiras.';
-    card.append(topo,figuras,lista,pe);return card;
+    pe.append(el('small',{sua:'corrigida por você',desenho:'deduzida do desenho',partes:'convés em partes',suposta:'suposta, confira'}[h.origem],h.origem==='suposta'?'tp-alerta':''));
+    card.append(topo,...(sinal?[sinal]:[]),figuras,lista,pe);return card;
   }
-  function vaga(lado){
-    const l=st.lidas[lado],box=el('div','','tp-vaga'+(l?' tp-lida':'')),entra=el('input');entra.type='file';entra.accept='image/*';entra.hidden=true;
-    entra.onchange=()=>{receber(entra.files||[],lado);entra.value='';};
-    const txt=el('div');txt.append(el('strong',NOME[lado]+' · '+TELA[lado]),el('span',l?'Imagem lida · '+l.bays.length+' bays':'Cole com Ctrl+V, arraste ou escolha o print'));
-    const b=btn(l?'Trocar':'Escolher imagem',()=>entra.click(),'tp-botao');b.setAttribute('aria-label',(l?'Trocar':'Escolher')+' imagem de '+lado);
-    box.append(txt,b,entra);
+  // Uma área só: cada print é reconhecido pela caixinha do canto, em qualquer ordem.
+  function area(){
+    const box=el('div','','tp-vaga'+(LADOS.every(k=>st.lidas[k])?' tp-lida':'')),entra=el('input'),txt=el('div'),tem=LADOS.filter(k=>st.lidas[k]),falta=LADOS.find(k=>!st.lidas[k]);
+    entra.type='file';entra.accept='image/*';entra.multiple=true;entra.hidden=true;entra.onchange=()=>{receber(entra.files||[]);entra.value='';};
+    txt.append(el('strong',!tem.length?'Cole aqui os dois prints com Ctrl+V':falta?'Agora cole o print '+TELA[falta]+' ('+NOME[falta].toLowerCase()+')':'Os dois prints foram lidos'),
+      el('span',falta?'Em qualquer ordem: o VOS reconhece qual é a descarga e qual é a carga. Também dá para arrastar.':'Para outro navio, é só colar os prints novos.'));
+    const chips=el('div','','tp-chips');
+    for(const k of tem)chips.append(el('span','✓ '+NOME[k]+' · '+TELA[k],'tp-chip'));
+    // Sem a caixinha no print, o lado foi suposto: a pessoa pode trocar.
+    if(tem.some(k=>!st.lidas[k].tipo))chips.append(btn('Inverter descarga e carga',()=>{st.lidas=Object.fromEntries(tem.map(k=>[k==='carga'?'descarga':'carga',st.lidas[k]]));salvar();desenhar();},'tp-botao'));
+    if(tem.length)txt.append(chips);
+    box.append(txt,btn('Escolher imagens',()=>entra.click(),'tp-botao'),entra);
     box.ondragover=e=>{e.preventDefault();box.classList.add('tp-sobre');};box.ondragleave=()=>box.classList.remove('tp-sobre');
-    box.ondrop=e=>{e.preventDefault();e.stopPropagation();receber(e.dataTransfer?.files||[],lado);};
     return box;
   }
+  // Navio do VOS a que o plano pertence. Só escolhe sozinho quando os totais batem com o previsto.
+  function cruzar(c){
+    const Fro=window.vosFrota,frota=Fro.fleet().filter(s=>s.name?.trim());if(!frota.length)return null;
+    const perto=(a,b)=>a>0&&b>0&&Math.abs(a-b)<=Math.max(2,b*.03),iguais=frota.filter(s=>perto(s.predicted?.DISCH,c.conteineres.descarga)&&perto(s.predicted?.LOAD,c.conteineres.carga));
+    const ship=frota.find(s=>s.id===st.navio)||(st.navio===undefined&&iguais.length===1?iguais[0]:null);
+    const faixa=el('div','','tp-navio'),rotulo=el('label'),sel=el('select');sel.append(new Option('Escolha o navio',''),...frota.map(s=>new Option(s.name,s.id)));sel.value=ship?.id||'';
+    sel.onchange=()=>{st.navio=sel.value;salvar();desenhar();};rotulo.append(el('span','Comparar com o VOS de'),sel);faixa.append(rotulo);page.append(faixa);
+    if(!ship)return null;
+    const saldo=window.vosOcorrencias.hatchBalances(window.vosRegistros.records(ship),Fro.initialHatches(ship.id),Fro.bayFor(ship.id)),a=T.andamento(c,saldo);
+    faixa.append(el('span',a.abertas+' de '+c.total+' já abertas pelos lançamentos'));
+    if(a.fora.length)faixa.append(el('span','Aberta fora do plano: bay '+a.fora.map(f=>f.bay).join(', '),'tp-alerta'));
+    if(saldo.unknown)faixa.append(el('span','Há lançamento de tampa sem bay','tp-alerta'));
+    if(LADOS.every(k=>st.lidas[k])&&ship.predicted?.HCM!==c.movimentos)faixa.append(btn('Usar '+c.movimentos+' como previsto de tampas',()=>{
+      const s=Fro.fleet().find(s=>s.id===ship.id);if(!s)return;
+      window.vosEstado.notify(window.vosEstado.updateShip(s.id,{predicted:{...s.predicted,HCM:c.movimentos}})?'Previsto de tampas do '+s.name+': '+c.movimentos+'.':'Não foi possível salvar o previsto.');desenhar();
+    },'tp-botao'));
+    return a;
+  }
   function desenhar(){
-    const cab=el('div','','tp-cab'),tit=el('div');tit.append(el('h1','Tampas a abrir'),el('p','Cole os prints da tela "all bays": Stow é a descarga, Current é a carga.'));cab.append(tit);
+    const cab=el('div','','tp-cab'),tit=el('div');tit.append(el('h1','Tampas a abrir'),el('p','Pelos prints Stow (descarga) e Current (carga) da tela "all bays".'));cab.append(tit);
     if(Object.keys(st.lidas).length)cab.append(btn('Limpar',()=>{st={lidas:{},divisoes:{},paradas:null};erro='';salvar();desenhar();},'tp-botao'));
-    const vagas=el('div','','tp-vagas');vagas.append(...LADOS.map(vaga));
     const aviso=el('p',lendo?'Lendo a imagem…':erro,erro?'tp-erro':'tp-aviso');aviso.setAttribute('role','status');aviso.hidden=!lendo&&!erro;
-    page.replaceChildren(cab,vagas,aviso);
+    page.replaceChildren(cab,area(),aviso);
     const tem=LADOS.filter(k=>st.lidas[k]);if(!tem.length)return;
     const c=T.calcular(st.lidas,{paradas:st.paradas||undefined,divisoes:st.divisoes});
     const faixa=el('section','','tp-total'),grande=el('div');
@@ -112,23 +137,27 @@
     if(c.dupla){const q=c.bocas.filter(h=>h.tampas.some(t=>t.descarga&&t.carga)).map(h=>h.titulo).join(', ');
       notas.push(['Descarga e carga na mesma tampa: bay '+q+'. Conta uma vez só. Se fechar entre uma e outra, são '+(c.total+c.dupla)+' tampas e '+(c.total+c.dupla)*2+' movimentos.']);}
     for(const [t,ruim] of notas)page.append(el('p',t,ruim?'tp-erro':'tp-nota'));
-    const abertas=c.bocas.filter(h=>h.abrir.some(Boolean)),grade=el('div','','tp-grade');grade.append(...abertas.map(h=>cartao(h,c)));page.append(grade);
+    const navio=cruzar(c),feitas=navio?.feitas;
+    const abertas=c.bocas.filter(h=>h.abrir.some(Boolean)),grade=el('div','','tp-grade');grade.append(...abertas.map(h=>cartao(h,c,feitas?.get(h.boca))));page.append(grade);
     const fechadas=c.bocas.filter(h=>!h.abrir.some(Boolean)&&(h.conves.descarga||h.conves.carga));
     if(fechadas.length)page.append(el('p','Só têm serviço no convés, não precisam abrir: bay '+fechadas.map(h=>h.titulo).join(', ')+'.','tp-nota'));
+    const mexidos=c.bocas.filter(h=>h.remocaoConves);if(mexidos.length)page.append(el('p','Contêiner de bordo muda de lugar no convés (possível remoção): bay '+mexidos.map(h=>h.titulo).join(', ')+'.','tp-nota'));
     const leg=el('fieldset','','tp-cores');leg.append(el('legend','Cores que mexem neste porto'));
     for(const q of c.cores){
       const r=el('label'),k=el('input'),p=el('i');k.type='checkbox';k.checked=!q.parada;p.style.background=TINTA[q.cor];
       k.onchange=()=>{const s=new Set(c.cores.filter(x=>x.parada).map(x=>x.cor));if(k.checked)s.delete(q.cor);else s.add(q.cor);st.paradas=[...s];salvar();desenhar();};
       r.append(k,p,document.createTextNode(q.cor));leg.append(r);
     }
-    page.append(leg,el('p','A imagem não mostra a divisão das tampas. O VOS supõe 4 fileiras no centro e o resto nos lados: confira no plano do navio e corrija em "Fileiras por tampa", principalmente na proa.','tp-nota'));
+    page.append(leg,el('p','A divisão das tampas não vem escrita no print: o VOS deduz pelo jeito que as pilhas mudam nas bays. Se corrigir em "Fileiras por tampa", ele lembra quando este navio voltar.','tp-nota'));
   }
-  page.ondragover=e=>e.preventDefault();page.ondrop=e=>{e.preventDefault();receber(e.dataTransfer?.files||[]);};
+  page.ondragover=e=>e.preventDefault();page.ondrop=e=>{e.preventDefault();page.querySelector('.tp-sobre')?.classList.remove('tp-sobre');receber(e.dataTransfer?.files||[]);};
   document.addEventListener('paste',e=>{
     if(document.body.dataset.view!=='tampas'||document.querySelector('dialog[open]'))return;
     const fotos=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));
     if(fotos.length){e.preventDefault();receber(fotos);}
   });
+  // Volta à aba com os lançamentos de agora.
+  window.addEventListener('vos-view',e=>{if(/** @type {CustomEvent} */(e).detail==='tampas'&&!lendo)desenhar();});
   $('nav-tampas').onclick=()=>{window.vosEstado.showView('tampas');$('nav-tampas').scrollIntoView({block:'nearest',inline:'nearest'});window.scrollTo({top:0});};
   desenhar();
 })();

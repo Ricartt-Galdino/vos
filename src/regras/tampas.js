@@ -170,6 +170,27 @@
     if(n<10)return [n];
     const lado=Math.floor((n-4)/2);return [lado,n-2*lado,lado];
   }
+  // Divisão aprendida com o navio inteiro: onde termina uma tampa, a pilha costuma mudar (cheio ao lado de vazio,
+  // fica a bordo ao lado do que mexe). Conta essas mudanças em cada vão e procura o par simétrico que mais se repete.
+  function aprender(bays,paradas){
+    const porLargura=new Map(),out=new Map();
+    for(const b of bays)if(b.partes.length===1&&b.partes[0].n>=10){const n=b.partes[0].n;if(!porLargura.has(n))porLargura.set(n,[]);porLargura.get(n).push(b);}
+    for(const [n,lista] of porLargura){
+      const mostra=Array(n+1).fill(0);let uteis=0;
+      for(const b of lista){
+        const linhas=new Map(),muda=Array(n+1).fill(0);
+        for(const parte of ['conves','porao'])for(const c of b[parte]){const k=parte+c.y;if(!linhas.has(k))linhas.set(k,[]);linhas.get(k)[Math.round(c.x)]=c.cor?paradas.has(c.cor)?'f':'m':'v';}
+        for(const l of linhas.values())for(let i=1;i<n;i++)if(l[i-1]&&l[i]&&l[i-1]!==l[i])muda[i]++;
+        // Cada bay vale um voto por vão, para uma bay cheia de degraus não mandar sozinha.
+        let votou=false;for(let i=1;i<n;i++)if(muda[i]>=3){mostra[i]++;votou=true;}
+        if(votou)uteis++;
+      }
+      const pares=[];for(let lado=3;lado<=(n-2)/2;lado++)pares.push({lado,votos:mostra[lado]+mostra[n-lado]});
+      pares.sort((a,b)=>b.votos-a.votos);const [um,dois]=pares;
+      if(um&&um.votos>=4&&um.votos>=(dois?.votos||0)*1.5)out.set(n,{divisao:[um.lado,n-2*um.lado,um.lado],bays:Math.round(um.votos/2),uteis});
+    }
+    return out;
+  }
   const textoDivisao=d=>d.join('-');
   // "6-4-6" vale se somar as fileiras do convés.
   function lerDivisao(texto,bay){
@@ -219,30 +240,61 @@
         mapa.get(nome).bays[lado].push(b);
       }
     }
-    const lista=[...mapa.values()].sort((a,b)=>a.ordem-b.ordem);
+    const lista=[...mapa.values()].sort((a,b)=>a.ordem-b.ordem),aprendida=aprender(lados.flatMap(k=>lidas[k].bays),paradas);
+    // Contêiner que fica a bordo mas muda de lugar entre as duas imagens: é remoção, e no porão também pede tampa.
+    const fixos=Object.fromEntries(lados.map(k=>[k,new Map(lidas[k].bays.map(b=>[b.bay,new Set(['conves','porao'].flatMap(p=>b[p].filter(c=>paradas.has(c.cor)).map(c=>p+Math.round(c.x)+','+c.y)))]))]));
+    const mudou=(lado,bay,parte,c)=>{const o=fixos[lado==='carga'?'descarga':'carga']?.get(bay);return !!o&&!o.has(parte+Math.round(c.x)+','+c.y);};
     for(const h of lista){
       const todas=[...h.bays.descarga,...h.bays.carga],base=todas.find(b=>b.bay===h.boca)||todas[0];
       const irma=todas.find(b=>b.bay!==h.boca);
       h.titulo=h.boca+(base.par?' ('+String(+h.boca+1).padStart(2,'0')+')':'')+(irma?' / '+irma.bay:'');
       h.base=base;const propria=opcoes.divisoes?.[h.boca];
-      h.divisao=propria&&lerDivisao(textoDivisao(propria),base)||divisao(base);
-      h.tampas=h.divisao.map(()=>({descarga:0,carga:0,emCima:{descarga:0,carga:0},saiAntes:0}));
+      const certa=propria&&lerDivisao(textoDivisao(propria),base),achada=base.partes.length===1&&aprendida.get(base.partes[0].n);
+      h.divisao=certa||achada&&achada.divisao||divisao(base);
+      h.origem=certa?'sua':achada?'desenho':base.partes.length>1?'partes':'suposta';h.votos=achada?achada.bays:0;
+      h.tampas=h.divisao.map(()=>({descarga:0,carga:0,emCima:{descarga:0,carga:0},saiAntes:0,entraDepois:0,remocao:0}));h.remocaoConves=0;
       h.conves={descarga:0,carga:0};
       for(const lado of lados)for(const b of h.bays[lado]){
         const lims=limites(b,lerDivisao(textoDivisao(h.divisao),b)||divisao(b)),alvo=x=>h.tampas[Math.min(tampaDe(x,lims),h.tampas.length-1)];
-        for(const c of b.porao)if(c.cor&&!paradas.has(c.cor))alvo(c.x)[lado]++;
+        for(const c of b.porao)if(c.cor){if(!paradas.has(c.cor))alvo(c.x)[lado]++;else if(mudou(lado,b.bay,'porao',c))alvo(c.x).remocao++;}
         for(const c of b.conves)if(c.cor){
-          if(!paradas.has(c.cor)){h.conves[lado]++;if(lado==='descarga')alvo(c.x).saiAntes++;}
-          else alvo(c.x).emCima[lado]++;
+          if(!paradas.has(c.cor)){h.conves[lado]++;alvo(c.x)[lado==='descarga'?'saiAntes':'entraDepois']++;}
+          else if(mudou(lado,b.bay,'conves',c))h.remocaoConves++;else alvo(c.x).emCima[lado]++;
         }
       }
-      h.abrir=h.tampas.map(t=>t.descarga||t.carga?1:0);
+      h.abrir=h.tampas.map(t=>t.descarga||t.carga||t.remocao?1:0);
     }
     const soma=f=>lista.reduce((s,h)=>s+h.tampas.filter(f).length,0),partes=(lado,parte)=>lidas[lado]?lidas[lado].bays.reduce((s,b)=>s+b[parte].filter(c=>c.cor&&!paradas.has(c.cor)).length,0):0;
-    const total=soma(t=>t.descarga||t.carga),dupla=soma(t=>t.descarga&&t.carga),cores=new Map();
+    const total=soma(t=>t.descarga||t.carga||t.remocao),dupla=soma(t=>t.descarga&&t.carga),cores=new Map();
     for(const lado of lados)for(const b of lidas[lado].bays)for(const c of [...b.conves,...b.porao])if(c.cor){const o=cores.get(c.cor)||{cor:c.cor,rgb:c.rgb,n:0,parada:paradas.has(c.cor)};o.n++;cores.set(c.cor,o);}
     return {bocas:lista,total,movimentos:total*2,descarga:soma(t=>t.descarga),carga:soma(t=>t.carga),dupla,semNome,
       cores:[...cores.values()].sort((a,b)=>b.n-a.n),conteineres:{descarga:partes('descarga','conves')+partes('descarga','porao'),carga:partes('carga','conves')+partes('carga','porao')}};
   }
-  window.vosTampas={ler,calcular,divisao,lerDivisao,textoDivisao,limites};
+  const lugar=(i,n)=>n===1?'':n===2?['esquerda','direita'][i]:n===3?['esquerda','centro','direita'][i]:(i+1)+'ª';
+  // A ordem do serviço numa bay: limpar em cima, abrir, porão, fechar, convés.
+  function passos(h){
+    const abre=h.tampas.map((t,i)=>({...t,i})).filter(t=>h.abrir[t.i]),s=k=>abre.reduce((n,t)=>n+t[k],0),cn=n=>n+(n===1?' contêiner':' contêineres');
+    const nomes=abre.map(t=>lugar(t.i,h.tampas.length)).filter(Boolean),quais=nomes.length?' ('+nomes.join(' e ')+')':'',preso=abre.reduce((n,t)=>n+Math.max(t.emCima.descarga,t.emCima.carga),0),out=[];
+    if(s('saiAntes'))out.push('Descarregar '+cn(s('saiAntes'))+' de cima da tampa');
+    if(preso)out.push('!Tirar de cima '+cn(preso)+' que '+(preso===1?'fica':'ficam')+' a bordo');
+    out.push('Abrir '+abre.length+(abre.length===1?' tampa':' tampas')+quais);
+    if(s('descarga'))out.push('Descarregar '+cn(s('descarga'))+' do porão');
+    if(s('remocao'))out.push('!Conferir remoção no porão: contêiner de bordo muda de lugar');
+    if(s('carga'))out.push('Carregar '+cn(s('carga'))+' no porão');
+    out.push('Fechar');
+    if(s('entraDepois'))out.push('Carregar '+cn(s('entraDepois'))+' em cima da tampa');
+    return out;
+  }
+  // Cruza o plano com as tampas já lançadas no navio. saldo: resultado de hatchBalances.
+  function andamento(conta,saldo){
+    const de=new Map();for(const h of conta.bocas)for(const b of [...h.bays.descarga,...h.bays.carga]){de.set(+b.bay,h.boca);if(b.par)de.set(+b.bay+1,h.boca);}
+    const feitas=new Map(),fora=[];
+    for(const b of saldo.bays){
+      const boca=de.get(+b.bay),h=conta.bocas.find(h=>h.boca===boca),precisa=h?h.abrir.reduce((a,v)=>a+v,0):0,abertas=b.opened+(b.initial||0);if(!abertas&&!b.closed)continue;
+      if(!precisa){if(abertas)fora.push({bay:b.bay,abertas});continue;}
+      const o=feitas.get(boca)||{abertas:0,agora:0,precisa};o.abertas+=abertas;o.agora+=b.open;feitas.set(boca,o);
+    }
+    return {feitas,fora,abertas:[...feitas.values()].reduce((s,o)=>s+Math.min(o.abertas,o.precisa),0)};
+  }
+  window.vosTampas={passos,andamento,aprender,ler,calcular,divisao,lerDivisao,textoDivisao,limites};
 })();
